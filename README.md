@@ -1,0 +1,2 @@
+- 本地（Mac）：`/Users/huangbo/Dev/Smart-FDE-Assistant`
+- 远端（GitHub）：<https://github.com/gadfly-hbo/Smart-FDE-Assistant.git>
