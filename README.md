@@ -15,9 +15,9 @@
 
 离线阅读时，将三份 HTML 下载到同一目录，用浏览器打开即可搜索、跳转和打印。要跟随手册中的方法论原文链接，请一并保留同目录的 Markdown 定稿。
 
-[版本与专题索引](#archive) · [产品定位与设计原则](#plugin) · [独立立项决策回顾](#decision)
+[工程设计与 12 份 Spec](#engineering) · [版本与专题索引](#archive) · [产品定位与设计原则](#plugin) · [独立立项决策回顾](#decision)
 
-**产品状态**　S-FDE Assistant 定位为可安装到通用 Agent 的 FDE 专业插件，尚未启动开发，暂无可安装版本。产品方案 V2.0 初稿已完成，设计依据为方法论与工作手册两份 V2.0 定稿。目前可直接配合通用 Agent 和获准的企业资料使用手册。
+**当前进度**　已确认产品方案 V2.0 初稿和[工程设计第二稿（r2）](docs/engineering/r2/01-总体开发方案.md)。插件尚未启动开发，暂无可安装版本。现场工作可直接配合通用 Agent 和获准的企业资料使用方法论与手册定稿。
 
 ## 与领域资产三仓的协作
 
@@ -35,6 +35,38 @@
 - **已有产品承接的需求**由产品 PMA 确认用途和验收责任，向 DAPM 统一提交，并在实际使用路径上独立验收。
 
 DAPM 协调相关仓盘点、联合验证和交付，各仓负责专业建设、发布与更正。专业发布、组合验证、消费方验收、实际采用、业务使用和经营收益分别取证。收到修订通知也不能证明使用者已改用新版。
+
+<a id="engineering"></a>
+
+## 工程设计与 12 份 Spec
+
+**当前工程依据为第二稿（r2）。** 文档保留审阅时的状态标注。首次阅读可从总体方案开头的六项修订导航进入。查具体任务时，先核对[开发依赖与集成前置](docs/engineering/r2/03-Spec总览与开发依赖.md#deps)，再按下表打开对应 Spec。
+
+| 工程文档 | 第二稿重点 | 初稿对照 |
+| --- | --- | --- |
+| [01 总体开发方案](docs/engineering/r2/01-总体开发方案.md) | 双宿主架构、工作空间边界、[能力归属](docs/engineering/r2/01-总体开发方案.md#owners) | [初稿](docs/engineering/01-总体开发方案.md) |
+| [02 公共工程契约](docs/engineering/r2/02-公共工程契约.md) | [32 项 CLI 操作](docs/engineering/r2/02-公共工程契约.md#ops)、[空库登记与接手](docs/engineering/r2/02-公共工程契约.md#empty)、[发行清单](docs/engineering/r2/02-公共工程契约.md#distribution) | [初稿](docs/engineering/02-公共工程契约.md) |
+| [03 Spec 总览与开发依赖](docs/engineering/r2/03-Spec总览与开发依赖.md) | 主责分工、可并行任务、五批次组合验收和交接 | [初稿](docs/engineering/03-Spec总览与开发依赖.md) |
+| [04 工程验收与实战评测方案](docs/engineering/r2/04-工程验收与实战评测方案.md) | [行为评测矩阵](docs/engineering/r2/04-工程验收与实战评测方案.md#matrix)、[五种交付形态](docs/engineering/r2/04-工程验收与实战评测方案.md#forms)、[企业实战与对照](docs/engineering/r2/04-工程验收与实战评测方案.md#l4) | [初稿](docs/engineering/04-工程验收与实战评测方案.md) |
+
+### 按开发批次查 Spec
+
+| 批次 | 第二稿（已确认） | 初稿对照 |
+| --- | --- | --- |
+| 一 · 工程基础 | [SFDE-01 插件工程与双宿主适配](specs/r2/SFDE-01-插件工程与双宿主适配.md) | [初稿](specs/SFDE-01-插件工程与双宿主适配.md) |
+| 一 | [SFDE-02 专业参考资料与 Skills 基础规范](specs/r2/SFDE-02-专业参考资料与Skills基础规范.md) | [初稿](specs/SFDE-02-专业参考资料与Skills基础规范.md) |
+| 一 | [SFDE-03 工程验证与 Agent 评测基础](specs/r2/SFDE-03-工程验证与Agent评测基础.md) | [初稿](specs/SFDE-03-工程验证与Agent评测基础.md) |
+| 二 · 工作空间与需求 | [SFDE-04 企业工作空间与存储基础](specs/r2/SFDE-04-企业工作空间与存储基础.md) | [初稿](specs/SFDE-04-企业工作空间与存储基础.md) |
+| 二 | [SFDE-05 工程成果关系与跨环境接管](specs/r2/SFDE-05-工程成果关系与跨环境接管.md) | [初稿](specs/SFDE-05-工程成果关系与跨环境接管.md) |
+| 二 | [SFDE-06 用户需求与产品能力设计](specs/r2/SFDE-06-用户需求与产品能力设计.md) | [初稿](specs/SFDE-06-用户需求与产品能力设计.md) |
+| 三 · 资产与能力复用 | [SFDE-07 企业资源自主发现与理解](specs/r2/SFDE-07-企业资源自主发现与理解.md) | [初稿](specs/SFDE-07-企业资源自主发现与理解.md) |
+| 三 | [SFDE-08 数据探索与领域资产增量建设](specs/r2/SFDE-08-数据探索与领域资产增量建设.md) | [初稿](specs/SFDE-08-数据探索与领域资产增量建设.md) |
+| 三 | [SFDE-09 计算能力与跨产品应用复用](specs/r2/SFDE-09-计算能力与跨产品应用复用.md) | [初稿](specs/SFDE-09-计算能力与跨产品应用复用.md) |
+| 四 · 应用交付 | [SFDE-10 智能应用构建与工程资源](specs/r2/SFDE-10-智能应用构建与工程资源.md) | [初稿](specs/SFDE-10-智能应用构建与工程资源.md) |
+| 四 | [SFDE-11 交付验证、持续纠错与工程积累](specs/r2/SFDE-11-交付验证持续纠错与工程积累.md) | [初稿](specs/SFDE-11-交付验证持续纠错与工程积累.md) |
+| 五 · 整包集成 | [SFDE-12 综合工程交付与整包集成](specs/r2/SFDE-12-综合工程交付与整包集成.md) | [初稿](specs/SFDE-12-综合工程交付与整包集成.md) |
+
+第二批还安排了 10A 公共适配和 12A 综合入口的前置验证。任务分工与转发方式见 [AGENTS.md](AGENTS.md)。工程验收与企业实战均待执行。
 
 <a id="plugin"></a>
 
