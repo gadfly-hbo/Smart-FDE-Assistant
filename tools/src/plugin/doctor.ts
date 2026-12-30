@@ -11,6 +11,7 @@ import { runVerifyCompare } from "../verify/compare.ts";
 import { OperationError } from "../verify/io.ts";
 import { lookupReference } from "../references/lookup.ts";
 import { validateReferences } from "../references/validate.ts";
+import { probeSqliteCapabilities } from "../workspace/runtime.ts";
 
 export type DoctorCheckId =
   | "package_integrity"
@@ -108,12 +109,15 @@ export async function runDoctor(ctx: OperationContext, opts: DoctorOptions = {})
     } else if (id === "runtime_node") {
       const required = integrity.runtimeRequirement ?? readEnginesRequirement(packageRoot);
       const actual = opts.runtimeVersion ?? process.versions.node;
-      runtimeOk = required ? satisfiesNodeRequirement(actual, required) : true;
+      const versionOk = required ? satisfiesNodeRequirement(actual, required) : true;
+      const caps = await probeSqliteCapabilities();
+      const capsOk = opts.runtimeVersion !== undefined ? true : (caps.databaseSync && caps.backup);
+      runtimeOk = versionOk && capsOk;
       checks.push({
         id,
         status: runtimeOk ? "ok" : "blocked",
-        details: { node: actual, required: required ?? "unknown" },
-        limitations: runtimeOk ? [] : ["当前 Node.js 版本不满足 runtimeRequirements.node；不会自动安装依赖或切换运行时"],
+        details: { node: actual, required: required ?? "unknown", sqlite: { databaseSync: caps.databaseSync, backup: caps.backup }, sqliteCheckedOnCurrentRuntime: opts.runtimeVersion === undefined },
+        limitations: runtimeOk ? [] : ["当前运行时不满足 runtimeRequirements.node 或缺少内置 node:sqlite DatabaseSync/backup 能力；不会自动安装依赖或切换运行时"],
       });
     } else if (id === "cli_execution") {
       const entryRel = integrity.entry ?? "tools/sfde.mjs";
@@ -229,7 +233,7 @@ export async function runDoctor(ctx: OperationContext, opts: DoctorOptions = {})
           ISSUE_CODES.RUNTIME_MISSING,
           "runtime_node",
           "never",
-          `Node.js ${opts.runtimeVersion ?? process.versions.node} 不满足要求 ${integrity.runtimeRequirement ?? "unknown"}；不自动安装依赖`,
+          `Node.js 或内置 node:sqlite 能力不满足完整插件要求（当前 Node.js ${opts.runtimeVersion ?? process.versions.node}，要求 ${integrity.runtimeRequirement ?? "unknown"} 且具备 DatabaseSync/backup）；不自动安装依赖`,
         ),
       ],
     };

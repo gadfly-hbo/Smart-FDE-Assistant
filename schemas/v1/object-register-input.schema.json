@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/object-register-input.schema.json",
+  "title": "object register input",
+  "type": "object",
+  "required": [
+    "projectScope",
+    "type",
+    "objectKey",
+    "sourceRef",
+    "attributes"
+  ],
+  "properties": {
+    "projectScope": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "Resource",
+        "Verification",
+        "Handover",
+        "Experience"
+      ]
+    },
+    "objectKey": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sourceRef": {
+      "type": "string",
+      "minLength": 1
+    },
+    "attributes": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}

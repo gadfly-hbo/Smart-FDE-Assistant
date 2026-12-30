@@ -1,0 +1,8 @@
+{
+  "note": "公开合成示例的独立预期（教学样例，不代表任何企业口径）",
+  "scope": "example-comparison",
+  "columns": ["storeCode", "period", "count"],
+  "keyPreserved": ["01", "02", "03", "04"],
+  "missingRepresentedExplicitly": true,
+  "formulaTextNeverExecuted": true
+}

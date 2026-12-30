@@ -174,7 +174,7 @@ export async function build(options = {}) {
         version: PRODUCT_VERSION,
         private: true,
         type: "module",
-        engines: { node: ">=20.0.0" },
+        engines: { node: ">=24.21.0" },
       },
       null,
       2,

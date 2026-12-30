@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/handoff-restore-input.schema.json",
+  "title": "handoff restore input",
+  "type": "object",
+  "required": [
+    "manifestRef",
+    "mappingRef"
+  ],
+  "properties": {
+    "manifestRef": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mappingRef": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}

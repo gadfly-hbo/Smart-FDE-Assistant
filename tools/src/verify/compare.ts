@@ -267,36 +267,23 @@ function sameValueForSummary(expected: unknown, actual: unknown, numeric: Numeri
   return canonicalJson(expected) === canonicalJson(actual);
 }
 
-export function runVerifyCompare(ctx: OperationContext): OperationResult {
-  const input = ctx.request.input as {
-    expectedRef: string;
-    actualRef: string;
-    keyFields: string[];
-    rulesRef: string;
-    options?: { maxDifferences?: number };
-  };
-  const refCtx: RefContext = refContextBaseDir(ctx.packageRoot, ctx.hostContext);
-  let expected: Dataset;
-  try {
-    expected = readDatasetRef(input.expectedRef, refCtx);
-  } catch (err) {
-    if (err instanceof OperationError && err.issue.code === ISSUE_CODES.REFERENCE_MISSING) {
-      throw new OperationError("blocked", ISSUE_CODES.EXPECTATION_MISSING, "expectedRef", "独立预期缺失，不能默认通过");
-    }
-    throw err;
-  }
-  const actual = readDatasetRef(input.actualRef, refCtx);
-  const { rules } = loadRules(input.rulesRef, refCtx);
-  const maxDifferences = input.options?.maxDifferences ?? 200;
+export interface InMemoryComparison {
+  mismatchCount: number;
+  differences: Difference[];
+  differencesTruncated: boolean;
+  unchecked: UncheckedItem[];
+  summary: Record<string, unknown>;
+}
 
+export function compareDatasetsInMemory(expected: Dataset, actual: Dataset, keyFields: string[], rules: Rules, maxDifferences = 200): InMemoryComparison {
   const diffs: Difference[] = [];
   const unchecked: UncheckedItem[] = [];
 
   diffs.push(...validateRowsAgainstRules(expected, rules).map((d) => ({ ...d, detail: `[expected] ${d.detail ?? ""}` })));
   diffs.push(...validateRowsAgainstRules(actual, rules).map((d) => ({ ...d, detail: `[actual] ${d.detail ?? ""}` })));
 
-  const expIdx = indexByKeys(expected, input.keyFields);
-  const actIdx = indexByKeys(actual, input.keyFields);
+  const expIdx = indexByKeys(expected, keyFields);
+  const actIdx = indexByKeys(actual, keyFields);
   diffs.push(...expIdx.keyDiffs.map((d) => ({ ...d, detail: `[expected] ${d.detail ?? ""}` })));
   diffs.push(...actIdx.keyDiffs.map((d) => ({ ...d, detail: `[actual] ${d.detail ?? ""}` })));
   for (const dup of expIdx.duplicates) {
@@ -325,7 +312,7 @@ export function runVerifyCompare(ctx: OperationContext): OperationResult {
       diffs.push({
         kind: "missing_row",
         level: "set",
-        key: keyDisplay(input.keyFields, entry.row),
+        key: keyDisplay(keyFields, entry.row),
         expected: entry.row,
         actual: { state: "missing" },
         detail: "实际结果缺少期望中的对象",
@@ -337,7 +324,7 @@ export function runVerifyCompare(ctx: OperationContext): OperationResult {
       diffs.push({
         kind: "extra_row",
         level: "set",
-        key: keyDisplay(input.keyFields, entry.row),
+        key: keyDisplay(keyFields, entry.row),
         expected: { state: "missing" },
         actual: entry.row,
         detail: "实际结果多出期望中不存在的对象",
@@ -347,13 +334,13 @@ export function runVerifyCompare(ctx: OperationContext): OperationResult {
   for (const [k, eEntry] of expIdx.entries) {
     const aEntry = actIdx.entries.get(k);
     if (!aEntry) continue;
-    const keyLabel = keyDisplay(input.keyFields, eEntry.row);
+    const keyLabel = keyDisplay(keyFields, eEntry.row);
     diffs.push(...compareRows(eEntry.row, aEntry.row, keyLabel, rules));
   }
 
   if (rules.ordering === "ordered") {
-    const expKeys = expected.rows.map((r) => keyStringOf(r, input.keyFields));
-    const actKeys = actual.rows.map((r) => keyStringOf(r, input.keyFields));
+    const expKeys = expected.rows.map((r) => keyStringOf(r, keyFields));
+    const actKeys = actual.rows.map((r) => keyStringOf(r, keyFields));
     if (canonicalJson(expKeys) !== canonicalJson(actKeys)) {
       diffs.push({
         kind: "row_order_mismatch",
@@ -365,8 +352,8 @@ export function runVerifyCompare(ctx: OperationContext): OperationResult {
     }
   }
 
-  const expSummary = summarizeDataset(expected, rules, input.keyFields);
-  const actSummary = summarizeDataset(actual, rules, input.keyFields);
+  const expSummary = summarizeDataset(expected, rules, keyFields);
+  const actSummary = summarizeDataset(actual, rules, keyFields);
   const expGroups = expSummary.groupMembers as Record<string, Record<string, string[]>>;
   const actGroups = actSummary.groupMembers as Record<string, Record<string, string[]>>;
   for (const field of rules.summary?.groupBy ?? []) {
@@ -461,13 +448,8 @@ export function runVerifyCompare(ctx: OperationContext): OperationResult {
   }
 
   const total = diffs.length;
-  const data = {
-    mismatchCount: total,
-    totalDifferences: total,
-    differences: diffs.slice(0, maxDifferences),
-    differencesTruncated: total > maxDifferences,
-    unchecked,
-    summary: {
+
+  return { mismatchCount: total, differences: diffs.slice(0, maxDifferences), differencesTruncated: total > maxDifferences, unchecked, summary: {
       expected: {
         rowCount: expSummary.rowCount,
         sums: expSummary.sums,
@@ -484,8 +466,36 @@ export function runVerifyCompare(ctx: OperationContext): OperationResult {
       },
       totalRowsEqual: expSummary.rowCount === actSummary.rowCount,
     },
-    keyFields: input.keyFields,
   };
+}
+
+export function runVerifyCompare(ctx: OperationContext): OperationResult {
+  const input = ctx.request.input as {
+    expectedRef: string;
+    actualRef: string;
+    keyFields: string[];
+    rulesRef: string;
+    options?: { maxDifferences?: number };
+  };
+
+  const refCtx: RefContext = refContextBaseDir(ctx.packageRoot, ctx.hostContext);
+  let expected: Dataset;
+  try {
+    expected = readDatasetRef(input.expectedRef, refCtx);
+  } catch (err) {
+    if (err instanceof OperationError && err.issue.code === ISSUE_CODES.REFERENCE_MISSING) {
+      throw new OperationError("blocked", ISSUE_CODES.EXPECTATION_MISSING, "expectedRef", "独立预期缺失，不能默认通过");
+    }
+    throw err;
+  }
+  const actual = readDatasetRef(input.actualRef, refCtx);
+  const { rules } = loadRules(input.rulesRef, refCtx);
+
+
+  const maxDifferences = input.options?.maxDifferences ?? 200;
+  const cmp = compareDatasetsInMemory(expected, actual, input.keyFields, rules, maxDifferences);
+  const total = cmp.mismatchCount;
+  const data = { mismatchCount: cmp.mismatchCount, totalDifferences: total, differences: cmp.differences, differencesTruncated: cmp.differencesTruncated, unchecked: cmp.unchecked, summary: cmp.summary, keyFields: input.keyFields };
 
   if (total > 0) {
     return {
@@ -501,7 +511,7 @@ export function runVerifyCompare(ctx: OperationContext): OperationResult {
       ],
     };
   }
-  if (unchecked.length > 0) {
+  if (cmp.unchecked.length > 0) {
     return {
       status: "blocked",
       data,

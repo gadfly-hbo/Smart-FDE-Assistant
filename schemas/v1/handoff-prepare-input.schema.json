@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/handoff-prepare-input.schema.json",
+  "title": "handoff prepare input",
+  "type": "object",
+  "required": [
+    "selection",
+    "targetRef"
+  ],
+  "properties": {
+    "selection": {
+      "type": "object",
+      "required": [
+        "projectScope",
+        "objects"
+      ],
+      "properties": {
+        "projectScope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "type",
+              "id"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "targetRef": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}

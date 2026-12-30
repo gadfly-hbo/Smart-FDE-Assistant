@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/task-register-input.schema.json",
+  "title": "task register input",
+  "type": "object",
+  "required": [
+    "projectScope",
+    "taskKey",
+    "purpose",
+    "sourceRef"
+  ],
+  "properties": {
+    "projectScope": {
+      "type": "string",
+      "minLength": 1
+    },
+    "taskKey": {
+      "type": "string",
+      "minLength": 1
+    },
+    "purpose": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sourceRef": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}

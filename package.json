@@ -5,7 +5,7 @@
   "type": "module",
   "description": "S-FDE Assistant 插件：统一 CLI、双宿主适配、专业参考资料与工程验证基础",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=24.21.0"
   },
   "bin": {
     "sfde": "./dist/tools/sfde.mjs"
@@ -13,7 +13,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:references": "node scripts/build-references.mjs",
-    "test": "node scripts/pack-minimal.mjs && node --test tests/contract/*.test.ts tests/sfde01/*.test.ts tests/sfde02/*.test.ts tests/sfde03/*.test.ts tests/r1/*.test.ts tests/r2/*.test.ts tests/r2fix/*.test.ts tests/r2fix2/*.test.ts tests/r2fix3/*.test.ts tests/batch1/*.test.ts",
+    "test": "node scripts/pack-minimal.mjs && node --test tests/contract/*.test.ts tests/sfde01/*.test.ts tests/sfde02/*.test.ts tests/sfde03/*.test.ts tests/r1/*.test.ts tests/r2/*.test.ts tests/r2fix/*.test.ts tests/r2fix2/*.test.ts tests/r2fix3/*.test.ts tests/batch1/*.test.ts tests/b02/*.test.ts",
     "test:contract": "node scripts/pack-minimal.mjs && node --test tests/contract/*.test.ts",
     "test:sfde01": "node scripts/pack-minimal.mjs && node --test tests/sfde01/*.test.ts",
     "test:sfde02": "node scripts/pack-minimal.mjs && node --test tests/sfde02/*.test.ts",
@@ -34,6 +34,7 @@
     "test:r2": "node scripts/pack-minimal.mjs && node --test tests/r2/*.test.ts",
     "build:git-candidate": "node scripts/build-git-candidate.mjs",
     "test:r2fix": "node scripts/pack-minimal.mjs && node --test tests/r2fix/*.test.ts",
-    "test:r2fix2": "node scripts/pack-minimal.mjs && node --test tests/r2fix2/*.test.ts"
+    "test:r2fix2": "node scripts/pack-minimal.mjs && node --test tests/r2fix2/*.test.ts",
+    "test:b02": "node scripts/pack-minimal.mjs && node --test tests/b02/*.test.ts"
   }
 }

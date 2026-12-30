@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { repoRoot } from "../helpers/util.ts";
 import { createHarness } from "../r2fix2/helpers.ts";
-import { resolveVerifiedExecutedModule, verifyExecutedModuleBinding, readCandidateIdentity, CANDIDATE_IDENTITY_REL } from "../../scripts/lib/candidate.mjs";
+import { resolveVerifiedExecutedModule, verifyExecutedModuleBinding, readCandidateIdentity, makeCandidateIdentity, CANDIDATE_IDENTITY_REL } from "../../scripts/lib/candidate.mjs";
 
 const sha = (p: string) => createHash("sha256").update(readFileSync(p)).digest("hex");
 const STREAM_REL = "tools/lib/verify/stream.mjs";
@@ -204,7 +204,7 @@ test("PATCH-01 P06/P07/P08：证据携带错误模块摘要/来源或缺少绑�
 });
 
 test("PATCH-01 模块解析与绑定校验单元：按当前候选解析验证发行模块并拒绝错误摘要/缺失绑定", () => {
-  const repoIdentity = readCandidateIdentity(repoRoot);
+  const repoIdentity = makeCandidateIdentity({}, repoRoot);
   const resolved = resolveVerifiedExecutedModule(repoRoot, repoIdentity, STREAM_REL, "codex");
   const expectedSha = sha(join(repoRoot, CODEX_PKG, STREAM_REL));
   assert.equal(resolved.binding.sha256, expectedSha, "resolved binding sha equals package module actual sha");
@@ -291,7 +291,7 @@ test("PATCH-01 P06-A~I：长流权威期望模块独立确定，同包其他合�
   } finally { h.cleanup(); }
 
   // unit: authoritative expected module & source rule
-  const repoIdentity = readCandidateIdentity(repoRoot);
+  const repoIdentity = makeCandidateIdentity({}, repoRoot);
   const baseBinding = { ...streamMod, ...{ sourceRevision: repoIdentity.sourceRevision, packageDigest: repoIdentity.packageDigest, candidateIdentityDigest: repoIdentity.identityDigest, evaluationLogicDigest: repoIdentity.evaluationLogicDigest } };
   const withChild = (b: any) => ({ ...b, child: { ...b, helper: "tests/helpers/stream-child.ts" } });
   assert.equal(verifyExecutedModuleBinding(repoRoot, repoIdentity, withChild(baseBinding)).status, "PASS", "unit: correct stream binding PASS");

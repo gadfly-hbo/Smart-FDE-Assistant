@@ -10,6 +10,7 @@ export interface BindingPolicy {
   allowedRoots: string[];
   actions: string[];
   expiresAt: number;
+  enterpriseRef?: string;
 }
 
 interface BindingEntry extends BindingPolicy {
@@ -77,7 +78,13 @@ export class HostBindingBroker {
    */
   createResolver(opts: { requiredAction?: string } = {}): HostBindingResolver {
     const requiredAction = opts.requiredAction ?? "read";
+    return this.createOperationResolver(() => requiredAction);
+  }
+
+  /** In-process resolver selecting the required binding action per operation (C04/SFDE-04). */
+  createOperationResolver(actionForOperation: (operation: OperationDefinition) => string): HostBindingResolver {
     return (request: RequestEnvelope, operation: OperationDefinition): BindingResolution => {
+      const requiredAction = actionForOperation(operation);
       const hasRef = typeof request.bindingRef === "string" && request.bindingRef.length > 0;
       if (!hasRef) {
         if (operation.requiresBinding) {
@@ -116,6 +123,7 @@ export class HostBindingBroker {
           allowedRoots: [...entry.allowedRoots],
           actions: [...entry.actions],
           expiresAt: entry.expiresAt,
+          enterpriseRef: entry.enterpriseRef,
         },
         denied: false,
       };
@@ -143,6 +151,33 @@ export async function resolveRequestBinding(
     };
   }
   return { required: false, verified: null, denied: false };
+}
+
+export function bindingHasAction(binding: VerifiedBinding, action: string): boolean {
+  if (!binding) return false;
+  const actions = Array.isArray(binding.actions) ? binding.actions : [];
+  return actions.includes("*") || actions.includes(action);
+}
+
+/** Maps C04 operation to the action name expected in a host-controlled binding. */
+export function requiredActionForOperation(operation: OperationDefinition): string {
+  const name = operation?.name ?? "";
+  if (name === "workspace.inspect" || name === "workspace.doctor") return "workspace.read";
+  if (name === "workspace.init") return "workspace.write";
+  if (name === "workspace.backup") return "workspace.backup";
+  if (name === "workspace.migrate") return "workspace.migrate";
+  if (name === "workspace.restore") return "workspace.restore";
+  if (name === "build.list" || name === "build.inspect" || name === "build.check") return "build.read";
+  if (name === "build.init") return "build.write";
+  if (name === "handoff.prepare") return "handoff.export";
+  if (name === "handoff.inspect" || name === "handoff.verify") return "workspace.read";
+  if (name === "handoff.restore") return "workspace.write";
+  if (name.startsWith("task.") || name.startsWith("artifact.") || name.startsWith("object.")) {
+    return name.endsWith(".find") ? "workspace.read" : "workspace.write";
+  }
+  if (name === "relation.add" || name === "revision.record") return "workspace.write";
+  if (name === "trace.show" || name === "impact.show") return "workspace.read";
+  return "read";
 }
 
 export function bindingDeniedIssue(scope: string): ReturnType<typeof makeIssue> {

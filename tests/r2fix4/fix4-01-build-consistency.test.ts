@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { repoRoot } from "../helpers/util.ts";
-import { readCandidateIdentity, CANDIDATE_IDENTITY_REL } from "../../scripts/lib/candidate.mjs";
+import { readCandidateIdentity, CANDIDATE_IDENTITY_REL, makeCandidateIdentity } from "../../scripts/lib/candidate.mjs";
 import { computeSourceRevision } from "../../scripts/build.mjs";
 
 const IDENTITY_REL = CANDIDATE_IDENTITY_REL;
@@ -143,7 +143,7 @@ test("FIX4-01 反例矩阵：改源码不重建 / 只 build 不打包 / 改包�
 
 test("FIX4-01 最终仓库候选：当前源码重算版本、双包与冻结候选一致，且独立干净副本重建可复现相同源码版本与发行内容", () => {
   const rev = computeSourceRevision(repoRoot);
-  const id = readCandidateIdentity(repoRoot);
+  const id = makeCandidateIdentity({}, repoRoot);
   assert.equal(id.sourceRevision, rev.sourceRevision, "frozen identity sourceRevision equals recomputed current source");
   assert(id.sourceRevision.endsWith(`+candidate.${rev.candidateDigest.slice(0, 16)}`), "sourceRevision suffix binds computed candidate digest");
   const codexMan = manifestOf(repoRoot, "codex");

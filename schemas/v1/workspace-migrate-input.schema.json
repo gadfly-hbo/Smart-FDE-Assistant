@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/workspace-migrate-input.schema.json",
+  "title": "workspace migrate input",
+  "type": "object",
+  "required": [
+    "backupRef",
+    "sourceSnapshot",
+    "targetVersion"
+  ],
+  "properties": {
+    "backupRef": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sourceSnapshot": {
+      "type": "string",
+      "minLength": 1
+    },
+    "targetVersion": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "additionalProperties": false
+}

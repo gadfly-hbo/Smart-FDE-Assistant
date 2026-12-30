@@ -1,0 +1,24 @@
+{
+  "format": "sfde-build-template",
+  "formatVersion": 1,
+  "templateId": "comparison-view",
+  "name": "两期分组对比最小展示",
+  "purpose": "summary-comparison-view",
+  "summary": "把 CSV/JSON/XLSX 标准化为公共结果，并生成可替换输入、可离线重新运行的最小静态 HTML 展示",
+  "inputSpec": {
+    "allowedFormats": ["csv", "json", "xlsx"],
+    "columns": [
+      { "name": "storeCode", "type": "string", "key": true, "nullable": false, "semantic": "稳定门店标识（精确字符串，保留前导零）" },
+      { "name": "period", "type": "string", "key": true, "nullable": false, "semantic": "月份 YYYY-MM" },
+      { "name": "count", "type": "number", "unit": "人", "nullable": true, "semantic": "该期数值（缺失与已核实零分开）" }
+    ],
+    "exampleRef": "pkg:resources/build-templates/comparison-view/example-input.csv",
+    "exampleExpectedRef": "pkg:resources/build-templates/comparison-view/example-expected.json"
+  },
+  "runtimeRequirements": {
+    "node": ">=20.0.0",
+    "notes": "render.mjs 仅使用 Node 内置模块，可离线执行"
+  },
+  "files": ["template.json", "render.mjs"],
+  "limitations": ["仅提供最小两期对照表展示，不含正式 BI 交互或服务端能力", "公式形式文本按字面文本显示且永不执行", "不写回输入文件，不修改已有目标副本"]
+}

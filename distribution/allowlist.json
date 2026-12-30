@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "title": "SFDE-B01 分发允许清单（独立于构建结果；未声明文件/目录/越界链接均阻断）",
+  "title": "SFDE-B01/B02 分发允许清单（独立于构建结果；未声明文件/目录/越界链接均阻断）",
   "files": [
     {
       "source": "adapters/codex/adapter.json",
@@ -843,6 +843,490 @@
       "kind": "compiled-typescript",
       "purpose": "verify-tool",
       "spec": "SFDE-03",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/workspace/runtime.ts",
+      "target": "tools/lib/workspace/runtime.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-04",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/workspace/store.ts",
+      "target": "tools/lib/workspace/store.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-04",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/workspace/ops-core.ts",
+      "target": "tools/lib/workspace/ops-core.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-04",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/workspace/ops-backup.ts",
+      "target": "tools/lib/workspace/ops-backup.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-04",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/workspace/ops-restore.ts",
+      "target": "tools/lib/workspace/ops-restore.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-04",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/workspace/ops.ts",
+      "target": "tools/lib/workspace/ops.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-04",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/relations/common.ts",
+      "target": "tools/lib/relations/common.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-05",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/relations/graph.ts",
+      "target": "tools/lib/relations/graph.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-05",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/relations/handoff.ts",
+      "target": "tools/lib/relations/handoff.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-05",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/relations/ops.ts",
+      "target": "tools/lib/relations/ops.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-05",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/result/xlsx.ts",
+      "target": "tools/lib/result/xlsx.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-10",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/result/adapters.ts",
+      "target": "tools/lib/result/adapters.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-10",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/result/render.ts",
+      "target": "tools/lib/result/render.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-10",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/build/ops.ts",
+      "target": "tools/lib/build/ops.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-10",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/workspace-inspect-input.schema.json",
+      "target": "schemas/v1/workspace-inspect-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-04",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/workspace-init-input.schema.json",
+      "target": "schemas/v1/workspace-init-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-04",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/workspace-doctor-input.schema.json",
+      "target": "schemas/v1/workspace-doctor-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-04",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/workspace-backup-input.schema.json",
+      "target": "schemas/v1/workspace-backup-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-04",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/workspace-migrate-input.schema.json",
+      "target": "schemas/v1/workspace-migrate-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-04",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/workspace-restore-input.schema.json",
+      "target": "schemas/v1/workspace-restore-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-04",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/task-find-input.schema.json",
+      "target": "schemas/v1/task-find-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-05",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/task-register-input.schema.json",
+      "target": "schemas/v1/task-register-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-05",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/artifact-find-input.schema.json",
+      "target": "schemas/v1/artifact-find-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-05",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/artifact-register-input.schema.json",
+      "target": "schemas/v1/artifact-register-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-05",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/object-register-input.schema.json",
+      "target": "schemas/v1/object-register-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-05",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/object-find-input.schema.json",
+      "target": "schemas/v1/object-find-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-05",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/relation-add-input.schema.json",
+      "target": "schemas/v1/relation-add-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-05",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/revision-record-input.schema.json",
+      "target": "schemas/v1/revision-record-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-05",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/trace-show-input.schema.json",
+      "target": "schemas/v1/trace-show-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-05",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/impact-show-input.schema.json",
+      "target": "schemas/v1/impact-show-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-05",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/handoff-prepare-input.schema.json",
+      "target": "schemas/v1/handoff-prepare-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-05",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/handoff-inspect-input.schema.json",
+      "target": "schemas/v1/handoff-inspect-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-05",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/handoff-restore-input.schema.json",
+      "target": "schemas/v1/handoff-restore-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-05",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/handoff-verify-input.schema.json",
+      "target": "schemas/v1/handoff-verify-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-05",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/build-list-input.schema.json",
+      "target": "schemas/v1/build-list-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-10",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/build-inspect-input.schema.json",
+      "target": "schemas/v1/build-inspect-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-10",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/build-init-input.schema.json",
+      "target": "schemas/v1/build-init-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-10",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/build-check-input.schema.json",
+      "target": "schemas/v1/build-check-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-10",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "skills/sfde-workspace/SKILL.md",
+      "target": "skills/sfde-workspace/SKILL.md",
+      "kind": "static-copy",
+      "purpose": "skill",
+      "spec": "SFDE-04",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "skills/sfde-requirements/SKILL.md",
+      "target": "skills/sfde-requirements/SKILL.md",
+      "kind": "static-copy",
+      "purpose": "skill",
+      "spec": "SFDE-06",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "skills/sfde/SKILL.md",
+      "target": "skills/sfde/SKILL.md",
+      "kind": "static-copy",
+      "purpose": "skill",
+      "spec": "SFDE-12",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/build-templates/comparison-view/template.json",
+      "target": "resources/build-templates/comparison-view/template.json",
+      "kind": "static-copy",
+      "purpose": "public-build-template",
+      "spec": "SFDE-10",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/build-templates/comparison-view/example-input.csv",
+      "target": "resources/build-templates/comparison-view/example-input.csv",
+      "kind": "static-copy",
+      "purpose": "public-build-template",
+      "spec": "SFDE-10",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/build-templates/comparison-view/example-expected.json",
+      "target": "resources/build-templates/comparison-view/example-expected.json",
+      "kind": "static-copy",
+      "purpose": "public-build-template",
+      "spec": "SFDE-10",
       "profiles": [
         "minimal",
         "full"

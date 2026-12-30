@@ -20,8 +20,10 @@ function run(cmd, args) {
 
 const codex = run("codex", ["--version"]);
 const qoder = existsSync(QODER_WORKER) ? run(process.execPath, [QODER_WORKER, "--version"]) : { ok: false, missing: true };
+const sqliteCaps = await (async () => { try { const m = await import("node:sqlite"); return { databaseSync: typeof m.DatabaseSync === "function", backup: typeof m.backup === "function" }; } catch { return { databaseSync: false, backup: false }; } })();
 const output = {
   ok: true,
+  nodeRuntime: { node: process.versions.node, required: ">=24.21.0", sqlite: sqliteCaps, completePluginReady: sqliteCaps.databaseSync && sqliteCaps.backup },
   os: { platform: process.platform, release: run("uname", ["-r"]).stdout?.[0] ?? null },
   node: process.versions.node,
   npm: run("npm", ["--version"]).stdout?.[0] ?? null,

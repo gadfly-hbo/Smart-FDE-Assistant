@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/object-find-input.schema.json",
+  "title": "object find input",
+  "type": "object",
+  "required": [
+    "projectScope",
+    "type"
+  ],
+  "properties": {
+    "projectScope": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "Resource",
+        "Verification",
+        "Handover",
+        "Experience"
+      ]
+    },
+    "objectKey": {
+      "type": "string",
+      "minLength": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "additionalProperties": false
+}

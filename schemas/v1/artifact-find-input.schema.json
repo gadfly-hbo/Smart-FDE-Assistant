@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/artifact-find-input.schema.json",
+  "title": "artifact find input",
+  "type": "object",
+  "required": [
+    "projectScope",
+    "query"
+  ],
+  "properties": {
+    "projectScope": {
+      "type": "string",
+      "minLength": 1
+    },
+    "query": {
+      "type": "string"
+    },
+    "cursor": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}

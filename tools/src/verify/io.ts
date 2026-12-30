@@ -108,7 +108,9 @@ export function resolveRefPath(ref: string, ctx: RefContext): { abs: string; rea
     readFileSync(realCandidate);
   } catch (err) {
     if (err instanceof OperationError) throw err;
-    throw new OperationError("blocked", ISSUE_CODES.REFERENCE_MISSING, label, "引用文件不可读");
+    const code = (err as NodeJS.ErrnoException | undefined)?.code;
+    if (code === "EACCES" || code === "EPERM") throw new OperationError("blocked", ISSUE_CODES.SCOPE_DENIED, label, "引用文件无读取权限，当前不可访问");
+    throw new OperationError("blocked", ISSUE_CODES.REFERENCE_MISSING, label, "引用文件读取失败");
   }
   return { abs: candidate, real: realCandidate, label };
 }

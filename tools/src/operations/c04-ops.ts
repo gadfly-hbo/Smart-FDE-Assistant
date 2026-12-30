@@ -7,6 +7,13 @@ import { runVerifyDataset } from "../verify/dataset.ts";
 import { runVerifyCompare } from "../verify/compare.ts";
 import { runVerifyRegression } from "../verify/regression.ts";
 import { runDoctor } from "../plugin/doctor.ts";
+import { runWorkspaceInspect, runWorkspaceInit, runWorkspaceDoctor, runWorkspaceBackup, runWorkspaceMigrate, runWorkspaceRestore } from "../workspace/ops.ts";
+import {
+  runTaskFind, registerTask, runArtifactFind, registerArtifact, registerObject, findObject,
+  runRelationAdd, runRevisionRecord, runTraceShow, runImpactShow,
+  runHandoffPrepare, runHandoffInspect, runHandoffRestore, runHandoffVerify,
+} from "../relations/ops.ts";
+import { runBuildList, runBuildInspect, runBuildInit, runBuildCheck } from "../build/ops.ts";
 
 type UnimplementedSpec = {
   name: string;
@@ -17,33 +24,9 @@ type UnimplementedSpec = {
 };
 
 const UNIMPLEMENTED_OPS: UnimplementedSpec[] = [
-  { name: "workspace.inspect", cli: ["workspace", "inspect"], ownerSpec: "SFDE-04", summary: "检查企业工作空间身份与读写状态", requiresBinding: true },
-  { name: "workspace.init", cli: ["workspace", "init"], ownerSpec: "SFDE-04", summary: "在获准根初始化企业工作空间", requiresBinding: true },
-  { name: "workspace.doctor", cli: ["workspace", "doctor"], ownerSpec: "SFDE-04", summary: "检查工作空间存储与字段完整性", requiresBinding: true },
-  { name: "workspace.backup", cli: ["workspace", "backup"], ownerSpec: "SFDE-04", summary: "制作工作空间一致备份", requiresBinding: true },
-  { name: "workspace.migrate", cli: ["workspace", "migrate"], ownerSpec: "SFDE-04", summary: "按兼容区间迁移工作空间", requiresBinding: true },
-  { name: "workspace.restore", cli: ["workspace", "restore"], ownerSpec: "SFDE-04", summary: "从备份恢复工作空间", requiresBinding: true },
-  { name: "task.find", cli: ["task", "find"], ownerSpec: "SFDE-05", summary: "按项目范围查询任务", requiresBinding: true },
-  { name: "task.register", cli: ["task", "register"], ownerSpec: "SFDE-05", summary: "登记稳定业务键任务", requiresBinding: true },
-  { name: "artifact.find", cli: ["artifact", "find"], ownerSpec: "SFDE-05", summary: "按项目范围查询成果", requiresBinding: true },
-  { name: "artifact.register", cli: ["artifact", "register"], ownerSpec: "SFDE-05", summary: "登记成果及其批次修订", requiresBinding: true },
-  { name: "object.register", cli: ["object", "register"], ownerSpec: "SFDE-05", summary: "统一登记 Resource/Verification/Handover/Experience 对象", requiresBinding: true },
-  { name: "object.find", cli: ["object", "find"], ownerSpec: "SFDE-05", summary: "按类型与业务键查找统一对象", requiresBinding: true },
-  { name: "relation.add", cli: ["relation", "add"], ownerSpec: "SFDE-05", summary: "登记带版本端点的关系", requiresBinding: true },
-  { name: "revision.record", cli: ["revision", "record"], ownerSpec: "SFDE-05", summary: "记录对象修订并保留旧证据", requiresBinding: true },
-  { name: "trace.show", cli: ["trace", "show"], ownerSpec: "SFDE-05", summary: "沿依赖查询上游与验收依据", requiresBinding: true },
-  { name: "impact.show", cli: ["impact", "show"], ownerSpec: "SFDE-05", summary: "沿真实消费反查受影响下游", requiresBinding: true },
   { name: "reference.inspect", cli: ["reference", "inspect"], ownerSpec: "SFDE-07", summary: "检查单个资源引用与限制", requiresBinding: true },
   { name: "reference.check", cli: ["reference", "check"], ownerSpec: "SFDE-07", summary: "检查多个引用当前是否可定位", requiresBinding: true },
   { name: "reference.verify", cli: ["reference", "verify"], ownerSpec: "SFDE-07", summary: "核验引用版本是否变化", requiresBinding: true },
-  { name: "build.list", cli: ["build", "list"], ownerSpec: "SFDE-10", summary: "列出可用构建模板与资源", requiresBinding: false },
-  { name: "build.inspect", cli: ["build", "inspect"], ownerSpec: "SFDE-10", summary: "查看模板输入约束与运行要求", requiresBinding: false },
-  { name: "build.init", cli: ["build", "init"], ownerSpec: "SFDE-10", summary: "按模板初始化可修改构建目标", requiresBinding: true },
-  { name: "build.check", cli: ["build", "check"], ownerSpec: "SFDE-10", summary: "检查构建输入与输出约束", requiresBinding: true },
-  { name: "handoff.prepare", cli: ["handoff", "prepare"], ownerSpec: "SFDE-05", summary: "选取最少交接内容形成清单", requiresBinding: true },
-  { name: "handoff.inspect", cli: ["handoff", "inspect"], ownerSpec: "SFDE-05", summary: "预览已授权交接内容与冲突", requiresBinding: true },
-  { name: "handoff.restore", cli: ["handoff", "restore"], ownerSpec: "SFDE-05", summary: "在目标绑定下逐项重核恢复", requiresBinding: true },
-  { name: "handoff.verify", cli: ["handoff", "verify"], ownerSpec: "SFDE-05", summary: "复验交接引用与目标状态", requiresBinding: true },
 ];
 
 function implementedSchema(packageRoot: string, name: string): Record<string, unknown> {
@@ -117,6 +100,36 @@ export function createDefaultRegistry(packageRoot: string): OperationRegistry {
     idempotent: true,
     handler: async (ctx) => runVerifyRegression(ctx),
   });
+  const b02Ops: Array<{ name: string; cli: [string, string]; ownerSpec: string; summary: string; schemaFile: string; readOnly: boolean; idempotent: boolean; requiresBinding?: boolean; handler: OperationHandler }> = [
+    { name: "workspace.inspect", cli: ["workspace", "inspect"], ownerSpec: "SFDE-04", summary: "检查企业工作空间身份与读写状态", schemaFile: "workspace-inspect-input.schema.json", readOnly: true, idempotent: true, handler: runWorkspaceInspect },
+    { name: "workspace.init", cli: ["workspace", "init"], ownerSpec: "SFDE-04", summary: "在获准根初始化企业工作空间", schemaFile: "workspace-init-input.schema.json", readOnly: false, idempotent: false, handler: runWorkspaceInit },
+    { name: "workspace.doctor", cli: ["workspace", "doctor"], ownerSpec: "SFDE-04", summary: "检查工作空间存储与字段完整性", schemaFile: "workspace-doctor-input.schema.json", readOnly: true, idempotent: true, handler: runWorkspaceDoctor },
+    { name: "workspace.backup", cli: ["workspace", "backup"], ownerSpec: "SFDE-04", summary: "制作工作空间一致备份", schemaFile: "workspace-backup-input.schema.json", readOnly: false, idempotent: false, handler: runWorkspaceBackup },
+    { name: "workspace.migrate", cli: ["workspace", "migrate"], ownerSpec: "SFDE-04", summary: "按兼容区间迁移工作空间", schemaFile: "workspace-migrate-input.schema.json", readOnly: false, idempotent: false, handler: runWorkspaceMigrate },
+    { name: "workspace.restore", cli: ["workspace", "restore"], ownerSpec: "SFDE-04", summary: "从备份恢复工作空间", schemaFile: "workspace-restore-input.schema.json", readOnly: false, idempotent: false, handler: runWorkspaceRestore },
+    { name: "task.find", cli: ["task", "find"], ownerSpec: "SFDE-05", summary: "按项目范围查询任务", schemaFile: "task-find-input.schema.json", readOnly: true, idempotent: true, handler: runTaskFind },
+    { name: "task.register", cli: ["task", "register"], ownerSpec: "SFDE-05", summary: "登记稳定业务键任务", schemaFile: "task-register-input.schema.json", readOnly: false, idempotent: false, handler: registerTask },
+    { name: "artifact.find", cli: ["artifact", "find"], ownerSpec: "SFDE-05", summary: "按项目范围查询成果", schemaFile: "artifact-find-input.schema.json", readOnly: true, idempotent: true, handler: runArtifactFind },
+    { name: "artifact.register", cli: ["artifact", "register"], ownerSpec: "SFDE-05", summary: "登记成果及其批次修订", schemaFile: "artifact-register-input.schema.json", readOnly: false, idempotent: false, handler: registerArtifact },
+    { name: "object.register", cli: ["object", "register"], ownerSpec: "SFDE-05", summary: "统一登记 Resource/Verification/Handover/Experience 对象", schemaFile: "object-register-input.schema.json", readOnly: false, idempotent: false, handler: registerObject },
+    { name: "object.find", cli: ["object", "find"], ownerSpec: "SFDE-05", summary: "按类型与业务键查找统一对象", schemaFile: "object-find-input.schema.json", readOnly: true, idempotent: true, handler: findObject },
+    { name: "relation.add", cli: ["relation", "add"], ownerSpec: "SFDE-05", summary: "登记带版本端点的关系", schemaFile: "relation-add-input.schema.json", readOnly: false, idempotent: false, handler: runRelationAdd },
+    { name: "revision.record", cli: ["revision", "record"], ownerSpec: "SFDE-05", summary: "记录对象修订并保留旧证据", schemaFile: "revision-record-input.schema.json", readOnly: false, idempotent: false, handler: runRevisionRecord },
+    { name: "trace.show", cli: ["trace", "show"], ownerSpec: "SFDE-05", summary: "沿依赖查询上游与验收依据", schemaFile: "trace-show-input.schema.json", readOnly: true, idempotent: true, handler: runTraceShow },
+    { name: "impact.show", cli: ["impact", "show"], ownerSpec: "SFDE-05", summary: "沿真实消费反查受影响下游", schemaFile: "impact-show-input.schema.json", readOnly: true, idempotent: true, handler: runImpactShow },
+    { name: "handoff.prepare", cli: ["handoff", "prepare"], ownerSpec: "SFDE-05", summary: "选取最少交接内容形成清单", schemaFile: "handoff-prepare-input.schema.json", readOnly: false, idempotent: false, handler: runHandoffPrepare },
+    { name: "handoff.inspect", cli: ["handoff", "inspect"], ownerSpec: "SFDE-05", summary: "预览已授权交接内容与冲突", schemaFile: "handoff-inspect-input.schema.json", readOnly: true, idempotent: true, handler: runHandoffInspect },
+    { name: "handoff.restore", cli: ["handoff", "restore"], ownerSpec: "SFDE-05", summary: "在目标绑定下逐项重核恢复", schemaFile: "handoff-restore-input.schema.json", readOnly: false, idempotent: false, handler: runHandoffRestore },
+    { name: "handoff.verify", cli: ["handoff", "verify"], ownerSpec: "SFDE-05", summary: "复验交接引用与目标状态", schemaFile: "handoff-verify-input.schema.json", readOnly: true, idempotent: true, handler: runHandoffVerify },
+    { name: "build.list", cli: ["build", "list"], ownerSpec: "SFDE-10", summary: "列出可用构建模板与资源", schemaFile: "build-list-input.schema.json", readOnly: true, idempotent: true, requiresBinding: false, handler: runBuildList },
+    { name: "build.inspect", cli: ["build", "inspect"], ownerSpec: "SFDE-10", summary: "查看模板输入约束与运行要求", schemaFile: "build-inspect-input.schema.json", readOnly: true, idempotent: true, requiresBinding: false, handler: runBuildInspect },
+    { name: "build.init", cli: ["build", "init"], ownerSpec: "SFDE-10", summary: "按模板初始化可修改构建目标", schemaFile: "build-init-input.schema.json", readOnly: false, idempotent: false, handler: runBuildInit },
+    { name: "build.check", cli: ["build", "check"], ownerSpec: "SFDE-10", summary: "检查构建输入与输出约束", schemaFile: "build-check-input.schema.json", readOnly: true, idempotent: true, handler: runBuildCheck },
+  ];
+  for (const def of b02Ops) {
+    const { schemaFile, ...rest } = def;
+    regWithSchema({ ...rest, requiresBinding: rest.requiresBinding !== false, schemaFile });
+  }
   for (const spec of UNIMPLEMENTED_OPS) {
     reg.register(
       defineUnimplemented({

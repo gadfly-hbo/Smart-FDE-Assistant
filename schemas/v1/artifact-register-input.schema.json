@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/artifact-register-input.schema.json",
+  "title": "artifact register input",
+  "type": "object",
+  "required": [
+    "taskId",
+    "artifactKey",
+    "batch",
+    "sourceRef",
+    "purpose"
+  ],
+  "properties": {
+    "taskId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "artifactKey": {
+      "type": "string",
+      "minLength": 1
+    },
+    "batch": {
+      "type": "string"
+    },
+    "sourceRef": {
+      "type": "string",
+      "minLength": 1
+    },
+    "purpose": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}

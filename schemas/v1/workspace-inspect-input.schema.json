@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/workspace-inspect-input.schema.json",
+  "title": "workspace inspect input",
+  "type": "object",
+  "properties": {},
+  "additionalProperties": false
+}

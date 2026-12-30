@@ -17,3 +17,9 @@ auth.json
 .env
 .env.*
 !.env.example
+
+# B02 内部工程记录仅保存在本地，公开结论见阶段验收归档
+/docs/engineering/b02/Qoder可信授权上下文缺口与可选方案.md
+/docs/engineering/b02/SFDE-B02第二批工程开发交付回执.md
+/docs/engineering/b02/工程实现与验证说明.md
+/docs/engineering/b02/独立工程复核报告.md

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/build-init-input.schema.json",
+  "title": "build init input",
+  "type": "object",
+  "required": [
+    "templateRef",
+    "inputRef",
+    "targetRef"
+  ],
+  "properties": {
+    "templateRef": {
+      "type": "string",
+      "minLength": 1
+    },
+    "inputRef": {
+      "type": "string",
+      "minLength": 1
+    },
+    "targetRef": {
+      "type": "string",
+      "minLength": 1
+    },
+    "projectScope": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scope": {
+      "type": "string"
+    },
+    "periods": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "sourceRefs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "snapshotAt": {
+      "type": "string"
+    },
+    "comparisonBasis": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}

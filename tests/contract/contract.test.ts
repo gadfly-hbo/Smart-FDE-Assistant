@@ -78,10 +78,16 @@ test("C04 input cannot override bindingRef and unknown operations fail cleanly",
   assertEqual(unknown.parsed.status, "blocked", "unknown op blocked");
   assertEqual(unknown.parsed.issues[0].code, "INVALID_INPUT", "unknown op INVALID_INPUT");
 
-  const unimplemented = runSfdeJson(codexCliEntry, "workspace", "inspect", makeRequest("r-3", {}));
+  const unimplemented = runSfdeJson(codexCliEntry, "reference", "inspect", makeRequest("r-3", {}));
   assertEqual(unimplemented.exitCode, 3, "not implemented op exit 3");
   assertEqual(unimplemented.parsed.status, "blocked", "not implemented blocked");
   assertEqual(unimplemented.parsed.issues[0].code, "CAPABILITY_NOT_AVAILABLE", "declares missing capability");
+
+  // SFDE-B02: workspace inspect is now implemented; without trusted host binding it fails closed SCOPE_DENIED.
+  const noBinding = runSfdeJson(codexCliEntry, "workspace", "inspect", makeRequest("r-4", {}));
+  assertEqual(noBinding.exitCode, 3, "implemented enterprise op without trusted binding exit 3");
+  assertEqual(noBinding.parsed.status, "blocked", "no trusted binding blocked");
+  assertEqual(noBinding.parsed.issues[0].code, "SCOPE_DENIED", "fails closed SCOPE_DENIED");
 });
 
 test("status and exit code mapping including partial, non-ok needs issues, safe retry guard", async () => {

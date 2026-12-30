@@ -17,42 +17,100 @@
     "capabilitiesRef"
   ],
   "properties": {
-    "productVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([-.][A-Za-z0-9.]+)?$" },
-    "sourceRevision": { "type": "string", "minLength": 8 },
-    "contractVersion": { "type": "integer", "minimum": 1 },
-    "hostTarget": { "type": "string", "enum": ["codex", "qoder"] },
+    "productVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([-.][A-Za-z0-9.]+)?$"
+    },
+    "sourceRevision": {
+      "type": "string",
+      "minLength": 8
+    },
+    "contractVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "hostTarget": {
+      "type": "string",
+      "enum": [
+        "codex",
+        "qoder"
+      ]
+    },
     "runtimeRequirements": {
       "type": "object",
-      "required": ["node", "entry"],
+      "required": [
+        "node",
+        "entry"
+      ],
       "properties": {
-        "node": { "type": "string", "minLength": 1 },
-        "entry": { "type": "string", "minLength": 1 }
+        "node": {
+          "type": "string",
+          "pattern": "^>=[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "entry": {
+          "type": "string",
+          "minLength": 1
+        }
       },
       "additionalProperties": true
     },
-    "schemaRead": { "type": "integer", "minimum": 1 },
-    "schemaWrite": { "type": "integer", "minimum": 1 },
+    "schemaRead": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "schemaWrite": {
+      "type": "integer",
+      "minimum": 1
+    },
     "contentManifest": {
       "type": "object",
-      "required": ["path", "sha256", "sharedContentDigest"],
+      "required": [
+        "path",
+        "sha256",
+        "sharedContentDigest"
+      ],
       "properties": {
-        "path": { "type": "string", "const": "release/shared-manifest.json" },
-        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-        "sharedContentDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        "path": {
+          "type": "string",
+          "const": "release/shared-manifest.json"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "sharedContentDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
       },
       "additionalProperties": false
     },
     "hostManifest": {
       "type": "object",
-      "required": ["path", "sha256"],
+      "required": [
+        "path",
+        "sha256"
+      ],
       "properties": {
-        "path": { "type": "string", "minLength": 1 },
-        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
       },
       "additionalProperties": false
     },
-    "adapterSection": { "type": "string", "minLength": 1 },
-    "capabilitiesRef": { "type": "string", "const": "release/capabilities.json" }
+    "adapterSection": {
+      "type": "string",
+      "minLength": 1
+    },
+    "capabilitiesRef": {
+      "type": "string",
+      "const": "release/capabilities.json"
+    }
   },
   "additionalProperties": false
 }

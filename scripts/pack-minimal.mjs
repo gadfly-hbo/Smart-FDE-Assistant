@@ -61,7 +61,7 @@ function createPackagePayload(distDir, targetDir, host, allowlist, profile) {
     sourceRevision: sharedManifest.sourceRevision,
     contractVersion: 1,
     hostTarget: host,
-    runtimeRequirements: { node: ">=20.0.0", entry: "tools/sfde.mjs" },
+    runtimeRequirements: { node: ">=24.21.0", entry: "tools/sfde.mjs" },
     schemaRead: 1,
     schemaWrite: 1,
     contentManifest: {

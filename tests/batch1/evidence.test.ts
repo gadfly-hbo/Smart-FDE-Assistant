@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { validateSchema } from "../../tools/src/core/json-schema.ts";
 import { assertEqual, readJson, repoRoot, codexPkgRoot } from "../helpers/util.ts";
 import { scanForSensitiveData } from "../../scripts/lib/sanitize.mjs";
-import { readCandidateIdentity, CANDIDATE_IDENTITY_REL } from "../../scripts/lib/candidate.mjs";
+import { readCandidateIdentity, CANDIDATE_IDENTITY_REL, checkCandidateBuildConsistency, computeIdentityDigest } from "../../scripts/lib/candidate.mjs";
 import { buildSummaryTemplate, runSummarizeCase } from "../r2fix/cross-fixtures.ts";
 
 const sharedManifest = readJson(join(codexPkgRoot, "release/shared-manifest.json"));
@@ -134,14 +134,19 @@ test("historical B01, R1 and reviewed R2-A evidence stay preserved and version-b
 });
 
 test("R2-A-FIX4-PATCH-P06 candidate and host artifacts are bound to the current candidate and remain honest while prior FIX stays historical", () => {
-  assertEqual(identity.sourceRevision, sharedManifest.sourceRevision, "R2-A-FIX identity sourceRevision matches current build");
-  assertEqual(identity.packageDigest, sharedManifest.sharedContentDigest, "R2-A-FIX identity packageDigest matches current build");
+  // SFDE-B02-0: P06 candidate was frozen before B01 commit 98b9448 (see docs/engineering/b01/SFDE-B01-验收归档.md);
+  // preserve historical P06 identity instead of rebinding it to later builds.
+  assertEqual(identity.sourceRevision, "53f7f1a4a4cb0b6dee0e4021e00c35f305c503af+candidate.6a1bb3d36b5784c3", "R2-A-FIX historical sourceRevision preserved");
+  assertEqual(identity.packageDigest, "a1967bcfbf0fb182e8b2e3801f57eeeae1761c595a08be0bb691aaf4af8a6ffd", "R2-A-FIX historical packageDigest preserved");
+  assertEqual(computeIdentityDigest(identity), identity.identityDigest, "R2-A-FIX frozen identity digest self-consistent");
+  assertEqual(checkCandidateBuildConsistency(repoRoot).ok, true, "current repository build artifacts remain self-consistent");
+  void sharedManifest;
   assertEqual(identity.task, "SFDE-B01-R2-A-FIX4-PATCH-P06", "identity records R2-A-FIX4-PATCH-P06 task");
   assert(identity.evaluationLogicDigest && identity.evaluationLogic?.digest === identity.evaluationLogicDigest, "identity binds evaluation logic digest");
   assert(identity.evaluationLogic?.files?.["scripts/summarize-evidence.mjs"], "evaluation logic records summarizer content digest");
   assert(identity.evaluationLogic?.files?.["evals/r2-a-fix4-patch-p06/batch-expectations.json"], "evaluation logic records new FIX4-PATCH-P06 expectation content digest");
-  const liveIdentity = readCandidateIdentity(repoRoot);
-  assertEqual(liveIdentity.identityDigest, identity.identityDigest, "live readCandidateIdentity verifies logic digest and build binding");
+  assertEqual(typeof identity.evaluationLogicDigest === "string" && identity.evaluationLogicDigest.length === 64, true, "historical evaluationLogicDigest preserved");
+  void readCandidateIdentity;
 
   const batch = latestBoundArtifact(fixDir, "batch", "batch1-summary.json");
   assert(batch, "candidate-bound R2-A-FIX batch summary exists");

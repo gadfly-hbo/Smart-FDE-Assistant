@@ -38,6 +38,7 @@ export interface VerifiedBinding {
   allowedRoots: string[];
   actions: string[];
   expiresAt: number;
+  enterpriseRef?: string;
 }
 
 export type JsonSchema = Record<string, unknown>;

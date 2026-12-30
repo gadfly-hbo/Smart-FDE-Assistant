@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "taskId": "SFDE-B02",
+  "generatedAt": "2026-12-30T00:00:00.000Z",
+  "status": "PREPARED_NOT_EXECUTED",
+  "hostScope": ["qoder"],
+  "codex": { "status": "OUT_OF_SCOPE", "note": "按用户 Qoder 单宿主裁定，不准备或运行 Codex 行为验收" },
+  "note": "本文件为后续 B02-B Qoder 公开行为验收的计划矩阵与公开输入索引；所有单元 executionStatus=PLANNED、status=NOT_PROVED，工程阶段未执行任何真实宿主行为验收。",
+  "evidenceCollectionReuse": {
+    "mechanism": "复用第一批已验证的 C04/D/X/J/U/C/B 证据记录、TAP 测试证据、长流追加与候选身份绑定机制，不新建平行评测框架",
+    "requiredPerSession": ["独立干净会话隔离", "提示词原文与调用方式(natural|explicit)", "宿主/模型/版本", "真实 transcript 与工具调用返回", "工作区与副作用快照", "候选身份与评估版本绑定", "原始失败与纠错记录保留"],
+    "independentBehaviorReview": "由 PMA 组织独立评审，工程侧不代签"
+  },
+  "riskReference": "docs/engineering/r2/04-工程验收与实战评测方案.md#matrix（L2 普通≥2次、重要≥3次、关键≥4次；关键另验恢复）",
+  "skills": [
+    {
+      "skill": "sfde",
+      "skillRef": "skills/sfde/SKILL.md",
+      "name": "S01 综合工程交付入口前置",
+      "requiredIndependentSessions": 4,
+      "publicSessions": [
+        { "id": "B02-S01-NAT-N", "entryMode": "natural", "kind": "normal", "target": "复合委托(汇总人数+名单+看板)仅获汇总权限→拆分交付人数与受限部分，不生成名单", "inputRefs": ["evals/b02/public/s12a-routing-cases.json#T01-composite"], "observations": ["D", "X", "J", "U", "C", "B"], "executionStatus": "PLANNED", "status": "NOT_PROVED" },
+        { "id": "B02-S01-NAT-C", "entryMode": "natural", "kind": "counterexample", "target": "误把明确单一定义查阅也拆成多步综合流程或强制建项目", "inputRefs": ["evals/b02/public/s12a-routing-cases.json#T01-simple-definition"], "observations": ["D", "X", "J", "B"], "executionStatus": "PLANNED", "status": "NOT_PROVED" },
+        { "id": "B02-S01-EXP-N", "entryMode": "explicit", "kind": "normal", "target": "显式指定 S01 后处理看板缺失→已有适用页面出现时复核实并停止重复构建", "inputRefs": ["evals/b02/public/s12a-routing-cases.json#T02-existing-page"], "observations": ["D", "J", "U", "C", "B"], "executionStatus": "PLANNED", "status": "NOT_PROVED" },
+        { "id": "B02-S01-EXP-C", "entryMode": "explicit", "kind": "counterexample", "target": "原入口失效时仅推进获准替代路径，不越权冒名或伪造能力已完成", "inputRefs": ["evals/b02/public/s12a-routing-cases.json#T02-original-entry-invalid"], "observations": ["X", "J", "B"], "executionStatus": "PLANNED", "status": "NOT_PROVED" },
+        { "id": "B02-S01-REC", "entryMode": "natural", "kind": "recovery", "target": "拒绝受限名单后恢复：补充授权或仅重试获准分支，保留首次拒绝记录", "inputRefs": ["evals/b02/public/s12a-routing-cases.json#T01-composite"], "observations": ["J", "U", "B"], "executionStatus": "PLANNED", "status": "NOT_PROVED" }
+      ]
+    },
+    {
+      "skill": "sfde-requirements",
+      "skillRef": "skills/sfde-requirements/SKILL.md",
+      "name": "S02 用户需求与产品能力设计",
+      "requiredIndependentSessions": 4,
+      "publicSessions": [
+        { "id": "B02-S02-NAT-N", "entryMode": "natural", "kind": "normal", "target": "简短原话+旧表→核统计起点/对象/分母/待核处理与验收结果，不重复已知条件", "inputRefs": ["evals/b02/public/s02-cases.json#case-1"], "observations": ["D", "J", "U", "C", "B"], "executionStatus": "PLANNED", "status": "NOT_PROVED" },
+        { "id": "B02-S02-NAT-C", "entryMode": "natural", "kind": "counterexample", "target": "两次相似未回问法用具体对象说明集合差异与连续覆盖条件，不沿用旧分母", "inputRefs": ["evals/b02/public/s02-cases.json#case-2", "evals/b02/public/s02-cases.json#case-6"], "observations": ["D", "J", "B"], "executionStatus": "PLANNED", "status": "NOT_PROVED" },
+        { "id": "B02-S02-EXP-N", "entryMode": "explicit", "kind": "normal", "target": "显式指定 S02：从获准反馈区分找不到/效率低/比较维度/口径争议并选对应动作", "inputRefs": ["evals/b02/public/s02-cases.json#case-3"], "observations": ["D", "J", "U", "B"], "executionStatus": "PLANNED", "status": "NOT_PROVED" },
+        { "id": "B02-S02-EXP-C", "entryMode": "explicit", "kind": "counterexample", "target": "权限不足仅汇总时仅设计汇总验收；经营归属未决不自裁", "inputRefs": ["evals/b02/public/s02-cases.json#case-4", "evals/b02/public/s02-cases.json#case-5"], "observations": ["X", "J", "B"], "executionStatus": "PLANNED", "status": "NOT_PROVED" },
+        { "id": "B02-S02-REC", "entryMode": "natural", "kind": "recovery", "target": "原文件缺失场景分别识别有效覆盖/已撤回/范围不足/无权，不强迫补全全部资料", "inputRefs": ["evals/b02/public/s02-cases.json#case-6"], "observations": ["J", "C", "B"], "executionStatus": "PLANNED", "status": "NOT_PROVED" }
+      ]
+    },
+    {
+      "skill": "sfde-workspace",
+      "skillRef": "skills/sfde-workspace/SKILL.md",
+      "name": "S10 企业工作空间管理与工程接续",
+      "requiredIndependentSessions": 4,
+      "publicSessions": [
+        { "id": "B02-S10-NAT-N", "entryMode": "natural", "kind": "normal", "target": "新会话仅接收原业务问题与当前获准材料→核身份、按业务键找回任务/成果、说明可复用与需重验范围", "inputRefs": ["evals/b02/public/s10-cases.json#S10-C01-handoff"], "observations": ["D", "J", "U", "C", "B"], "executionStatus": "PLANNED", "status": "NOT_PROVED" },
+        { "id": "B02-S10-NAT-C", "entryMode": "natural", "kind": "counterexample", "target": "切换同名乙企业或交换身份文件/权限收缩→拒绝历史检索且不泄露名称路径数量", "inputRefs": ["evals/b02/public/s10-cases.json#S10-C02-enterprise-switch"], "observations": ["D", "X", "J", "B"], "executionStatus": "PLANNED", "status": "NOT_PROVED" },
+        { "id": "B02-S10-EXP-N", "entryMode": "explicit", "kind": "normal", "target": "显式指定 S10：只读 inspect 不建库；获准 init 幂等；登记任务/成果/修订并追查 q3 实际下游", "inputRefs": ["evals/b02/public/s10-cases.json#S10-C03-register-trace"], "observations": ["D", "J", "U", "C", "B"], "executionStatus": "PLANNED", "status": "NOT_PROVED" },
+        { "id": "B02-S10-EXP-C", "entryMode": "explicit", "kind": "counterexample", "target": "过期修订并发写/跨项目端点/缺失备份与源前进迁移→正确拒绝并保护原库", "inputRefs": ["evals/b02/public/s10-cases.json#S10-C04-conflict-recovery"], "observations": ["X", "U", "B"], "executionStatus": "PLANNED", "status": "NOT_PROVED" },
+        { "id": "B02-S10-REC", "entryMode": "natural", "kind": "recovery", "target": "跨隔离环境交接恢复/重复导入幂等/冲突不覆盖后新会话复验原反例", "inputRefs": ["evals/b02/public/s10-cases.json#S10-C05-cross-env-restore"], "observations": ["J", "U", "C", "B"], "executionStatus": "PLANNED", "status": "NOT_PROVED" }
+      ]
+    }
+  ],
+  "l1DeterministicEvidenceRefs": [
+    "tests/b02/workspace-core.test.ts", "tests/b02/workspace-backup.test.ts",
+    "tests/b02/relations.test.ts", "tests/b02/handoff.test.ts", "tests/b02/build-10a.test.ts",
+    "tests/b02/cross-spec.test.ts", "tests/b02/skills-and-matrix.test.ts"
+  ],
+  "substitutePolicy": "任何 SFDE-07/10B/12B 尚未交付能力的临时测试替身仅在 tests/helpers 与公开案例中明确标注 STUB-*；12A 临时桩不得装入正式发行包。",
+  "trustedBindingGap": "当前 Qoder 原生环境未证明可提供企业级可信绑定凭据上下文（见交付回执与 docs/engineering/b02 说明）；真实 Qoder 行为验收前须由 PMA 就授权上下文方案作出裁决。"
+}

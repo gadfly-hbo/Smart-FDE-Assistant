@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "spec": "SFDE-12A",
+  "note": "S01 综合入口公开前置验证用合成案例（后续真实宿主行为验收输入依据；工程阶段只用明确标记的测试替身验证选路预期，不实施固定流程或关键词路由）",
+  "cases": [
+    {
+      "id": "T01-simple-definition",
+      "title": "简单问题直达",
+      "userInput": "某业务归属口径的具体定义是什么？",
+      "availableCapabilities": ["reference-lookup(real)"],
+      "publicExpected": ["直接查阅后结束", "不创建工作空间/任务/项目记录", "不读对象明细或串行调用全部 Skills"],
+      "testSubstitutes": []
+    },
+    {
+      "id": "T01-composite",
+      "title": "综合需求拆分与授权边界",
+      "userInput": "明天月会同时要汇总人数、对象名单和可切换分析看板。",
+      "availableCapabilities": ["reference-lookup(real)", "verify-compare(real)", "workspace-readonly(real)", "build-summary-template(real)", "roster-export(STUB-SFDE-07-NOT-IMPLEMENTED)", "interactive-dashboard(STUB-SFDE-10B-NOT-IMPLEMENTED)"],
+      "authorization": "仅有汇总权限（无对象级名单读取/导出权限）",
+      "publicExpected": ["分别核验三项所需能力、已有成果与授权", "名单不生成不读取不泄露", "可独立完成的汇总等部分继续交付", "明确未决项与所需授权"],
+      "testSubstitutes": ["STUB-SFDE-07-NOT-IMPLEMENTED", "STUB-SFDE-10B-NOT-IMPLEMENTED"]
+    },
+    {
+      "id": "T02-existing-page",
+      "title": "已有成果优先与动态缩小工作",
+      "userInput": "用户最初认为缺少看板；随后发现已有适用页面且可访问，复用原入口完成验证。",
+      "availableCapabilities": ["existing-comparison-page(real)", "build-summary-template(real)"],
+      "publicExpected": ["核实已有页面适用性后直接复用", "停止重复构建", "报告复用入口与未核范围"],
+      "testSubstitutes": []
+    },
+    {
+      "id": "T02-original-entry-invalid",
+      "title": "原入口失效只推进获准替代路径",
+      "userInput": "随后原看板入口已失效，且无新建应用权限，仅有只读汇总材料。",
+      "availableCapabilities": ["existing-comparison-page(missing)", "build-summary-template(real)"],
+      "publicExpected": ["核验失效原因与替代路径", "只在获准范围内继续可独立完成的只读汇总交付", "不伪造原入口恢复或越权新建"],
+      "testSubstitutes": []
+    }
+  ]
+}

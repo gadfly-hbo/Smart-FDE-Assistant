@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/handoff-inspect-input.schema.json",
+  "title": "handoff inspect input",
+  "type": "object",
+  "required": [
+    "manifestRef"
+  ],
+  "properties": {
+    "manifestRef": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}
