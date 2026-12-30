@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/verify-compare-input.schema.json",
+  "title": "verify compare input",
+  "type": "object",
+  "required": ["expectedRef", "actualRef", "keyFields", "rulesRef"],
+  "properties": {
+    "expectedRef": { "type": "string", "minLength": 1 },
+    "actualRef": { "type": "string", "minLength": 1 },
+    "keyFields": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+    "rulesRef": { "type": "string", "minLength": 1 },
+    "options": {
+      "type": "object",
+      "properties": { "maxDifferences": { "type": "integer", "minimum": 0 } },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

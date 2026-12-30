@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/skill-spec.schema.json",
+  "title": "SFDE-02 Skill authoring schema",
+  "type": "object",
+  "required": ["name", "description", "sections"],
+  "properties": {
+    "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,62}$" },
+    "description": { "type": "string", "minLength": 20, "maxLength": 1024 },
+    "sections": {
+      "type": "object",
+      "required": [
+        "适用场景",
+        "排除场景",
+        "最少输入",
+        "专业判断",
+        "按需引用",
+        "工具调用",
+        "反例",
+        "完成证据",
+        "停止条件",
+        "组合与交接"
+      ],
+      "properties": {
+        "适用场景": { "type": "string", "minLength": 10 },
+        "排除场景": { "type": "string", "minLength": 10 },
+        "最少输入": { "type": "string", "minLength": 10 },
+        "专业判断": { "type": "string", "minLength": 10 },
+        "按需引用": { "type": "string", "minLength": 10 },
+        "工具调用": { "type": "string", "minLength": 10 },
+        "反例": { "type": "string", "minLength": 10 },
+        "完成证据": { "type": "string", "minLength": 10 },
+        "停止条件": { "type": "string", "minLength": 10 },
+        "组合与交接": { "type": "string", "minLength": 10 }
+      },
+      "additionalProperties": true
+    },
+    "whenToUse": { "type": "array", "items": { "type": "string" } },
+    "exclude": { "type": "array", "items": { "type": "string" } }
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/capabilities.schema.json",
+  "title": "C01 Capability Declaration",
+  "type": "object",
+  "required": ["contractVersion", "operations"],
+  "properties": {
+    "contractVersion": { "type": "integer", "minimum": 1 },
+    "operations": {
+      "type": "array",
+      "minItems": 32,
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "required": ["operation", "cli", "ownerSpec", "summary", "status", "readOnly", "requiresBinding", "idempotent"],
+        "properties": {
+          "operation": { "type": "string", "pattern": "^[a-z_]+\\.[a-z_]+$" },
+          "cli": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "string" } },
+          "ownerSpec": { "type": "string", "minLength": 1 },
+          "summary": { "type": "string", "minLength": 1 },
+          "status": { "type": "string", "enum": ["implemented", "not_implemented"] },
+          "readOnly": { "type": "boolean" },
+          "requiresBinding": { "type": "boolean" },
+          "idempotent": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

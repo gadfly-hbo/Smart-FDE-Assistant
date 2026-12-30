@@ -1,0 +1,32 @@
+{
+  "rulesVersion": 1,
+  "fieldTypes": {
+    "id": {
+      "type": "string",
+      "required": true
+    },
+    "amount": {
+      "type": "number",
+      "required": true
+    },
+    "ratio": {
+      "type": "number",
+      "required": true
+    }
+  },
+  "stringIdentity": "exact",
+  "numeric": {
+    "tolerance": 0.005,
+    "fields": {
+      "ratio": {
+        "precision": 4
+      }
+    }
+  },
+  "requiredChecks": [
+    "schema",
+    "keys",
+    "set",
+    "fields"
+  ]
+}

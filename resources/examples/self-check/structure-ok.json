@@ -1,0 +1,7 @@
+{
+  "reportId": "self-check-structure-01",
+  "rows": [
+    { "storeCode": "01", "period": "2026-10" },
+    { "storeCode": "1", "period": "2026-10" }
+  ]
+}

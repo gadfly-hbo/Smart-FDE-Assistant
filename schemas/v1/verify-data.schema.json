@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/verify-data.schema.json",
+  "title": "T05 verify operation data",
+  "type": "object",
+  "required": ["differences", "unchecked"],
+  "properties": {
+    "mismatchCount": { "type": "integer", "minimum": 0 },
+    "differences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind", "level"],
+        "properties": {
+          "kind": { "type": "string", "minLength": 1 },
+          "level": { "type": "string", "enum": ["object", "field", "set", "summary", "schema", "dataset", "status", "side_effect"] },
+          "key": {},
+          "field": { "type": "string" },
+          "expected": {},
+          "actual": {},
+          "detail": { "type": "string" },
+          "rowIndex": { "type": "integer", "minimum": 0 }
+        },
+        "additionalProperties": true
+      }
+    },
+    "unchecked": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "scope", "reason"],
+        "properties": {
+          "code": { "type": "string", "minLength": 1 },
+          "scope": { "type": "string", "minLength": 1 },
+          "reason": { "type": "string", "minLength": 1 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "checks": { "type": "array" },
+    "verdict": { "type": "string", "enum": ["PASS", "FAIL", "NOT_PROVED", "N/A"] },
+    "summary": { "type": "object" },
+    "differencesTruncated": { "type": "boolean" },
+    "totalDifferences": { "type": "integer", "minimum": 0 }
+  },
+  "additionalProperties": true
+}

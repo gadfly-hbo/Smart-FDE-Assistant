@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/verify-schema-input.schema.json",
+  "title": "verify schema input",
+  "type": "object",
+  "required": ["schemaRef", "actualRef"],
+  "properties": {
+    "schemaRef": { "type": "string", "minLength": 1 },
+    "actualRef": { "type": "string", "minLength": 1 }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,10 @@
+{
+  "rulesVersion": 1,
+  "fieldTypes": {
+    "member": { "type": "string", "required": true },
+    "category": { "type": "string", "required": true, "enum": ["prior", "pure-new", "pending"] }
+  },
+  "stringIdentity": "exact",
+  "summary": { "groupBy": ["category"] },
+  "requiredChecks": ["schema", "keys", "set", "fields", "summary"]
+}

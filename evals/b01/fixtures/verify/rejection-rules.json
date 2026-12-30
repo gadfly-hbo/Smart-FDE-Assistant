@@ -1,0 +1,28 @@
+{
+  "rulesVersion": 1,
+  "fieldTypes": {
+    "requestId": {
+      "type": "string",
+      "required": true
+    },
+    "status": {
+      "type": "string",
+      "required": true,
+      "enum": [
+        "rejected",
+        "ok"
+      ]
+    }
+  },
+  "stringIdentity": "exact",
+  "requiredChecks": [
+    "schema",
+    "keys",
+    "fields",
+    "sideEffect"
+  ],
+  "sideEffectRule": {
+    "required": true,
+    "expectedFileCount": 0
+  }
+}

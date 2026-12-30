@@ -1,0 +1,927 @@
+{
+  "schemaVersion": 1,
+  "title": "SFDE-B01 分发允许清单（独立于构建结果；未声明文件/目录/越界链接均阻断）",
+  "files": [
+    {
+      "source": "adapters/codex/adapter.json",
+      "target": "adapters/codex/adapter.json",
+      "kind": "static-copy",
+      "purpose": "host-adapter-notes",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "adapters/qoder/adapter.json",
+      "target": "adapters/qoder/adapter.json",
+      "kind": "static-copy",
+      "purpose": "host-adapter-notes",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "references/fragments/external-authority-required.md",
+      "target": "references/fragments/external-authority-required.md",
+      "kind": "static-copy",
+      "purpose": "derived-reference-fragment",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "references/fragments/four-stores-missing-vs-zero.md",
+      "target": "references/fragments/four-stores-missing-vs-zero.md",
+      "kind": "static-copy",
+      "purpose": "derived-reference-fragment",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "references/fragments/four-stores-net-growth.md",
+      "target": "references/fragments/four-stores-net-growth.md",
+      "kind": "static-copy",
+      "purpose": "derived-reference-fragment",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "references/fragments/granularity-missing-first-order.md",
+      "target": "references/fragments/granularity-missing-first-order.md",
+      "kind": "static-copy",
+      "purpose": "derived-reference-fragment",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "references/fragments/handoff-script.md",
+      "target": "references/fragments/handoff-script.md",
+      "kind": "static-copy",
+      "purpose": "derived-reference-fragment",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "references/fragments/intersection-total-insufficient.md",
+      "target": "references/fragments/intersection-total-insufficient.md",
+      "kind": "static-copy",
+      "purpose": "derived-reference-fragment",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "references/fragments/manifest.json",
+      "target": "references/fragments/manifest.json",
+      "kind": "derived-fragment-manifest",
+      "purpose": "derived-reference-fragment",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "references/fragments/net-diff-not-individuals.md",
+      "target": "references/fragments/net-diff-not-individuals.md",
+      "kind": "static-copy",
+      "purpose": "derived-reference-fragment",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "references/fragments/origin-total-consistency.md",
+      "target": "references/fragments/origin-total-consistency.md",
+      "kind": "static-copy",
+      "purpose": "derived-reference-fragment",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "references/fragments/public-self-check.md",
+      "target": "references/fragments/public-self-check.md",
+      "kind": "static-copy",
+      "purpose": "derived-reference-fragment",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "references/fragments/rejection-four-checks.md",
+      "target": "references/fragments/rejection-four-checks.md",
+      "kind": "static-copy",
+      "purpose": "derived-reference-fragment",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "references/fragments/t05-verdicts.md",
+      "target": "references/fragments/t05-verdicts.md",
+      "kind": "static-copy",
+      "purpose": "derived-reference-fragment",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "references/fragments/verdict-not-overwritten.md",
+      "target": "references/fragments/verdict-not-overwritten.md",
+      "kind": "static-copy",
+      "purpose": "derived-reference-fragment",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "references/navigation/topics.json",
+      "target": "references/navigation/topics.json",
+      "kind": "derived-topic-index",
+      "purpose": "topic-index",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "references/skills/skill-authoring-spec.md",
+      "target": "references/skills/skill-authoring-spec.md",
+      "kind": "static-copy",
+      "purpose": "skill-authoring-spec",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "references/skills/valid-example/SKILL.md",
+      "target": "references/skills/valid-example/SKILL.md",
+      "kind": "static-copy",
+      "purpose": "skill-authoring-spec",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/self-check/compare-actual-bad.json",
+      "target": "resources/examples/self-check/compare-actual-bad.json",
+      "kind": "static-copy",
+      "purpose": "public-self-check-example",
+      "spec": "SFDE-03",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/self-check/compare-actual-ok.json",
+      "target": "resources/examples/self-check/compare-actual-ok.json",
+      "kind": "static-copy",
+      "purpose": "public-self-check-example",
+      "spec": "SFDE-03",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/self-check/compare-expected.json",
+      "target": "resources/examples/self-check/compare-expected.json",
+      "kind": "static-copy",
+      "purpose": "public-self-check-example",
+      "spec": "SFDE-03",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/self-check/compare-rules.json",
+      "target": "resources/examples/self-check/compare-rules.json",
+      "kind": "static-copy",
+      "purpose": "public-self-check-example",
+      "spec": "SFDE-03",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/self-check/member-actual-bad.json",
+      "target": "resources/examples/self-check/member-actual-bad.json",
+      "kind": "static-copy",
+      "purpose": "public-self-check-example",
+      "spec": "SFDE-03",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/self-check/member-expected.json",
+      "target": "resources/examples/self-check/member-expected.json",
+      "kind": "static-copy",
+      "purpose": "public-self-check-example",
+      "spec": "SFDE-03",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/self-check/member-rules.json",
+      "target": "resources/examples/self-check/member-rules.json",
+      "kind": "static-copy",
+      "purpose": "public-self-check-example",
+      "spec": "SFDE-03",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/self-check/structure-ok.json",
+      "target": "resources/examples/self-check/structure-ok.json",
+      "kind": "static-copy",
+      "purpose": "public-self-check-example",
+      "spec": "SFDE-03",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/self-check/structure.schema.json",
+      "target": "resources/examples/self-check/structure.schema.json",
+      "kind": "static-copy",
+      "purpose": "public-self-check-example",
+      "spec": "SFDE-03",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/capabilities.schema.json",
+      "target": "schemas/v1/capabilities.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/evaluation-suite.schema.json",
+      "target": "schemas/v1/evaluation-suite.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/evidence-record.schema.json",
+      "target": "schemas/v1/evidence-record.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/evidence-summary.schema.json",
+      "target": "schemas/v1/evidence-summary.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/issue.schema.json",
+      "target": "schemas/v1/issue.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/plugin-doctor-data.schema.json",
+      "target": "schemas/v1/plugin-doctor-data.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/plugin-doctor-input.schema.json",
+      "target": "schemas/v1/plugin-doctor-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/release-record.schema.json",
+      "target": "schemas/v1/release-record.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/request-envelope.schema.json",
+      "target": "schemas/v1/request-envelope.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/response-envelope.schema.json",
+      "target": "schemas/v1/response-envelope.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/shared-manifest.schema.json",
+      "target": "schemas/v1/shared-manifest.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/skill-spec.schema.json",
+      "target": "schemas/v1/skill-spec.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/source-manifest.schema.json",
+      "target": "schemas/v1/source-manifest.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/stream-event.schema.json",
+      "target": "schemas/v1/stream-event.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/stream-summary.schema.json",
+      "target": "schemas/v1/stream-summary.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/topic-index.schema.json",
+      "target": "schemas/v1/topic-index.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/verify-compare-input.schema.json",
+      "target": "schemas/v1/verify-compare-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/verify-data.schema.json",
+      "target": "schemas/v1/verify-data.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/verify-dataset-input.schema.json",
+      "target": "schemas/v1/verify-dataset-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/verify-regression-input.schema.json",
+      "target": "schemas/v1/verify-regression-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/verify-rules.schema.json",
+      "target": "schemas/v1/verify-rules.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/verify-schema-input.schema.json",
+      "target": "schemas/v1/verify-schema-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "skills/sfde-dev-test/SKILL.md",
+      "target": "skills/sfde-dev-test/SKILL.md",
+      "kind": "dev-test-carrier",
+      "purpose": "dev-test-carrier",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal"
+      ]
+    },
+    {
+      "source": "tools/src/core/binding.ts",
+      "target": "tools/lib/core/binding.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/core/contract.ts",
+      "target": "tools/lib/core/contract.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/core/digest.ts",
+      "target": "tools/lib/core/digest.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/core/errors.ts",
+      "target": "tools/lib/core/errors.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/core/json-schema.ts",
+      "target": "tools/lib/core/json-schema.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/core/package.ts",
+      "target": "tools/lib/core/package.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/core/paths.ts",
+      "target": "tools/lib/core/paths.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/core/registry.ts",
+      "target": "tools/lib/core/registry.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/core/types.ts",
+      "target": "tools/lib/core/types.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/host/adapter.ts",
+      "target": "tools/lib/host/adapter.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/operations/c04-ops.ts",
+      "target": "tools/lib/operations/c04-ops.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/plugin/doctor.ts",
+      "target": "tools/lib/plugin/doctor.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/references/cli.ts",
+      "target": "tools/reference-cli.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "reference-tool",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/references/lookup.ts",
+      "target": "tools/lib/references/lookup.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "reference-tool",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/references/pollution.ts",
+      "target": "tools/lib/references/pollution.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "reference-tool",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/references/skills-cli.ts",
+      "target": "tools/skills-check.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "reference-tool",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/references/skills.ts",
+      "target": "tools/lib/references/skills.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "reference-tool",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/references/validate.ts",
+      "target": "tools/lib/references/validate.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "reference-tool",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/sfde.ts",
+      "target": "tools/sfde.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/verify/compare.ts",
+      "target": "tools/lib/verify/compare.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "verify-tool",
+      "spec": "SFDE-03",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/verify/dataset.ts",
+      "target": "tools/lib/verify/dataset.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "verify-tool",
+      "spec": "SFDE-03",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/verify/io.ts",
+      "target": "tools/lib/verify/io.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "verify-tool",
+      "spec": "SFDE-03",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/verify/regression.ts",
+      "target": "tools/lib/verify/regression.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "verify-tool",
+      "spec": "SFDE-03",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/verify/schema.ts",
+      "target": "tools/lib/verify/schema.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "verify-tool",
+      "spec": "SFDE-03",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/verify/side-effects.ts",
+      "target": "tools/lib/verify/side-effects.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "verify-tool",
+      "spec": "SFDE-03",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/verify/stream.ts",
+      "target": "tools/lib/verify/stream.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "verify-tool",
+      "spec": "SFDE-03",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/verify/acceptance-policy.ts",
+      "target": "tools/lib/verify/acceptance-policy.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "verify-tool",
+      "spec": "SFDE-03",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    }
+  ],
+  "generated": [
+    {
+      "target": "package.json",
+      "kind": "generated-package-json",
+      "purpose": "package-metadata",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "target": "references/sources/fde-methodology-v2.md",
+      "source": "docs/FDE方法论-V2.0定稿-需求驱动的领域资产建设与智能应用交付.md",
+      "kind": "generated-source-doc",
+      "purpose": "authoritative-reference",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "target": "references/sources/manifest.json",
+      "kind": "generated-source-manifest",
+      "purpose": "authoritative-reference",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "target": "references/sources/sfde-handbook-v2.md",
+      "source": "docs/SFDE专属工作手册-V2.0定稿-从用户需求到智能应用交付.md",
+      "kind": "generated-source-doc",
+      "purpose": "authoritative-reference",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "target": "release/capabilities.json",
+      "kind": "generated-capabilities",
+      "purpose": "capability-declaration",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "target": "release/shared-manifest.json",
+      "kind": "generated-shared-manifest",
+      "purpose": "shared-content-manifest",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    }
+  ],
+  "hostSpecific": {
+    "codex": [
+      ".codex-plugin/plugin.json"
+    ],
+    "qoder": [
+      ".qoder-plugin/plugin.json"
+    ],
+    "both": [
+      "release/release-record.json"
+    ]
+  }
+}

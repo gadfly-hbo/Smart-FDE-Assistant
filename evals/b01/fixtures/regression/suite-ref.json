@@ -1,0 +1,29 @@
+{
+  "suiteVersion": 1,
+  "suiteId": "b01-public-regression-ref",
+  "tasks": [
+    {
+      "taskId": "task-l1",
+      "title": "确定性结构/比较证据",
+      "spec": "SFDE-03",
+      "requirement": "R01",
+      "ac": "AC01",
+      "test": "T01",
+      "risk": "important",
+      "primaryLayer": "L1",
+      "hostsRequired": [
+        "shared"
+      ],
+      "minIndependentRunsPerHost": 1,
+      "holdoutRequired": false,
+      "independentReviewRequired": false,
+      "expectationRequired": true,
+      "sideEffectCheckRequired": false
+    }
+  ],
+  "runs": [
+    {
+      "recordRef": "records/ref-run.json"
+    }
+  ]
+}

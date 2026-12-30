@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/verify-rules.schema.json",
+  "title": "T05 comparison rules",
+  "type": "object",
+  "properties": {
+    "rulesVersion": { "type": "integer", "enum": [1] },
+    "fieldTypes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "type": { "type": "string", "enum": ["string", "integer", "number", "boolean", "null", "object", "array", "string-or-null", "number-or-null"] },
+          "required": { "type": "boolean" },
+          "nullable": { "type": "boolean" },
+          "enum": { "type": "array" },
+          "pattern": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "stringIdentity": { "type": "string", "enum": ["exact"] },
+    "numeric": {
+      "type": "object",
+      "properties": {
+        "tolerance": { "type": "number", "minimum": 0 },
+        "precision": { "type": "integer", "minimum": 0, "maximum": 12 },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "tolerance": { "type": "number", "minimum": 0 },
+              "precision": { "type": "integer", "minimum": 0, "maximum": 12 }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "ordering": { "type": "string", "enum": ["unordered", "ordered"] },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "sumFields": { "type": "array", "items": { "type": "string" } },
+        "groupBy": { "type": "array", "items": { "type": "string" } },
+        "totalField": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "nullRules": {
+      "type": "object",
+      "properties": {
+        "missingEqualsZero": { "type": "boolean", "enum": [false] },
+        "distinctStates": { "type": "boolean", "enum": [true] }
+      },
+      "additionalProperties": false
+    },
+    "requiredChecks": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["schema", "keys", "set", "fields", "summary", "sideEffect"] },
+      "uniqueItems": true
+    },
+    "sideEffectRule": {
+      "type": "object",
+      "properties": {
+        "required": { "type": "boolean" },
+        "expectedFileCount": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

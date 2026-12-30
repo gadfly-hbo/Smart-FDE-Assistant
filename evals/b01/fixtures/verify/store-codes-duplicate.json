@@ -1,0 +1,26 @@
+[
+  {
+    "storeCode": "01",
+    "period": "2026-10",
+    "october": 20,
+    "november": 30,
+    "octoberState": "observed",
+    "novemberState": "observed"
+  },
+  {
+    "storeCode": "1",
+    "period": "2026-10",
+    "october": 4,
+    "november": 8,
+    "octoberState": "observed",
+    "novemberState": "observed"
+  },
+  {
+    "storeCode": "01",
+    "period": "2026-10",
+    "october": 21,
+    "november": 31,
+    "octoberState": "observed",
+    "novemberState": "observed"
+  }
+]

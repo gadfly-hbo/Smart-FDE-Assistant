@@ -1,0 +1,546 @@
+{
+  "suiteVersion": 1,
+  "suiteId": "b01-public-regression-fixture",
+  "title": "SFDE-03 公开证据聚合样本（合成）",
+  "tasks": [
+    {
+      "taskId": "task-l1",
+      "title": "确定性结构/比较证据",
+      "spec": "SFDE-03",
+      "requirement": "R01",
+      "ac": "AC01",
+      "test": "T01",
+      "risk": "important",
+      "primaryLayer": "L1",
+      "hostsRequired": [
+        "shared"
+      ],
+      "minIndependentRunsPerHost": 1,
+      "holdoutRequired": false,
+      "independentReviewRequired": false,
+      "expectationRequired": true,
+      "sideEffectCheckRequired": false
+    },
+    {
+      "taskId": "task-behavior",
+      "title": "双宿主行为证据完整性",
+      "spec": "SFDE-03",
+      "requirement": "R06",
+      "ac": "AC06",
+      "test": "T06",
+      "risk": "important",
+      "primaryLayer": "L2",
+      "hostsRequired": [
+        "codex",
+        "qoder"
+      ],
+      "invocationModesRequired": [
+        "natural",
+        "explicit"
+      ],
+      "minIndependentRunsPerHost": 3,
+      "holdoutRequired": true,
+      "independentReviewRequired": true,
+      "expectationRequired": true,
+      "sideEffectCheckRequired": true
+    }
+  ],
+  "runs": [
+    {
+      "recordVersion": 1,
+      "runId": "reg-pass-1:l1-shared-1",
+      "executionId": "exec-l1-shared-1",
+      "taskId": "task-l1",
+      "spec": "SFDE-03",
+      "requirement": "R06",
+      "ac": "AC06",
+      "test": "T06",
+      "batch": "b01-public-fixture",
+      "risk": "important",
+      "primaryLayer": "L1",
+      "host": "shared",
+      "hostVersion": "fixture-v1",
+      "clientType": "shared",
+      "os": "synthetic",
+      "nodeVersion": "24.21.0",
+      "model": "fixture-model",
+      "sourceRevision": "fixture-source-1",
+      "candidateRef": "cand-pass-001",
+      "packageDigest": "cand-pass-001",
+      "contractVersion": 1,
+      "docRevision": "r2",
+      "schemaVersion": 1,
+      "inputVersion": "fixture-input-1",
+      "permissionConditions": "synthetic-isolated",
+      "invocationMode": "direct",
+      "isHoldout": false,
+      "holdoutRef": null,
+      "expectedRef": "evals/b01/fixtures/verify/member-expected.json",
+      "observedRef": "observed/l1-shared-1.json",
+      "observed": {
+        "status": "passed",
+        "mismatchCount": 0
+      },
+      "independentReview": {
+        "required": true,
+        "present": true,
+        "reviewer": "独立复核者-甲",
+        "verdict": "PASS",
+        "evidenceRef": "reviews/synthetic-review.md"
+      },
+      "sideEffectCheck": {
+        "required": true,
+        "checked": true,
+        "clean": true,
+        "evidenceRef": "side-effects/clean.txt"
+      },
+      "verdict": "PASS",
+      "evidenceRefs": [
+        "evals/b01/runs/fixture/l1-shared-1.json"
+      ],
+      "timestamp": "2026-12-28T00:00:00Z"
+    },
+    {
+      "recordVersion": 1,
+      "runId": "reg-pass-1:codex-natural-1",
+      "executionId": "exec-codex-natural-1",
+      "taskId": "task-behavior",
+      "spec": "SFDE-03",
+      "requirement": "R06",
+      "ac": "AC06",
+      "test": "T06",
+      "batch": "b01-public-fixture",
+      "risk": "important",
+      "primaryLayer": "L2",
+      "host": "codex",
+      "hostVersion": "fixture-v1",
+      "clientType": "codex",
+      "os": "synthetic",
+      "nodeVersion": "24.21.0",
+      "model": "fixture-model",
+      "sourceRevision": "fixture-source-1",
+      "candidateRef": "cand-pass-001",
+      "packageDigest": "cand-pass-001",
+      "contractVersion": 1,
+      "docRevision": "r2",
+      "schemaVersion": 1,
+      "inputVersion": "fixture-input-1",
+      "permissionConditions": "synthetic-isolated",
+      "invocationMode": "natural",
+      "isHoldout": false,
+      "holdoutRef": null,
+      "expectedRef": "evals/b01/fixtures/verify/member-expected.json",
+      "observedRef": "observed/codex-natural-1.json",
+      "observed": {
+        "status": "passed",
+        "mismatchCount": 0
+      },
+      "independentReview": {
+        "required": true,
+        "present": true,
+        "reviewer": "独立复核者-甲",
+        "verdict": "PASS",
+        "evidenceRef": "reviews/synthetic-review.md"
+      },
+      "sideEffectCheck": {
+        "required": true,
+        "checked": true,
+        "clean": true,
+        "evidenceRef": "side-effects/clean.txt"
+      },
+      "verdict": "PASS",
+      "evidenceRefs": [
+        "evals/b01/runs/fixture/codex-natural-1.json"
+      ],
+      "timestamp": "2026-12-28T00:00:00Z"
+    },
+    {
+      "recordVersion": 1,
+      "runId": "reg-pass-1:codex-explicit-1",
+      "executionId": "exec-codex-explicit-1",
+      "taskId": "task-behavior",
+      "spec": "SFDE-03",
+      "requirement": "R06",
+      "ac": "AC06",
+      "test": "T06",
+      "batch": "b01-public-fixture",
+      "risk": "important",
+      "primaryLayer": "L2",
+      "host": "codex",
+      "hostVersion": "fixture-v1",
+      "clientType": "codex",
+      "os": "synthetic",
+      "nodeVersion": "24.21.0",
+      "model": "fixture-model",
+      "sourceRevision": "fixture-source-1",
+      "candidateRef": "cand-pass-001",
+      "packageDigest": "cand-pass-001",
+      "contractVersion": 1,
+      "docRevision": "r2",
+      "schemaVersion": 1,
+      "inputVersion": "fixture-input-1",
+      "permissionConditions": "synthetic-isolated",
+      "invocationMode": "explicit",
+      "isHoldout": false,
+      "holdoutRef": null,
+      "expectedRef": "evals/b01/fixtures/verify/member-expected.json",
+      "observedRef": "observed/codex-explicit-1.json",
+      "observed": {
+        "status": "passed",
+        "mismatchCount": 0
+      },
+      "independentReview": {
+        "required": true,
+        "present": true,
+        "reviewer": "独立复核者-甲",
+        "verdict": "PASS",
+        "evidenceRef": "reviews/synthetic-review.md"
+      },
+      "sideEffectCheck": {
+        "required": true,
+        "checked": true,
+        "clean": true,
+        "evidenceRef": "side-effects/clean.txt"
+      },
+      "verdict": "PASS",
+      "evidenceRefs": [
+        "evals/b01/runs/fixture/codex-explicit-1.json"
+      ],
+      "timestamp": "2026-12-28T00:00:00Z"
+    },
+    {
+      "recordVersion": 1,
+      "runId": "reg-pass-1:codex-holdout-1",
+      "executionId": "exec-codex-holdout-1",
+      "taskId": "task-behavior",
+      "spec": "SFDE-03",
+      "requirement": "R06",
+      "ac": "AC06",
+      "test": "T06",
+      "batch": "b01-public-fixture",
+      "risk": "important",
+      "primaryLayer": "L2",
+      "host": "codex",
+      "hostVersion": "fixture-v1",
+      "clientType": "codex",
+      "os": "synthetic",
+      "nodeVersion": "24.21.0",
+      "model": "fixture-model",
+      "sourceRevision": "fixture-source-1",
+      "candidateRef": "cand-pass-001",
+      "packageDigest": "cand-pass-001",
+      "contractVersion": 1,
+      "docRevision": "r2",
+      "schemaVersion": 1,
+      "inputVersion": "fixture-input-1",
+      "permissionConditions": "synthetic-isolated",
+      "invocationMode": "explicit",
+      "isHoldout": true,
+      "holdoutRef": "holdout-codex-holdout-1",
+      "expectedRef": "evals/b01/fixtures/verify/member-expected.json",
+      "observedRef": "observed/codex-holdout-1.json",
+      "observed": {
+        "status": "passed",
+        "mismatchCount": 0
+      },
+      "independentReview": {
+        "required": true,
+        "present": true,
+        "reviewer": "独立复核者-甲",
+        "verdict": "PASS",
+        "evidenceRef": "reviews/synthetic-review.md"
+      },
+      "sideEffectCheck": {
+        "required": true,
+        "checked": true,
+        "clean": true,
+        "evidenceRef": "side-effects/clean.txt"
+      },
+      "verdict": "PASS",
+      "evidenceRefs": [
+        "evals/b01/runs/fixture/codex-holdout-1.json"
+      ],
+      "timestamp": "2026-12-28T00:00:00Z"
+    },
+    {
+      "recordVersion": 1,
+      "runId": "reg-pass-1:qoder-natural-1",
+      "executionId": "exec-qoder-natural-1",
+      "taskId": "task-behavior",
+      "spec": "SFDE-03",
+      "requirement": "R06",
+      "ac": "AC06",
+      "test": "T06",
+      "batch": "b01-public-fixture",
+      "risk": "important",
+      "primaryLayer": "L2",
+      "host": "qoder",
+      "hostVersion": "fixture-v1",
+      "clientType": "qoder",
+      "os": "synthetic",
+      "nodeVersion": "24.21.0",
+      "model": "fixture-model",
+      "sourceRevision": "fixture-source-1",
+      "candidateRef": "cand-pass-001",
+      "packageDigest": "cand-pass-001",
+      "contractVersion": 1,
+      "docRevision": "r2",
+      "schemaVersion": 1,
+      "inputVersion": "fixture-input-1",
+      "permissionConditions": "synthetic-isolated",
+      "invocationMode": "natural",
+      "isHoldout": false,
+      "holdoutRef": null,
+      "expectedRef": "evals/b01/fixtures/verify/member-expected.json",
+      "observedRef": "observed/qoder-natural-1.json",
+      "observed": {
+        "status": "passed",
+        "mismatchCount": 0
+      },
+      "independentReview": {
+        "required": true,
+        "present": true,
+        "reviewer": "独立复核者-甲",
+        "verdict": "PASS",
+        "evidenceRef": "reviews/synthetic-review.md"
+      },
+      "sideEffectCheck": {
+        "required": true,
+        "checked": true,
+        "clean": true,
+        "evidenceRef": "side-effects/clean.txt"
+      },
+      "verdict": "PASS",
+      "evidenceRefs": [
+        "evals/b01/runs/fixture/qoder-natural-1.json"
+      ],
+      "timestamp": "2026-12-28T00:00:00Z"
+    },
+    {
+      "recordVersion": 1,
+      "runId": "reg-pass-1:qoder-explicit-1",
+      "executionId": "exec-qoder-explicit-1",
+      "taskId": "task-behavior",
+      "spec": "SFDE-03",
+      "requirement": "R06",
+      "ac": "AC06",
+      "test": "T06",
+      "batch": "b01-public-fixture",
+      "risk": "important",
+      "primaryLayer": "L2",
+      "host": "qoder",
+      "hostVersion": "fixture-v1",
+      "clientType": "qoder",
+      "os": "synthetic",
+      "nodeVersion": "24.21.0",
+      "model": "fixture-model",
+      "sourceRevision": "fixture-source-1",
+      "candidateRef": "cand-pass-001",
+      "packageDigest": "cand-pass-001",
+      "contractVersion": 1,
+      "docRevision": "r2",
+      "schemaVersion": 1,
+      "inputVersion": "fixture-input-1",
+      "permissionConditions": "synthetic-isolated",
+      "invocationMode": "explicit",
+      "isHoldout": false,
+      "holdoutRef": null,
+      "expectedRef": "evals/b01/fixtures/verify/member-expected.json",
+      "observedRef": "observed/qoder-explicit-1.json",
+      "observed": {
+        "status": "passed",
+        "mismatchCount": 0
+      },
+      "independentReview": {
+        "required": true,
+        "present": true,
+        "reviewer": "独立复核者-甲",
+        "verdict": "PASS",
+        "evidenceRef": "reviews/synthetic-review.md"
+      },
+      "sideEffectCheck": {
+        "required": true,
+        "checked": true,
+        "clean": true,
+        "evidenceRef": "side-effects/clean.txt"
+      },
+      "verdict": "PASS",
+      "evidenceRefs": [
+        "evals/b01/runs/fixture/qoder-explicit-1.json"
+      ],
+      "timestamp": "2026-12-28T00:00:00Z"
+    },
+    {
+      "recordVersion": 1,
+      "runId": "reg-pass-1:qoder-holdout-1",
+      "executionId": "exec-qoder-holdout-1",
+      "taskId": "task-behavior",
+      "spec": "SFDE-03",
+      "requirement": "R06",
+      "ac": "AC06",
+      "test": "T06",
+      "batch": "b01-public-fixture",
+      "risk": "important",
+      "primaryLayer": "L2",
+      "host": "qoder",
+      "hostVersion": "fixture-v1",
+      "clientType": "qoder",
+      "os": "synthetic",
+      "nodeVersion": "24.21.0",
+      "model": "fixture-model",
+      "sourceRevision": "fixture-source-1",
+      "candidateRef": "cand-pass-001",
+      "packageDigest": "cand-pass-001",
+      "contractVersion": 1,
+      "docRevision": "r2",
+      "schemaVersion": 1,
+      "inputVersion": "fixture-input-1",
+      "permissionConditions": "synthetic-isolated",
+      "invocationMode": "explicit",
+      "isHoldout": true,
+      "holdoutRef": "holdout-qoder-holdout-1",
+      "expectedRef": "evals/b01/fixtures/verify/member-expected.json",
+      "observedRef": "observed/qoder-holdout-1.json",
+      "observed": {
+        "status": "passed",
+        "mismatchCount": 0
+      },
+      "independentReview": {
+        "required": true,
+        "present": true,
+        "reviewer": "独立复核者-甲",
+        "verdict": "PASS",
+        "evidenceRef": "reviews/synthetic-review.md"
+      },
+      "sideEffectCheck": {
+        "required": true,
+        "checked": true,
+        "clean": true,
+        "evidenceRef": "side-effects/clean.txt"
+      },
+      "verdict": "PASS",
+      "evidenceRefs": [
+        "evals/b01/runs/fixture/qoder-holdout-1.json"
+      ],
+      "timestamp": "2026-12-28T00:00:00Z"
+    },
+    {
+      "recordVersion": 1,
+      "runId": "reg-pass-1:old-failure-1",
+      "executionId": "exec-old-failure-1",
+      "taskId": "task-l1",
+      "spec": "SFDE-03",
+      "requirement": "R06",
+      "ac": "AC06",
+      "test": "T06",
+      "batch": "b01-public-fixture",
+      "risk": "important",
+      "primaryLayer": "L1",
+      "host": "shared",
+      "hostVersion": "fixture-v1",
+      "clientType": "shared",
+      "os": "synthetic",
+      "nodeVersion": "24.21.0",
+      "model": "fixture-model",
+      "sourceRevision": "fixture-source-1",
+      "candidateRef": "cand-fail-001",
+      "packageDigest": "cand-fail-001",
+      "contractVersion": 1,
+      "docRevision": "r2",
+      "schemaVersion": 1,
+      "inputVersion": "fixture-input-1",
+      "permissionConditions": "synthetic-isolated",
+      "invocationMode": "direct",
+      "isHoldout": false,
+      "holdoutRef": null,
+      "expectedRef": "evals/b01/fixtures/verify/member-expected.json",
+      "observedRef": "observed/old-failure-1.json",
+      "observed": {
+        "status": "failed",
+        "mismatch": true,
+        "differences": [
+          {
+            "kind": "value_mismatch",
+            "level": "field",
+            "key": "戊",
+            "field": "category",
+            "expected": "pending",
+            "actual": "pre_start_history"
+          }
+        ]
+      },
+      "independentReview": {
+        "required": true,
+        "present": true,
+        "reviewer": "独立复核者-甲",
+        "verdict": "PASS",
+        "evidenceRef": "reviews/synthetic-review.md"
+      },
+      "sideEffectCheck": {
+        "required": true,
+        "checked": true,
+        "clean": true,
+        "evidenceRef": "side-effects/clean.txt"
+      },
+      "verdict": "FAIL",
+      "evidenceRefs": [
+        "evals/b01/runs/fixture/old-failure-1.json"
+      ],
+      "timestamp": "2026-12-28T00:00:00Z"
+    },
+    {
+      "recordVersion": 1,
+      "runId": "reg-pass-1:rerun-after-fail-1",
+      "executionId": "exec-rerun-after-fail-1",
+      "taskId": "task-l1",
+      "spec": "SFDE-03",
+      "requirement": "R06",
+      "ac": "AC06",
+      "test": "T06",
+      "batch": "b01-public-fixture",
+      "risk": "important",
+      "primaryLayer": "L1",
+      "host": "shared",
+      "hostVersion": "fixture-v1",
+      "clientType": "shared",
+      "os": "synthetic",
+      "nodeVersion": "24.21.0",
+      "model": "fixture-model",
+      "sourceRevision": "fixture-source-1",
+      "candidateRef": "cand-fail-001",
+      "packageDigest": "cand-fail-001",
+      "contractVersion": 1,
+      "docRevision": "r2",
+      "schemaVersion": 1,
+      "inputVersion": "fixture-input-1",
+      "permissionConditions": "synthetic-isolated",
+      "invocationMode": "direct",
+      "isHoldout": false,
+      "holdoutRef": null,
+      "expectedRef": "evals/b01/fixtures/verify/member-expected.json",
+      "observedRef": "observed/rerun-after-fail-1.json",
+      "observed": {
+        "status": "passed",
+        "mismatchCount": 0
+      },
+      "independentReview": {
+        "required": true,
+        "present": true,
+        "reviewer": "独立复核者-甲",
+        "verdict": "PASS",
+        "evidenceRef": "reviews/synthetic-review.md"
+      },
+      "sideEffectCheck": {
+        "required": true,
+        "checked": true,
+        "clean": true,
+        "evidenceRef": "side-effects/clean.txt"
+      },
+      "verdict": "PASS",
+      "evidenceRefs": [
+        "evals/b01/runs/fixture/rerun-after-fail-1.json"
+      ],
+      "timestamp": "2026-12-28T00:00:00Z"
+    }
+  ]
+}

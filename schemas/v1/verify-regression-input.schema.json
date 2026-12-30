@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/verify-regression-input.schema.json",
+  "title": "verify regression input",
+  "type": "object",
+  "required": ["suiteRef", "candidateRef", "runId"],
+  "properties": {
+    "suiteRef": { "type": "string", "minLength": 1 },
+    "candidateRef": { "type": "string", "minLength": 1 },
+    "runId": { "type": "string", "minLength": 1 },
+    "options": {
+      "type": "object",
+      "properties": { "maxDifferences": { "type": "integer", "minimum": 0 } },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/evidence-summary.schema.json",
+  "title": "C10 Evidence Summary",
+  "type": "object",
+  "required": ["summaryVersion", "suiteId", "candidateRef", "verdict", "counts", "items"],
+  "properties": {
+    "summaryVersion": { "type": "integer", "enum": [1] },
+    "suiteId": { "type": "string", "minLength": 1 },
+    "candidateRef": { "type": "string", "minLength": 1 },
+    "runId": { "type": "string" },
+    "verdict": { "type": "string", "enum": ["PASS", "FAIL", "NOT_PROVED", "N/A"] },
+    "counts": {
+      "type": "object",
+      "required": ["PASS", "FAIL", "NOT_PROVED", "N/A"],
+      "properties": {
+        "PASS": { "type": "integer", "minimum": 0 },
+        "FAIL": { "type": "integer", "minimum": 0 },
+        "NOT_PROVED": { "type": "integer", "minimum": 0 },
+        "N/A": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["taskId", "spec", "requirement", "ac", "test", "status"],
+        "properties": {
+          "taskId": { "type": "string" },
+          "spec": { "type": "string" },
+          "requirement": { "type": "string" },
+          "ac": { "type": "string" },
+          "test": { "type": "string" },
+          "status": { "type": "string", "enum": ["PASS", "FAIL", "NOT_PROVED", "N/A"] },
+          "reasons": { "type": "array", "items": { "type": "string" } },
+          "runsCounted": { "type": "integer", "minimum": 0 },
+          "hostsCovered": { "type": "array", "items": { "type": "string" } }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}

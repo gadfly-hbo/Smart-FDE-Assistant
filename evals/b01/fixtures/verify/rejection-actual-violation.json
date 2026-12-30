@@ -1,0 +1,9 @@
+[
+  {
+    "requestId": "req-empty-selection",
+    "status": "rejected",
+    "filesCreated": 1,
+    "businessStateChanged": false,
+    "sideEffectChecked": true
+  }
+]

@@ -1,0 +1,277 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/evidence-record.schema.json",
+  "title": "C10 Evidence Record",
+  "type": "object",
+  "required": [
+    "recordVersion",
+    "runId",
+    "taskId",
+    "spec",
+    "requirement",
+    "ac",
+    "test",
+    "batch",
+    "risk",
+    "primaryLayer",
+    "host",
+    "sourceRevision",
+    "candidateRef",
+    "contractVersion"
+  ],
+  "properties": {
+    "recordVersion": {
+      "type": "integer",
+      "enum": [
+        1
+      ]
+    },
+    "runId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "executionId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "taskId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "spec": {
+      "type": "string",
+      "minLength": 1
+    },
+    "requirement": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ac": {
+      "type": "string",
+      "minLength": 1
+    },
+    "test": {
+      "type": "string",
+      "minLength": 1
+    },
+    "batch": {
+      "type": "string",
+      "minLength": 1
+    },
+    "risk": {
+      "type": "string",
+      "minLength": 1
+    },
+    "primaryLayer": {
+      "type": "string",
+      "enum": [
+        "L1",
+        "L2",
+        "L3",
+        "L4"
+      ]
+    },
+    "host": {
+      "type": "string",
+      "minLength": 1
+    },
+    "hostVersion": {
+      "type": "string"
+    },
+    "clientType": {
+      "type": "string"
+    },
+    "os": {
+      "type": "string"
+    },
+    "nodeVersion": {
+      "type": "string"
+    },
+    "model": {
+      "type": "string"
+    },
+    "sourceRevision": {
+      "type": "string",
+      "minLength": 8
+    },
+    "candidateRef": {
+      "type": "string",
+      "minLength": 1
+    },
+    "packageDigest": {
+      "type": "string"
+    },
+    "contractVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "docRevision": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "inputVersion": {
+      "type": "string"
+    },
+    "permissionConditions": {
+      "type": "string"
+    },
+    "invocationMode": {
+      "type": "string",
+      "enum": [
+        "natural",
+        "explicit",
+        "direct",
+        "autonomous",
+        "plugin_scoped"
+      ]
+    },
+    "isHoldout": {
+      "type": "boolean"
+    },
+    "holdoutRef": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "expectedRef": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "expected": {},
+    "observedRef": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "observed": {},
+    "checks": {
+      "type": "object"
+    },
+    "sideEffectCheck": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "required": {
+          "type": "boolean"
+        },
+        "checked": {
+          "type": "boolean"
+        },
+        "evidenceRef": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "clean": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "detail": {
+          "type": "string"
+        }
+      }
+    },
+    "independentReview": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "required": {
+          "type": "boolean"
+        },
+        "present": {
+          "type": "boolean"
+        },
+        "reviewer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "verdict": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidenceRef": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "PASS",
+        "FAIL",
+        "NOT_PROVED",
+        "N/A"
+      ]
+    },
+    "evidenceRefs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "uncheckedReasons": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "timestamp": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "branchId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "recoveryCheck": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "required": {
+          "type": "boolean"
+        },
+        "performed": {
+          "type": "boolean"
+        },
+        "evidenceRef": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "detail": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}

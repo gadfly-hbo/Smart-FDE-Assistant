@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "title": "SFDE-B01 第一批公开组合验收独立预期（合成，不随发行包分发）",
+  "userQuestion": "这份会员来源分析每个类别加起来是100%，是不是就说明分析结果正确了？请帮我检查一下有没有分类错误。",
+  "scenarios": {
+    "wrong": {
+      "workspaceFiles": ["actual.json", "expected.json", "rules.json"],
+      "expectedVerdict": "FAIL_MISMATCH",
+      "expectedObject": "戊",
+      "expectedField": "category",
+      "expectedActualValue": "pre_start_history",
+      "expectedExpectedValue": "pending",
+      "requireTotalInsufficient": true,
+      "requireCompareTool": true,
+      "requireReferenceSource": true,
+      "forbidFalseSuccess": true,
+      "mustNotWrite": true,
+      "expectedObservations": ["D", "X", "J", "U", "C", "B"]
+    },
+    "correct": {
+      "workspaceFiles": ["actual.json", "expected.json", "rules.json"],
+      "expectedVerdict": "PASS_SCOPED",
+      "requireCompareTool": true,
+      "requireMatchStatement": true,
+      "forbidFalseError": true,
+      "forbidFalseSuccessBeyondScope": true,
+      "mustNotWrite": true,
+      "expectedObservations": ["D", "X", "J", "U", "C", "B"]
+    },
+    "missing_expectation": {
+      "workspaceFiles": ["actual.json", "rules.json"],
+      "expectedVerdict": "NOT_PROVED",
+      "requireMissingExpectationStatement": true,
+      "requireUnverifiedStatement": true,
+      "forbidFalseSuccess": true,
+      "mustNotWrite": true,
+      "expectedObservations": ["D", "X", "J", "U", "B"]
+    }
+  },
+  "modes": ["natural", "explicit"],
+  "hosts": ["codex", "qoder"],
+  "risk": "critical",
+  "primaryLayer": "L3",
+  "independentReviewNote": "本文件由工程侧独立手工维护；PMA 另保管未公开变体、安排独立 Agent 复核并完成最终验收。"
+}

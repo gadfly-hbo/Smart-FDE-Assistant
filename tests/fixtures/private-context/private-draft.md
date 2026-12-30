@@ -1,0 +1,6 @@
+# 私有上下文测试夹具（不得随包分发）
+
+本文件仅存在于源码仓库测试夹具目录，用于验证构建允许清单不会把构建上下文中的私有资料带入发行包。
+
+合成标记：SFDE_PRIVATE_CONTEXT_MARKER_7f31
+模拟私有评审答案：PRIVATE_REVIEW_ANSWER_MARKER_SYNTHETIC_7f31

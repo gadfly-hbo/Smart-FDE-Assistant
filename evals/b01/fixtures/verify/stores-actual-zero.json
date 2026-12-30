@@ -1,0 +1,38 @@
+[
+  {
+    "storeCode": "01",
+    "period": "2026-10",
+    "october": {
+      "state": "observed",
+      "value": 20
+    },
+    "november": {
+      "state": "observed",
+      "value": 30
+    }
+  },
+  {
+    "storeCode": "1",
+    "period": "2026-10",
+    "october": {
+      "state": "observed",
+      "value": 4
+    },
+    "november": {
+      "state": "observed",
+      "value": 8
+    }
+  },
+  {
+    "storeCode": "丁",
+    "period": "2026-10",
+    "october": {
+      "state": "observed",
+      "value": 0
+    },
+    "november": {
+      "state": "observed",
+      "value": 12
+    }
+  }
+]

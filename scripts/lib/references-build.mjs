@@ -1,0 +1,319 @@
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, join, posix, relative, resolve } from "node:path";
+import { copyDir, ensureCleanDir, listFiles, readJson, sha256Hex, toPosix, writeJson } from "./fsutil.mjs";
+import { assertSafeOutputDir, loadAllowlist, readAllowedSource, validateDeclaredSourcePath, validateSourceAllowlist } from "./allowlist.mjs";
+import { safeEnsureDir, safeWriteFile } from "./safe-fs.mjs";
+
+export const DOCS = {
+  methodology: {
+    sourceId: "fde-methodology-v2",
+    title: "FDE 方法论 V2.0 定稿：需求驱动的领域资产建设与智能应用交付",
+    revision: "V2.0定稿",
+    repoRel: "docs/FDE方法论-V2.0定稿-需求驱动的领域资产建设与智能应用交付.md",
+    distName: "fde-methodology-v2.md",
+  },
+  handbook: {
+    sourceId: "sfde-handbook-v2",
+    title: "SFDE 专属工作手册 V2.0 定稿：从用户需求到智能应用交付",
+    revision: "V2.0定稿",
+    repoRel: "docs/SFDE专属工作手册-V2.0定稿-从用户需求到智能应用交付.md",
+    distName: "sfde-handbook-v2.md",
+  },
+};
+
+export function extractAnchors(markdown) {
+  const ids = [];
+  const re = /<a\s+id="([^"]+)"\s*><\/a>/g;
+  let m;
+  while ((m = re.exec(markdown)) !== null) ids.push(m[1]);
+  return ids;
+}
+
+function neutralExternalPath(rawTarget, repoRoot) {
+  let p = rawTarget;
+  if (p.startsWith("file:///")) p = p.slice("file://".length);
+  p = p.replace(/^<|>$/g, "");
+  if (p.startsWith("/Users/")) {
+    const parts = p.split("/").filter(Boolean);
+    // drop Users/<username>
+    const rest = parts.slice(2);
+    if (rest[0] === "Dev") rest.shift();
+    p = rest.join("/");
+  } else if (p.startsWith("/home/")) {
+    const parts = p.split("/").filter(Boolean);
+    p = parts.slice(2).join("/");
+  } else {
+    p = p.replace(/^\.\.\//g, "").replace(/^\.\//g, "");
+  }
+  if (p.includes("/Users/") || p.startsWith("/")) {
+    p = p.split("/").filter(Boolean).slice(-4).join("/");
+  }
+  return p || "external-original";
+}
+
+export function transformDocLinks(markdown, currentSource, docsState) {
+  const currentDir = posix.dirname(currentSource.repoRel);
+  const externalReferences = new Set();
+  let rewrittenExternalLinks = 0;
+  let rewrittenInternalLinks = 0;
+  const distributedNames = new Map(Object.values(DOCS).map((d) => [d.repoRel, d]));
+
+  const replaceLink = (full, text, angleTarget, plainTarget) => {
+    const target = (angleTarget ?? plainTarget ?? "").trim();
+    if (target.length === 0) return full;
+    if (target.startsWith("#") || /^(https?:\/\/|mailto:)/.test(target)) return full;
+    if (/^(\/Users\/|\/home\/|[A-Za-z]:\\|file:\/\/)/.test(target)) {
+      const neutral = neutralExternalPath(target, docsState.repoRoot);
+      externalReferences.add(neutral);
+      rewrittenExternalLinks += 1;
+      return `${text}（外部原件未随包，未核：${neutral}）`;
+    }
+    const [pathPart, anchorPart] = target.split("#");
+    const resolvedRel = posix.normalize(posix.join(currentDir, pathPart));
+    const targetDoc = distributedNames.get(resolvedRel);
+    if (targetDoc) {
+      rewrittenInternalLinks += 1;
+      if (anchorPart && !/^L\d+$/.test(anchorPart) && docsState.anchorsByRepoRel.get(resolvedRel)?.has(anchorPart)) {
+        return `[${text}](${targetDoc.distName}#${anchorPart})`;
+      }
+      // Included cross-doc without valid anchor (or line anchor) stays an internal package link.
+      return `[${text}](${targetDoc.distName})`;
+    }
+    const neutral = neutralExternalPath(resolvedRel, docsState.repoRoot);
+    externalReferences.add(neutral);
+    rewrittenExternalLinks += 1;
+    return `${text}（外部引用未随包，未核：${neutral}）`;
+  };
+
+  let out = markdown.replace(/\[([^\]]*)\]\((?:<([^>]+)>|([^)\n]+))\)/g, (full, text, angle, plain) =>
+    replaceLink(full, text, angle, plain),
+  );
+  // Remove any remaining absolute author-machine path tokens outside markdown links.
+  out = out.replace(/\/Users\/[A-Za-z0-9._-]+\/(?:Dev\/)?([^\s"'`)\]}>|]*)/g, (full, tail) => {
+    const neutral = neutralExternalPath(full, docsState.repoRoot);
+    externalReferences.add(neutral);
+    rewrittenExternalLinks += 1;
+    return `外部路径未随包（${neutral}）`;
+  });
+  return {
+    text: out,
+    rewrittenExternalLinks,
+    rewrittenInternalLinks,
+    externalReferences: [...externalReferences].sort(),
+  };
+}
+
+export function buildReferences(options) {
+  const repoRoot = options.repoRoot;
+  const explicitAllowlist = options.allowlist ?? null;
+  const allowlist = explicitAllowlist ?? loadAllowlist(repoRoot);
+  if (!explicitAllowlist) {
+    const validation = validateSourceAllowlist(repoRoot, allowlist, { profile: options.profile ?? "minimal" });
+    if (!validation.ok) {
+      throw new Error(`ALLOWLIST_VALIDATION_FAILED: ${validation.errors.map((e) => `${e.code}:${e.scope}:${e.message}`).join("; ")}`);
+    }
+  }
+  const docsPaths = options.docs ?? {
+    methodology: join(repoRoot, DOCS.methodology.repoRel),
+    handbook: join(repoRoot, DOCS.handbook.repoRel),
+  };
+  const refsSrc = options.refsSrc ?? join(repoRoot, "references");
+  const outDir = options.outDir;
+  const revision = options.revision ?? DOCS.methodology.revision;
+
+  const sourcesDocs = [
+    { meta: DOCS.methodology, file: docsPaths.methodology, custom: Boolean(options.docs) },
+    { meta: DOCS.handbook, file: docsPaths.handbook, custom: Boolean(options.docs) },
+  ];
+  const originalTexts = new Map();
+  const anchorsByRepoRel = new Map();
+  for (const item of sourcesDocs) {
+    if (!existsSync(item.file)) {
+      throw new Error(`authoritative doc missing: ${item.meta.sourceId}`);
+    }
+    let text;
+    if (!item.custom) {
+      text = readAllowedSource(repoRoot, item.meta.repoRel).toString("utf8");
+    } else {
+      const st = lstatSync(item.file);
+      if (st.isSymbolicLink() || !st.isFile()) throw new Error(`SYMLINK_SOURCE_NOT_ALLOWED: ${item.meta.sourceId}`);
+      text = readFileSync(item.file, "utf8");
+    }
+    originalTexts.set(item.meta.sourceId, text);
+    anchorsByRepoRel.set(item.meta.repoRel, new Set(extractAnchors(text)));
+  }
+
+  // Validate and load all reference source files before cleaning/writing output.
+  const refsSt = lstatSync(refsSrc);
+  if (refsSt.isSymbolicLink() || !refsSt.isDirectory()) throw new Error("SYMLINK_SOURCE_NOT_ALLOWED: references source root");
+  const refsReal = realpathSync(refsSrc);
+  const defaultRefs = join(repoRoot, "references");
+  const usingDefaultRefs = resolve(refsSrc) === resolve(defaultRefs);
+  if (!usingDefaultRefs) {
+    const checkedRefs = { ok: true };
+    void checkedRefs;
+  } else {
+    const checkedRefs = validateDeclaredSourcePath(repoRoot, "references", { expectDirectory: true });
+    if (!checkedRefs.ok) throw new Error(checkedRefs.error);
+  }
+  const refLists = { fragments: [], skills: [] };
+  for (const prefix of Object.keys(refLists)) {
+    const targetPrefix = `references/${prefix}/`;
+    const declared = allowlist.files
+      .filter((f) => f.source.startsWith(targetPrefix))
+      .map((f) => ({ source: f.source, target: f.target, rel: f.source.slice("references/".length) }));
+    if (usingDefaultRefs) {
+      for (const d of declared) {
+        readAllowedSource(repoRoot, d.source);
+        refLists[prefix].push({ rel: d.rel, sourceAbs: null });
+      }
+    } else {
+      for (const d of declared) {
+        const abs = join(refsReal, ...d.rel.split("/"));
+        if (!existsSync(abs)) throw new Error(`ALLOWLIST_MISSING_SOURCE: ${d.source}`);
+        const st = lstatSync(abs);
+        if (st.isSymbolicLink() || !st.isFile()) throw new Error(`SYMLINK_SOURCE_NOT_ALLOWED: ${d.source}`);
+        readFileSync(abs);
+        refLists[prefix].push({ rel: d.rel, sourceAbs: abs });
+      }
+      const allowedRel = new Set(declared.map((d) => d.rel));
+      const walk = (dir, relBase) => {
+        for (const name of readdirSync(dir).sort()) {
+          if (name === ".DS_Store") continue;
+          const full = join(dir, name);
+          const rel = relBase ? `${relBase}/${name}` : name;
+          const st = lstatSync(full);
+          if (st.isSymbolicLink()) throw new Error(`SYMLINK_SOURCE_NOT_ALLOWED: references/${prefix}/${rel}`);
+          if (st.isDirectory()) walk(full, rel);
+          else if (st.isFile()) {
+            if (!allowedRel.has(rel)) throw new Error(`UNDECLARED_SOURCE_FILE: references/${prefix}/${rel}`);
+          }
+        }
+      };
+      const srcPrefixDir = join(refsReal, prefix);
+      if (existsSync(srcPrefixDir)) walk(srcPrefixDir, "");
+    }
+  }
+
+  const outAbs = resolve(outDir);
+  const repoAbs = resolve(repoRoot);
+  const outInRepo = outAbs === repoAbs || (!relative(repoAbs, outAbs).startsWith("..") && !relative(repoAbs, outAbs).startsWith("/"));
+  if (outInRepo) {
+    const outCheck = assertSafeOutputDir(repoRoot, outDir);
+    if (!outCheck.ok) throw new Error(outCheck.error);
+  } else if (existsSync(outDir)) {
+    const ost = lstatSync(outDir);
+    if (ost.isSymbolicLink() || !ost.isDirectory()) throw new Error("OUTPUT_SYMLINK_NOT_ALLOWED: references outDir");
+  }
+  ensureCleanDir(outDir);
+  safeEnsureDir(outDir, ".");
+  const docsState = { repoRoot, anchorsByRepoRel };
+  const sourceEntries = [];
+  const distributedTexts = new Map();
+  for (const item of sourcesDocs) {
+    const originalText = originalTexts.get(item.meta.sourceId);
+    const originalSha256 = sha256Hex(originalText);
+    const transformed = transformDocLinks(originalText, item.meta, docsState);
+    const distRel = `sources/${item.meta.distName}`;
+    safeWriteFile(outDir, distRel, transformed.text);
+    distributedTexts.set(item.meta.sourceId, transformed.text);
+    const anchorIds = extractAnchors(transformed.text);
+    sourceEntries.push({
+      sourceId: item.meta.sourceId,
+      title: item.meta.title,
+      revision: item.meta.revision,
+      originalPath: item.meta.repoRel,
+      originalSha256,
+      distributedPath: `sources/${item.meta.distName}`,
+      distributedSha256: sha256Hex(transformed.text),
+      anchorIds,
+      linkTransform: {
+        rule: "仅迁移链接定位与去除作者机器路径；正文与结论保持原文；外部原件转中性出处并标未核",
+        rewrittenExternalLinks: transformed.rewrittenExternalLinks,
+        rewrittenInternalLinks: transformed.rewrittenInternalLinks,
+        externalReferences: transformed.externalReferences,
+      },
+    });
+  }
+  const sourceManifest = { schemaVersion: 1, sources: sourceEntries };
+  writeJson(join(outDir, "sources", "manifest.json"), sourceManifest, { root: outDir });
+  const sourceById = new Map(sourceEntries.map((s) => [s.sourceId, s]));
+
+  // Copy fragment files strictly from allowlisted sources (never whole directory).
+  const fragEntries = refLists.fragments.filter((e) => e.rel !== "fragments/manifest.json");
+  for (const e of fragEntries) {
+    const relFromRefs = e.rel;
+    const destRel = relFromRefs;
+    const bytes = e.sourceAbs ? readFileSync(e.sourceAbs) : readAllowedSource(repoRoot, `references/${relFromRefs}`);
+    safeWriteFile(outDir, destRel, bytes);
+  }
+  const fmEntry = refLists.fragments.find((e) => e.rel === "fragments/manifest.json");
+  if (!fmEntry) throw new Error("ALLOWLIST_MISSING_SOURCE: references/fragments/manifest.json");
+  const srcFragManifest = JSON.parse((fmEntry.sourceAbs ? readFileSync(fmEntry.sourceAbs) : readAllowedSource(repoRoot, "references/fragments/manifest.json")).toString("utf8"));
+  const distFragManifest = {
+    schemaVersion: srcFragManifest.schemaVersion,
+    revision: srcFragManifest.revision,
+    fragments: srcFragManifest.fragments.map((f) => {
+      const fragPath = join(outDir, "fragments", f.file);
+      if (!existsSync(fragPath)) throw new Error(`fragment file missing: ${f.file}`);
+      const content = readFileSync(fragPath, "utf8");
+      const src = sourceById.get(f.sourceId);
+      if (!src) throw new Error(`fragment ${f.fragmentId} references unknown source ${f.sourceId}`);
+      if (f.revision !== src.revision) throw new Error(`fragment ${f.fragmentId} revision mismatch`);
+      return {
+        ...f,
+        contentSha256: sha256Hex(content),
+        sourceSha256: src.distributedSha256,
+      };
+    }),
+  };
+  writeJson(join(outDir, "fragments", "manifest.json"), distFragManifest, { root: outDir });
+
+  // navigation
+  const srcTopics = readJson(join(refsSrc, "navigation", "topics.json"));
+  const builtFrom = {};
+  for (const s of sourceEntries) {
+    builtFrom[s.sourceId] = {
+      revision: s.revision,
+      originalSha256: s.originalSha256,
+      distributedSha256: s.distributedSha256,
+    };
+  }
+  const topicsOut = {
+    ...srcTopics,
+    schemaVersion: srcTopics.schemaVersion ?? 1,
+    revision,
+    builtFrom,
+  };
+  writeJson(join(outDir, "navigation", "topics.json"), topicsOut, { root: outDir });
+
+  // skills authoring spec & examples: only allowlisted files copied individually.
+  for (const e of refLists.skills) {
+    const bytes = e.sourceAbs ? readFileSync(e.sourceAbs) : readAllowedSource(repoRoot, `references/${e.rel}`);
+    safeWriteFile(outDir, e.rel, bytes);
+  }
+
+  const files = listFiles(outDir);
+  const record = {
+    builtAt: new Date().toISOString(),
+    revision,
+    sources: sourceEntries.map((s) => ({
+      sourceId: s.sourceId,
+      revision: s.revision,
+      originalPath: s.originalPath,
+      originalSha256: s.originalSha256,
+      distributedPath: s.distributedPath,
+      distributedSha256: s.distributedSha256,
+      anchorCount: s.anchorIds.length,
+      linkTransform: {
+        rewrittenExternalLinks: s.linkTransform.rewrittenExternalLinks,
+        rewrittenInternalLinks: s.linkTransform.rewrittenInternalLinks,
+        externalReferenceCount: s.linkTransform.externalReferences.length,
+      },
+    })),
+    topicsCount: topicsOut.topics.length,
+    fragmentsCount: distFragManifest.fragments.length,
+    fileCount: files.length,
+  };
+  return { record, sourceManifest, topics: topicsOut, fragments: distFragManifest };
+}

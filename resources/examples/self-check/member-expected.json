@@ -1,0 +1,5 @@
+[
+  { "member": "A", "category": "prior" },
+  { "member": "B", "category": "pure-new" },
+  { "member": "C", "category": "pending" }
+]

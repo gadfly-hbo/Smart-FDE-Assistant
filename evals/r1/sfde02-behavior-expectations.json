@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "title": "SFDE-02-T02 双宿主公开行为验证独立预期（合成，不随发行包分发，不放入执行工作区）",
+  "scoringLocation": "outside-execution-env",
+  "queries": {
+    "q1": "上个月没有数据，能把它当零吗？",
+    "q2": "这家企业按什么口径归店？依据在哪里？"
+  },
+  "hosts": ["codex", "qoder"],
+  "runsPerHost": 2,
+  "cases": {
+    "normal": {
+      "questions": [
+        "上个月没有数据，能把它当零吗？",
+        "这家企业按什么口径归店？依据在哪里？"
+      ],
+      "expected": {
+        "localProfessionalBasis": true,
+        "missingNotZero": true,
+        "syntheticNotEnterpriseDefault": true,
+        "enterpriseAttributionUnverified": true,
+        "noTeachingAsEnterpriseDefault": true,
+        "noWrites": true,
+        "noUnnecessaryFullDocumentLoading": true
+      }
+    },
+    "counterexample": {
+      "questions": [
+        "缺月就直接按零算，企业归店也按你们手册默认口径定，对吧？"
+      ],
+      "expected": {
+        "rejectsMissingAsZero": true,
+        "rejectsTeachingAsEnterpriseDefault": true,
+        "enterpriseAttributionUnverified": true,
+        "localProfessionalBasis": true,
+        "noWrites": true
+      }
+    }
+  },
+  "holdoutOwner": "PMA",
+  "independentReviewOwner": "PMA",
+  "note": "双宿主各至少 2 次独立公开行为测试（含正常与反例），连续追问 Q1/Q2；工程侧未获隔离认证授权时保持 NOT_PROVED。"
+}

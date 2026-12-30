@@ -1,0 +1,55 @@
+{
+  "hostTarget": "codex",
+  "clientName": "Codex CLI",
+  "manifestPath": ".codex-plugin/plugin.json",
+  "skillsRoot": "skills/",
+  "runtimeEntry": "tools/sfde.mjs",
+  "discovery": {
+    "skillListingPattern": "<skill-name>",
+    "discoveryEvidence": "codex exec --json 中 Skill 读取与实际命令执行事件"
+  },
+  "install": {
+    "method": "local marketplace",
+    "configRootEnv": "CODEX_HOME",
+    "isolatedOnly": true,
+    "steps": [
+      "codex plugin marketplace add <marketplace-root> --json",
+      "codex plugin add sfde-assistant@sfde-local --json",
+      "codex plugin list -m sfde-local --json"
+    ]
+  },
+  "lifecycle": {
+    "upgrade": "在隔离 CODEX_HOME 中移除旧插件并从新版本本地市场重装",
+    "rollback": "移除损坏候选后从已保留的旧版干净包重装并复验 plugin doctor",
+    "disable": "在隔离 CODEX_HOME 中停用/移除插件，不修改个人配置与宿主",
+    "uninstall": "codex plugin remove sfde-assistant@sfde-local --json"
+  },
+  "binding": {
+    "mechanism": "宿主受控进程内可信上下文：仅宿主适配器或调用进程内受信任代码导入 core/binding 的 HostBindingBroker.createResolver 注入授权解析；CLI 默认解析器对任何 bindingRef 或 requiresBinding 操作 fail-closed 返回 SCOPE_DENIED；授权不通过 JSON、环境变量、文件、Unix socket、继承 fd3、命令行或历史会话传递。",
+    "trustedContext": "in-process-host-controlled-resolver",
+    "defaultCliBehavior": "fail-closed SCOPE_DENIED for bindingRef or requiresBinding operations",
+    "rejectedSources": [
+      "普通 JSON 中的 bindingRef",
+      "任意环境变量",
+      "Unix socket 或继承 fd3 等调用方自建通道",
+      "命令行参数",
+      "历史会话或文件",
+      "用户自行填写的 bindingRef",
+      "调用方自建伪 broker 的回复"
+    ]
+  },
+  "runtimeAuthority": {
+    "packageRootResolution": "由 tools/sfde.mjs 的 import.meta.url 向上查找 release/release-record.json 或 package.json，不依赖当前工作目录",
+    "authorMachinePathsAllowed": false,
+    "hostControlledAuthorization": "真实宿主适配器无法提供受控授权上下文时，绑定相关操作必须失败关闭，不得用本地模拟授权替代。"
+  },
+  "compatibilityTested": {
+    "clientType": "codex-cli",
+    "clientVersion": "0.180.0",
+    "os": "macOS Darwin 25.5.0",
+    "node": "24.21.0",
+    "model": "gpt-6.3-astra",
+    "isolation": "CODEX_HOME 指向临时目录；默认不复制、不链接、不读取个人认证文件；未获隔离测试认证授权时真实 Agent 会话记录 NOT_PROVED；本地插件管理命令在隔离配置中验证",
+    "scope": "第一批最小包（测试载体 Skill + T05 CLI + 离线参考）"
+  }
+}

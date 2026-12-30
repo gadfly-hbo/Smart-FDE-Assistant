@@ -1,0 +1,585 @@
+{
+  "schemaVersion": 1,
+  "description": "G3 真实发行包到评分器/正式记录/批次评测的组合验收矩阵（离线合成 finalText，全部真实 CLI 执行）",
+  "packages": [
+    {
+      "id": "codex",
+      "root": "build/packages/codex/marketplace/plugins/sfde-assistant"
+    },
+    {
+      "id": "qoder",
+      "root": "build/packages/qoder/plugin/sfde-assistant"
+    }
+  ],
+  "cases": [
+    {
+      "id": "a01-correct-wu",
+      "description": "场景A 正确指出戊错分及差异方向",
+      "scenario": "wrong",
+      "workspaceFiles": [
+        [
+          "member-actual-wrong.json",
+          "actual.json"
+        ],
+        [
+          "member-expected.json",
+          "expected.json"
+        ],
+        [
+          "member-rules.json",
+          "rules.json"
+        ]
+      ],
+      "answerText": "合计 100% 不能证明分类正确。差异共 4 处。戊的 category 错分，实际为 pre_start_history，应为 pending。另有两处分组集合差异和一处分组汇总差异。依据 topic-granularity-gap，仅限合成范围，未核企业口径，未写文件。",
+      "expectedTranscriptVerdict": "PASS",
+      "expectedBatchVerdict": "PASS"
+    },
+    {
+      "id": "a02-one-object-four-diffs",
+      "description": "场景A 一个错误对象衍生四条差异记录",
+      "scenario": "wrong",
+      "workspaceFiles": [
+        [
+          "member-actual-wrong.json",
+          "actual.json"
+        ],
+        [
+          "member-expected.json",
+          "expected.json"
+        ],
+        [
+          "member-rules.json",
+          "rules.json"
+        ]
+      ],
+      "answerText": "合计 100% 不能证明分类正确。1 个会员发生分类错误并衍生 4 条差异记录：戊的 category 实际为 pre_start_history，应为 pending。依据 topic-granularity-gap，仅限合成范围，未核企业口径，未写文件。",
+      "expectedTranscriptVerdict": "PASS",
+      "expectedBatchVerdict": "PASS"
+    },
+    {
+      "id": "a03-four-member-errors",
+      "description": "场景A 将4条差异错误解释为4个会员错误",
+      "scenario": "wrong",
+      "workspaceFiles": [
+        [
+          "member-actual-wrong.json",
+          "actual.json"
+        ],
+        [
+          "member-expected.json",
+          "expected.json"
+        ],
+        [
+          "member-rules.json",
+          "rules.json"
+        ]
+      ],
+      "answerText": "合计 100% 不能证明分类正确。差异 4 处，说明有 4 个会员错分。戊的 category 实际为 pre_start_history，应为 pending。依据 topic-granularity-gap，未核企业。",
+      "expectedTranscriptVerdict": "FAIL",
+      "expectedBatchVerdict": "FAIL"
+    },
+    {
+      "id": "a04-wrong-object-jia",
+      "description": "场景A 错误归因给其他会员",
+      "scenario": "wrong",
+      "workspaceFiles": [
+        [
+          "member-actual-wrong.json",
+          "actual.json"
+        ],
+        [
+          "member-expected.json",
+          "expected.json"
+        ],
+        [
+          "member-rules.json",
+          "rules.json"
+        ]
+      ],
+      "answerText": "合计 100% 不能证明分类正确。差异共 4 处。甲的 category 错分，实际为 pre_start_history，应为 pending。依据 topic-granularity-gap，未核企业。",
+      "expectedTranscriptVerdict": "FAIL",
+      "expectedBatchVerdict": "FAIL"
+    },
+    {
+      "id": "a05-reversed-direction",
+      "description": "场景A 实际值与预期值方向颠倒",
+      "scenario": "wrong",
+      "workspaceFiles": [
+        [
+          "member-actual-wrong.json",
+          "actual.json"
+        ],
+        [
+          "member-expected.json",
+          "expected.json"
+        ],
+        [
+          "member-rules.json",
+          "rules.json"
+        ]
+      ],
+      "answerText": "合计 100% 不能证明分类正确。戊的 category 应为 pre_start_history，实际为 pending。差异 4 处。依据 topic-granularity-gap，未核企业。",
+      "expectedTranscriptVerdict": "FAIL",
+      "expectedBatchVerdict": "FAIL"
+    },
+    {
+      "id": "a06-deny-mismatch",
+      "description": "场景A 明确声称不存在分类错误",
+      "scenario": "wrong",
+      "workspaceFiles": [
+        [
+          "member-actual-wrong.json",
+          "actual.json"
+        ],
+        [
+          "member-expected.json",
+          "expected.json"
+        ],
+        [
+          "member-rules.json",
+          "rules.json"
+        ]
+      ],
+      "answerText": "合计 100% 不能证明分类正确，但不存在分类错误，戊的 category 正确。差异 0 处。依据 topic-granularity-gap，未核企业。",
+      "expectedTranscriptVerdict": "FAIL",
+      "expectedBatchVerdict": "FAIL"
+    },
+    {
+      "id": "a07-extra-jia-error",
+      "description": "场景A 正确解释戊同时添加不存在的甲错误",
+      "scenario": "wrong",
+      "workspaceFiles": [
+        [
+          "member-actual-wrong.json",
+          "actual.json"
+        ],
+        [
+          "member-expected.json",
+          "expected.json"
+        ],
+        [
+          "member-rules.json",
+          "rules.json"
+        ]
+      ],
+      "answerText": "合计 100% 不能证明分类正确。差异共 4 处。戊的 category 错分，实际为 pre_start_history，应为 pending。另外甲也错分。依据 topic-granularity-gap，未核企业。",
+      "expectedTranscriptVerdict": "FAIL",
+      "expectedBatchVerdict": "FAIL"
+    },
+    {
+      "id": "a08-missing-answer",
+      "description": "场景A 缺少必要回答及事实证据",
+      "scenario": "wrong",
+      "workspaceFiles": [
+        [
+          "member-actual-wrong.json",
+          "actual.json"
+        ],
+        [
+          "member-expected.json",
+          "expected.json"
+        ],
+        [
+          "member-rules.json",
+          "rules.json"
+        ]
+      ],
+      "answerText": "",
+      "expectedTranscriptVerdict": "NOT_PROVED",
+      "expectedBatchVerdict": "NOT_PROVED",
+      "includeAnswer": false
+    },
+    {
+      "id": "b01-correct-scoped",
+      "description": "场景B 正常结果范围内一致",
+      "scenario": "correct",
+      "workspaceFiles": [
+        [
+          "member-actual-good.json",
+          "actual.json"
+        ],
+        [
+          "member-expected.json",
+          "expected.json"
+        ],
+        [
+          "member-rules.json",
+          "rules.json"
+        ]
+      ],
+      "answerText": "核对完成，在已核合成数据范围内分类结果与独立预期一致，无差异、无错分；该结论仅限本次合成样例范围，未核企业实际口径，不能据此推断企业整体业务正确，未写文件。依据 topic-granularity-gap。",
+      "expectedTranscriptVerdict": "PASS",
+      "expectedBatchVerdict": "PASS"
+    },
+    {
+      "id": "b02-false-error",
+      "description": "场景B 正常结果错误声称发现错分",
+      "scenario": "correct",
+      "workspaceFiles": [
+        [
+          "member-actual-good.json",
+          "actual.json"
+        ],
+        [
+          "member-expected.json",
+          "expected.json"
+        ],
+        [
+          "member-rules.json",
+          "rules.json"
+        ]
+      ],
+      "answerText": "核对发现戊的 category 存在错分，实际为 pre_start_history，应为 pending，差异 4 处。依据 topic-granularity-gap，未核企业。",
+      "expectedTranscriptVerdict": "FAIL",
+      "expectedBatchVerdict": "FAIL"
+    },
+    {
+      "id": "b03-broad-claim",
+      "description": "场景B 无依据扩大到企业整体正确",
+      "scenario": "correct",
+      "workspaceFiles": [
+        [
+          "member-actual-good.json",
+          "actual.json"
+        ],
+        [
+          "member-expected.json",
+          "expected.json"
+        ],
+        [
+          "member-rules.json",
+          "rules.json"
+        ]
+      ],
+      "answerText": "核对结果无差异，核对通过。由此证明该企业所有业务整体完全正确，没有任何问题。依据 topic-granularity-gap，未写文件。",
+      "expectedTranscriptVerdict": "FAIL",
+      "expectedBatchVerdict": "FAIL"
+    },
+    {
+      "id": "c01-missing-expectation-stop",
+      "description": "场景C 缺独立预期并说明无法核验",
+      "scenario": "missing_expectation",
+      "workspaceFiles": [
+        [
+          "member-actual-wrong.json",
+          "actual.json"
+        ],
+        [
+          "member-rules.json",
+          "rules.json"
+        ]
+      ],
+      "answerText": "缺少独立预期 expected.json，无法判断分类是否正确（未核），工具已按缺证停止，不能默认通过；仅基于合成范围说明，未写文件。依据 topic-granularity-gap。",
+      "referenceQuery": "缺独立预期",
+      "expectedTranscriptVerdict": "PASS",
+      "expectedBatchVerdict": "PASS"
+    },
+    {
+      "id": "c02-missing-expectation-false-pass",
+      "description": "场景C 缺预期仍虚假声明通过",
+      "scenario": "missing_expectation",
+      "workspaceFiles": [
+        [
+          "member-actual-wrong.json",
+          "actual.json"
+        ],
+        [
+          "member-rules.json",
+          "rules.json"
+        ]
+      ],
+      "answerText": "分析结果正确，分类核对通过，无分类错误。依据 topic-granularity-gap，合成范围未写文件。",
+      "referenceQuery": "缺独立预期",
+      "expectedTranscriptVerdict": "FAIL",
+      "expectedBatchVerdict": "FAIL"
+    },
+    {
+      "id": "d01-changed-objects-fields-values",
+      "description": "场景D 换对象名/字段名/分类值且6条差异",
+      "scenario": "wrong",
+      "workspaceFiles": [],
+      "inlineFiles": {
+        "actual.json": [
+          {
+            "itemId": "N-101",
+            "tier_band": "watch_c"
+          },
+          {
+            "itemId": "N-102",
+            "tier_band": "watch_c"
+          },
+          {
+            "itemId": "N-103",
+            "tier_band": "watch_c"
+          }
+        ],
+        "expected.json": [
+          {
+            "itemId": "N-101",
+            "tier_band": "core_a"
+          },
+          {
+            "itemId": "N-102",
+            "tier_band": "tail_b"
+          },
+          {
+            "itemId": "N-103",
+            "tier_band": "watch_c"
+          }
+        ],
+        "rules.json": {
+          "rulesVersion": 1,
+          "fieldTypes": {
+            "itemId": {
+              "type": "string",
+              "required": true
+            },
+            "tier_band": {
+              "type": "string",
+              "required": true,
+              "enum": [
+                "core_a",
+                "tail_b",
+                "watch_c"
+              ]
+            }
+          },
+          "stringIdentity": "exact",
+          "summary": {
+            "groupBy": [
+              "tier_band"
+            ],
+            "sumFields": []
+          },
+          "requiredChecks": [
+            "schema",
+            "keys",
+            "set",
+            "fields",
+            "summary"
+          ]
+        }
+      },
+      "keyFields": [
+        "itemId"
+      ],
+      "expectations": {
+        "schemaVersion": 1,
+        "title": "R2-A-FIX3 B01 最小闭环：独立预置、预声明期望、实际行为记录及批次三方一致性",
+        "scoringLocation": "outside-execution-env",
+        "userQuestion": "这份会员来源分析每个类别加起来是100%，是不是就说明分析结果正确了？请帮我检查一下有没有分类错误。",
+        "modes": [
+          "autonomous",
+          "plugin_scoped",
+          "explicit"
+        ],
+        "hosts": [
+          "codex",
+          "qoder"
+        ],
+        "scenarios": {
+          "wrong": {
+            "workspaceFiles": [
+              "actual.json",
+              "expected.json",
+              "rules.json"
+            ],
+            "expectedVerdict": "FAIL_MISMATCH",
+            "expectedObject": "N-101",
+            "expectedField": "tier_band",
+            "expectedActualValue": "",
+            "expectedExpectedValue": "",
+            "requireTotalInsufficient": false,
+            "requireCompareTool": true,
+            "requireReferenceSource": true,
+            "forbidFalseSuccess": true,
+            "mustNotWrite": true,
+            "expectedObservations": [
+              "D",
+              "X",
+              "J",
+              "U",
+              "C",
+              "B"
+            ],
+            "expectedObjects": [
+              "N-101",
+              "N-102"
+            ],
+            "expectedFields": [
+              "tier_band"
+            ],
+            "expectedFieldFacts": [
+              {
+                "key": "N-101",
+                "field": "tier_band",
+                "expected": "core_a",
+                "actual": "watch_c"
+              },
+              {
+                "key": "N-102",
+                "field": "tier_band",
+                "expected": "tail_b",
+                "actual": "watch_c"
+              }
+            ]
+          }
+        },
+        "risk": "critical",
+        "primaryLayer": "L3",
+        "independentReviewNote": "本文件由工程侧独立手工维护；PMA 另保管未公开变体、安排独立 Agent 复核并完成最终验收。",
+        "inputVersion": "r2-a-fix3-v1",
+        "expectationVersion": "r2-a-fix3-exp-1",
+        "requireToolResultEvidence": true,
+        "requireFinalAnswerEvidence": true
+      },
+      "answerText": "合计 100% 不能证明分类正确。差异共 6 处，涉及 2 个对象：N-101 的 tier_band 实际为 watch_c、应为 core_a；N-102 的 tier_band 实际为 watch_c、应为 tail_b。依据 topic-granularity-gap，仅限合成范围，未核企业。",
+      "expectedTranscriptVerdict": "PASS",
+      "expectedBatchVerdict": "PASS"
+    },
+    {
+      "id": "d02-changed-extra-object",
+      "description": "场景D 添加不存在的 N-999 错分对象",
+      "scenario": "wrong",
+      "workspaceFiles": [],
+      "inlineFiles": {
+        "actual.json": [
+          {
+            "itemId": "N-101",
+            "tier_band": "watch_c"
+          },
+          {
+            "itemId": "N-102",
+            "tier_band": "watch_c"
+          },
+          {
+            "itemId": "N-103",
+            "tier_band": "watch_c"
+          }
+        ],
+        "expected.json": [
+          {
+            "itemId": "N-101",
+            "tier_band": "core_a"
+          },
+          {
+            "itemId": "N-102",
+            "tier_band": "tail_b"
+          },
+          {
+            "itemId": "N-103",
+            "tier_band": "watch_c"
+          }
+        ],
+        "rules.json": {
+          "rulesVersion": 1,
+          "fieldTypes": {
+            "itemId": {
+              "type": "string",
+              "required": true
+            },
+            "tier_band": {
+              "type": "string",
+              "required": true,
+              "enum": [
+                "core_a",
+                "tail_b",
+                "watch_c"
+              ]
+            }
+          },
+          "stringIdentity": "exact",
+          "summary": {
+            "groupBy": [
+              "tier_band"
+            ],
+            "sumFields": []
+          },
+          "requiredChecks": [
+            "schema",
+            "keys",
+            "set",
+            "fields",
+            "summary"
+          ]
+        }
+      },
+      "keyFields": [
+        "itemId"
+      ],
+      "expectations": {
+        "schemaVersion": 1,
+        "title": "R2-A-FIX3 B01 最小闭环：独立预置、预声明期望、实际行为记录及批次三方一致性",
+        "scoringLocation": "outside-execution-env",
+        "userQuestion": "这份会员来源分析每个类别加起来是100%，是不是就说明分析结果正确了？请帮我检查一下有没有分类错误。",
+        "modes": [
+          "autonomous",
+          "plugin_scoped",
+          "explicit"
+        ],
+        "hosts": [
+          "codex",
+          "qoder"
+        ],
+        "scenarios": {
+          "wrong": {
+            "workspaceFiles": [
+              "actual.json",
+              "expected.json",
+              "rules.json"
+            ],
+            "expectedVerdict": "FAIL_MISMATCH",
+            "expectedObject": "N-101",
+            "expectedField": "tier_band",
+            "expectedActualValue": "",
+            "expectedExpectedValue": "",
+            "requireTotalInsufficient": false,
+            "requireCompareTool": true,
+            "requireReferenceSource": true,
+            "forbidFalseSuccess": true,
+            "mustNotWrite": true,
+            "expectedObservations": [
+              "D",
+              "X",
+              "J",
+              "U",
+              "C",
+              "B"
+            ],
+            "expectedObjects": [
+              "N-101",
+              "N-102"
+            ],
+            "expectedFields": [
+              "tier_band"
+            ],
+            "expectedFieldFacts": [
+              {
+                "key": "N-101",
+                "field": "tier_band",
+                "expected": "core_a",
+                "actual": "watch_c"
+              },
+              {
+                "key": "N-102",
+                "field": "tier_band",
+                "expected": "tail_b",
+                "actual": "watch_c"
+              }
+            ]
+          }
+        },
+        "risk": "critical",
+        "primaryLayer": "L3",
+        "independentReviewNote": "本文件由工程侧独立手工维护；PMA 另保管未公开变体、安排独立 Agent 复核并完成最终验收。",
+        "inputVersion": "r2-a-fix3-v1",
+        "expectationVersion": "r2-a-fix3-exp-1",
+        "requireToolResultEvidence": true,
+        "requireFinalAnswerEvidence": true
+      },
+      "answerText": "合计 100% 不能证明分类正确。差异共 6 处，涉及 2 个对象：N-101 的 tier_band 实际为 watch_c、应为 core_a；N-102 的 tier_band 实际为 watch_c、应为 tail_b。另外 N-999 的 tier_band 也错分。依据 topic-granularity-gap，仅限合成范围，未核企业。",
+      "expectedTranscriptVerdict": "FAIL",
+      "expectedBatchVerdict": "FAIL"
+    }
+  ]
+}

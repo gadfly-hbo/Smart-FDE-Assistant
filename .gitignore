@@ -1,2 +1,19 @@
 .DS_Store
 .qoder
+/dist/
+/build/
+*.tgz
+node_modules/
+
+# 本地运行证据、独立留出和宿主认证材料
+/evals/runs/
+/evals/holdout*/
+/evals/private*/
+.sfde-host-test/
+.qoder-cn/
+.auth
+auth.json
+.keychain-salt
+.env
+.env.*
+!.env.example

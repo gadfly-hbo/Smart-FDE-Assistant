@@ -1,0 +1,54 @@
+{
+  "recordVersion": 1,
+  "runId": "reg-pass-1:ref-l1-1",
+  "executionId": "exec-ref-l1-1",
+  "taskId": "task-l1",
+  "spec": "SFDE-03",
+  "requirement": "R06",
+  "ac": "AC06",
+  "test": "T06",
+  "batch": "b01-public-fixture",
+  "risk": "important",
+  "primaryLayer": "L1",
+  "host": "shared",
+  "hostVersion": "fixture-v1",
+  "clientType": "shared",
+  "os": "synthetic",
+  "nodeVersion": "24.21.0",
+  "model": "fixture-model",
+  "sourceRevision": "fixture-source-1",
+  "candidateRef": "cand-ref-001",
+  "packageDigest": "cand-ref-001",
+  "contractVersion": 1,
+  "docRevision": "r2",
+  "schemaVersion": 1,
+  "inputVersion": "fixture-input-1",
+  "permissionConditions": "synthetic-isolated",
+  "invocationMode": "direct",
+  "isHoldout": false,
+  "holdoutRef": null,
+  "expectedRef": "evals/b01/fixtures/verify/member-expected.json",
+  "observedRef": "observed/ref-l1-1.json",
+  "observed": {
+    "status": "passed",
+    "mismatchCount": 0
+  },
+  "independentReview": {
+    "required": true,
+    "present": true,
+    "reviewer": "独立复核者-甲",
+    "verdict": "PASS",
+    "evidenceRef": "reviews/synthetic-review.md"
+  },
+  "sideEffectCheck": {
+    "required": true,
+    "checked": true,
+    "clean": true,
+    "evidenceRef": "side-effects/clean.txt"
+  },
+  "verdict": "PASS",
+  "evidenceRefs": [
+    "evals/b01/runs/fixture/ref-l1-1.json"
+  ],
+  "timestamp": "2026-12-28T00:00:00Z"
+}

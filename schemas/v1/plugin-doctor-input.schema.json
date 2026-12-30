@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/plugin-doctor-input.schema.json",
+  "title": "plugin doctor input",
+  "type": "object",
+  "properties": {
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["package_integrity", "runtime_node", "cli_execution", "synthetic_sample", "host_loading", "connection"]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/stream-summary.schema.json",
+  "title": "Long-stream summary",
+  "type": "object",
+  "required": ["kind", "firstSeq", "lastSeq", "eventCount", "eventBytes", "complete", "writeFailures"],
+  "properties": {
+    "kind": { "type": "string", "const": "summary" },
+    "firstSeq": { "type": ["integer", "null"] },
+    "lastSeq": { "type": ["integer", "null"] },
+    "eventCount": { "type": "integer", "minimum": 0 },
+    "eventBytes": { "type": "integer", "minimum": 0 },
+    "complete": { "type": "boolean" },
+    "writeFailures": { "type": "integer", "minimum": 0 },
+    "failureClass": { "type": ["string", "null"] },
+    "finalizedAt": { "type": "string" }
+  },
+  "additionalProperties": false
+}

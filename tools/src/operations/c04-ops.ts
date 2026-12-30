@@ -1,0 +1,155 @@
+import { ISSUE_CODES, makeIssue } from "../core/errors.ts";
+import { OperationRegistry, defineUnimplemented } from "../core/registry.ts";
+import type { OperationDefinition, OperationHandler } from "../core/types.ts";
+import { loadSchemaFile } from "../verify/io.ts";
+import { runVerifySchema } from "../verify/schema.ts";
+import { runVerifyDataset } from "../verify/dataset.ts";
+import { runVerifyCompare } from "../verify/compare.ts";
+import { runVerifyRegression } from "../verify/regression.ts";
+import { runDoctor } from "../plugin/doctor.ts";
+
+type UnimplementedSpec = {
+  name: string;
+  cli: [string, string];
+  ownerSpec: string;
+  summary: string;
+  requiresBinding?: boolean;
+};
+
+const UNIMPLEMENTED_OPS: UnimplementedSpec[] = [
+  { name: "workspace.inspect", cli: ["workspace", "inspect"], ownerSpec: "SFDE-04", summary: "检查企业工作空间身份与读写状态", requiresBinding: true },
+  { name: "workspace.init", cli: ["workspace", "init"], ownerSpec: "SFDE-04", summary: "在获准根初始化企业工作空间", requiresBinding: true },
+  { name: "workspace.doctor", cli: ["workspace", "doctor"], ownerSpec: "SFDE-04", summary: "检查工作空间存储与字段完整性", requiresBinding: true },
+  { name: "workspace.backup", cli: ["workspace", "backup"], ownerSpec: "SFDE-04", summary: "制作工作空间一致备份", requiresBinding: true },
+  { name: "workspace.migrate", cli: ["workspace", "migrate"], ownerSpec: "SFDE-04", summary: "按兼容区间迁移工作空间", requiresBinding: true },
+  { name: "workspace.restore", cli: ["workspace", "restore"], ownerSpec: "SFDE-04", summary: "从备份恢复工作空间", requiresBinding: true },
+  { name: "task.find", cli: ["task", "find"], ownerSpec: "SFDE-05", summary: "按项目范围查询任务", requiresBinding: true },
+  { name: "task.register", cli: ["task", "register"], ownerSpec: "SFDE-05", summary: "登记稳定业务键任务", requiresBinding: true },
+  { name: "artifact.find", cli: ["artifact", "find"], ownerSpec: "SFDE-05", summary: "按项目范围查询成果", requiresBinding: true },
+  { name: "artifact.register", cli: ["artifact", "register"], ownerSpec: "SFDE-05", summary: "登记成果及其批次修订", requiresBinding: true },
+  { name: "object.register", cli: ["object", "register"], ownerSpec: "SFDE-05", summary: "统一登记 Resource/Verification/Handover/Experience 对象", requiresBinding: true },
+  { name: "object.find", cli: ["object", "find"], ownerSpec: "SFDE-05", summary: "按类型与业务键查找统一对象", requiresBinding: true },
+  { name: "relation.add", cli: ["relation", "add"], ownerSpec: "SFDE-05", summary: "登记带版本端点的关系", requiresBinding: true },
+  { name: "revision.record", cli: ["revision", "record"], ownerSpec: "SFDE-05", summary: "记录对象修订并保留旧证据", requiresBinding: true },
+  { name: "trace.show", cli: ["trace", "show"], ownerSpec: "SFDE-05", summary: "沿依赖查询上游与验收依据", requiresBinding: true },
+  { name: "impact.show", cli: ["impact", "show"], ownerSpec: "SFDE-05", summary: "沿真实消费反查受影响下游", requiresBinding: true },
+  { name: "reference.inspect", cli: ["reference", "inspect"], ownerSpec: "SFDE-07", summary: "检查单个资源引用与限制", requiresBinding: true },
+  { name: "reference.check", cli: ["reference", "check"], ownerSpec: "SFDE-07", summary: "检查多个引用当前是否可定位", requiresBinding: true },
+  { name: "reference.verify", cli: ["reference", "verify"], ownerSpec: "SFDE-07", summary: "核验引用版本是否变化", requiresBinding: true },
+  { name: "build.list", cli: ["build", "list"], ownerSpec: "SFDE-10", summary: "列出可用构建模板与资源", requiresBinding: false },
+  { name: "build.inspect", cli: ["build", "inspect"], ownerSpec: "SFDE-10", summary: "查看模板输入约束与运行要求", requiresBinding: false },
+  { name: "build.init", cli: ["build", "init"], ownerSpec: "SFDE-10", summary: "按模板初始化可修改构建目标", requiresBinding: true },
+  { name: "build.check", cli: ["build", "check"], ownerSpec: "SFDE-10", summary: "检查构建输入与输出约束", requiresBinding: true },
+  { name: "handoff.prepare", cli: ["handoff", "prepare"], ownerSpec: "SFDE-05", summary: "选取最少交接内容形成清单", requiresBinding: true },
+  { name: "handoff.inspect", cli: ["handoff", "inspect"], ownerSpec: "SFDE-05", summary: "预览已授权交接内容与冲突", requiresBinding: true },
+  { name: "handoff.restore", cli: ["handoff", "restore"], ownerSpec: "SFDE-05", summary: "在目标绑定下逐项重核恢复", requiresBinding: true },
+  { name: "handoff.verify", cli: ["handoff", "verify"], ownerSpec: "SFDE-05", summary: "复验交接引用与目标状态", requiresBinding: true },
+];
+
+function implementedSchema(packageRoot: string, name: string): Record<string, unknown> {
+  return loadSchemaFile(packageRoot, `schemas/v1/${name}`);
+}
+
+export function createDefaultRegistry(packageRoot: string): OperationRegistry {
+  const reg = new OperationRegistry();
+  const doctorHandler: OperationHandler = runDoctor;
+  const regWithSchema = (def: Omit<OperationDefinition, "inputSchema" | "status" | "handler"> & { schemaFile: string; handler: OperationHandler }) => {
+    const { schemaFile, handler, ...rest } = def;
+    reg.register({
+      ...rest,
+      inputSchema: implementedSchema(packageRoot, schemaFile),
+      status: "implemented",
+      handler,
+    });
+  };
+  regWithSchema({
+    name: "plugin.doctor",
+    cli: ["plugin", "doctor"],
+    ownerSpec: "SFDE-01",
+    summary: "分项报告包完整性、运行时、CLI、合成样例、宿主加载与企业连接",
+    schemaFile: "plugin-doctor-input.schema.json",
+    readOnly: true,
+    requiresBinding: false,
+    idempotent: true,
+    handler: doctorHandler,
+  });
+  regWithSchema({
+    name: "verify.schema",
+    cli: ["verify", "schema"],
+    ownerSpec: "SFDE-03",
+    summary: "按机器 Schema 检查实际结果结构",
+    schemaFile: "verify-schema-input.schema.json",
+    readOnly: true,
+    requiresBinding: false,
+    idempotent: true,
+    handler: async (ctx) => runVerifySchema(ctx),
+  });
+  regWithSchema({
+    name: "verify.dataset",
+    cli: ["verify", "dataset"],
+    ownerSpec: "SFDE-03",
+    summary: "检查数据集字段类型、稳定键与重复键",
+    schemaFile: "verify-dataset-input.schema.json",
+    readOnly: true,
+    requiresBinding: false,
+    idempotent: true,
+    handler: async (ctx) => runVerifyDataset(ctx),
+  });
+  regWithSchema({
+    name: "verify.compare",
+    cli: ["verify", "compare"],
+    ownerSpec: "SFDE-03",
+    summary: "按独立预期定位对象、集合与汇总级差异",
+    schemaFile: "verify-compare-input.schema.json",
+    readOnly: true,
+    requiresBinding: false,
+    idempotent: true,
+    handler: async (ctx) => runVerifyCompare(ctx),
+  });
+  regWithSchema({
+    name: "verify.regression",
+    cli: ["verify", "regression"],
+    ownerSpec: "SFDE-03",
+    summary: "按候选版本与运行号聚合验收证据并输出独立判定",
+    schemaFile: "verify-regression-input.schema.json",
+    readOnly: true,
+    requiresBinding: false,
+    idempotent: true,
+    handler: async (ctx) => runVerifyRegression(ctx),
+  });
+  for (const spec of UNIMPLEMENTED_OPS) {
+    reg.register(
+      defineUnimplemented({
+        name: spec.name,
+        cli: spec.cli,
+        ownerSpec: spec.ownerSpec,
+        summary: spec.summary,
+        requiresBinding: spec.requiresBinding ?? false,
+        inputSchema: { type: "object" },
+      }),
+    );
+  }
+  if (reg.listCli().length !== 32) {
+    throw new Error(`C04 操作声明应为 32 项，实际 ${reg.listCli().length}`);
+  }
+  return reg;
+}
+
+export function registerOperation(registry: OperationRegistry, def: OperationDefinition): void {
+  registry.register(def);
+}
+
+export function capabilityDeclaration(registry: OperationRegistry): Record<string, unknown> {
+  return registry.capabilities();
+}
+
+export function notAvailableIssue(def: OperationDefinition) {
+  return makeIssue(
+    ISSUE_CODES.CAPABILITY_NOT_AVAILABLE,
+    def.name,
+    "never",
+    `本批次未实现操作 ${def.name}（主责 ${def.ownerSpec}）`,
+  );
+}
+
+export { ISSUE_CODES };

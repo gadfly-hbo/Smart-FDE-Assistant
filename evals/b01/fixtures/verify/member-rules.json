@@ -1,0 +1,44 @@
+{
+  "rulesVersion": 1,
+  "fieldTypes": {
+    "member": {
+      "type": "string",
+      "required": true
+    },
+    "category": {
+      "type": "string",
+      "required": true,
+      "enum": [
+        "october",
+        "pure_new",
+        "pre_start_history",
+        "pending"
+      ]
+    },
+    "count": {
+      "type": "integer",
+      "required": true
+    },
+    "sharePct": {
+      "type": "number",
+      "required": true
+    }
+  },
+  "stringIdentity": "exact",
+  "summary": {
+    "groupBy": [
+      "category"
+    ],
+    "sumFields": [
+      "count",
+      "sharePct"
+    ]
+  },
+  "requiredChecks": [
+    "schema",
+    "keys",
+    "set",
+    "fields",
+    "summary"
+  ]
+}

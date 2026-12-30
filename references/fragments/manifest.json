@@ -1,0 +1,263 @@
+{
+  "schemaVersion": 1,
+  "revision": "V2.0定稿",
+  "fragments": [
+    {
+      "fragmentId": "frag-four-stores-missing-vs-zero",
+      "file": "four-stores-missing-vs-zero.md",
+      "anchor": "four-stores-missing-zero",
+      "title": "四店反例：缺失不是已核实为零",
+      "sourceId": "sfde-handbook-v2",
+      "revision": "V2.0定稿",
+      "section": "四店比较与验算",
+      "originalAnchor": "stores",
+      "lines": "352-388",
+      "teachingScope": "synthetic-teaching",
+      "keywords": [
+        "缺月",
+        "缺失",
+        "已核零",
+        "净增",
+        "净增是谁",
+        "丁店",
+        "四店",
+        "零分母",
+        "排名",
+        "增长率"
+      ],
+      "summary": "缺失、已核实为零、待核分开；净增以两期齐全为条件，增长率另要求上期大于零；四店数值仅作合成教学。"
+    },
+    {
+      "fragmentId": "frag-four-stores-net-growth",
+      "file": "four-stores-net-growth.md",
+      "anchor": "four-stores-net-growth",
+      "title": "四店反例：净增与增长率的口径和排名",
+      "sourceId": "sfde-handbook-v2",
+      "revision": "V2.0定稿",
+      "section": "四店验算",
+      "originalAnchor": "stores",
+      "lines": "369-388",
+      "teachingScope": "synthetic-teaching",
+      "keywords": [
+        "净增",
+        "增长率",
+        "排名",
+        "可比店数",
+        "零基数"
+      ],
+      "summary": "净增与增长率的计算条件、可比店数与排名展示边界。"
+    },
+    {
+      "fragmentId": "frag-net-diff-not-individuals",
+      "file": "net-diff-not-individuals.md",
+      "anchor": "net-diff-not-individuals",
+      "title": "净差与名额：数量变化不能推出具体对象",
+      "sourceId": "sfde-handbook-v2",
+      "revision": "V2.0定稿",
+      "section": "交接差额与计划缺口",
+      "originalAnchor": "dispatch",
+      "lines": "489-503",
+      "teachingScope": "synthetic-teaching",
+      "keywords": [
+        "净差",
+        "净增是谁",
+        "具体人员",
+        "名单",
+        "差额",
+        "交集"
+      ],
+      "summary": "净差只能证明数量变化，具体对象须核集合、身份与权限；不得从差额编造名单。"
+    },
+    {
+      "fragmentId": "frag-granularity-missing-first-order",
+      "file": "granularity-missing-first-order.md",
+      "anchor": "granularity-missing-first-order",
+      "title": "粒度反例：缺首单与待核单列",
+      "sourceId": "sfde-handbook-v2",
+      "revision": "V2.0定稿",
+      "section": "同一批五人，分别验来源和存量",
+      "originalAnchor": "s02",
+      "lines": "144-156",
+      "teachingScope": "synthetic-teaching",
+      "keywords": [
+        "缺首单",
+        "戊",
+        "待核",
+        "待核单列",
+        "粒度",
+        "来源分类",
+        "首单缺失"
+      ],
+      "summary": "缺首单且无更早活跃应待核单列或阻断，不能并入起点前历史；合计100%不能证明分类正确。"
+    },
+    {
+      "fragmentId": "frag-origin-total-consistency",
+      "file": "origin-total-consistency.md",
+      "anchor": "origin-total-consistency",
+      "title": "总量一致不能证明对象分类正确",
+      "sourceId": "sfde-handbook-v2",
+      "revision": "V2.0定稿",
+      "section": "事实粒度与拒绝后检查",
+      "originalAnchor": "s02",
+      "lines": "144-156,459-475",
+      "teachingScope": "general-method",
+      "keywords": [
+        "总量一致",
+        "100%",
+        "分类错误",
+        "对象分类",
+        "独立预期",
+        "合计相同"
+      ],
+      "summary": "总量或占比一致不能证明对象正确；按独立预期分别核对对象字段、集合变化和分组汇总。"
+    },
+    {
+      "fragmentId": "frag-intersection-total-insufficient",
+      "file": "intersection-total-insufficient.md",
+      "anchor": "intersection-total-insufficient",
+      "title": "集合反例：两月合计相同，交集答案仍可能不同",
+      "sourceId": "sfde-handbook-v2",
+      "revision": "V2.0定稿",
+      "section": "要算跨档人数，两个月各有合计够不够",
+      "originalAnchor": "intersection",
+      "lines": "158-183",
+      "teachingScope": "synthetic-teaching",
+      "keywords": [
+        "新增十人是谁",
+        "交集",
+        "集合",
+        "合计相同",
+        "跨档",
+        "分月汇总"
+      ],
+      "summary": "两期合计不能推出交集；按获准身份对齐返回汇总，缺月不以零代替。"
+    },
+    {
+      "fragmentId": "frag-handoff-script",
+      "file": "handoff-script.md",
+      "anchor": "handoff-script",
+      "title": "接管脚本：让下一位独立接手",
+      "sourceId": "sfde-handbook-v2",
+      "revision": "V2.0定稿",
+      "section": "可复制｜让下一位 FDE 独立接手",
+      "originalAnchor": "handoff",
+      "lines": "573-585",
+      "teachingScope": "general-method",
+      "keywords": [
+        "接管脚本",
+        "交班",
+        "交接",
+        "接手",
+        "交接脚本"
+      ],
+      "summary": "可复制交接脚本与验收交接要求；交接不扩大权限，只传最少可核信息。"
+    },
+    {
+      "fragmentId": "frag-rejection-four-checks",
+      "file": "rejection-four-checks.md",
+      "anchor": "rejection-four-checks",
+      "title": "拒绝后的四件事：返回、文件、业务状态、实际动作",
+      "sourceId": "sfde-handbook-v2",
+      "revision": "V2.0定稿",
+      "section": "页面拒绝后，再查四件事",
+      "originalAnchor": "rejection",
+      "lines": "459-475",
+      "teachingScope": "general-method",
+      "keywords": [
+        "拒绝后",
+        "副作用",
+        "全店文件",
+        "空选",
+        "业务状态",
+        "文件检测"
+      ],
+      "summary": "沿同一请求核对返回、文件、业务状态与实际动作；缺副作用证据不能给完整 PASS。"
+    },
+    {
+      "fragmentId": "frag-external-authority-required",
+      "file": "external-authority-required.md",
+      "anchor": "external-authority-required",
+      "title": "企业有效口径与外部原件：未随包、须回原端核实",
+      "sourceId": "sfde-handbook-v2",
+      "revision": "V2.0定稿",
+      "section": "方法论对照与使用边界",
+      "originalAnchor": "sources",
+      "lines": "653-663",
+      "teachingScope": "enterprise-authority-required",
+      "keywords": [
+        "归店口径",
+        "企业口径",
+        "权威来源",
+        "原端核实",
+        "外部未核",
+        "归店规则",
+        "原端规则"
+      ],
+      "summary": "企业有效规则不在通用资料内，必须回原端核实；外部原件缺失标未核，不编造口径。"
+    },
+    {
+      "fragmentId": "frag-verdict-not-overwritten",
+      "file": "verdict-not-overwritten.md",
+      "anchor": "verdict-not-overwritten",
+      "title": "证据判定：成功重跑不能覆盖已知失败",
+      "sourceId": "fde-methodology-v2",
+      "revision": "V2.0定稿",
+      "section": "产品交付、验收与价值验证",
+      "originalAnchor": "part-6",
+      "lines": "470-531",
+      "teachingScope": "general-method",
+      "keywords": [
+        "回归",
+        "FAIL",
+        "NOT_PROVED",
+        "证据",
+        "重跑",
+        "验收结论"
+      ],
+      "summary": "同候选可靠失败优先 FAIL；缺证为 NOT_PROVED；命令状态与验收结论独立。"
+    },
+    {
+      "fragmentId": "frag-t05-verdicts",
+      "file": "t05-verdicts.md",
+      "anchor": "t05-verdicts",
+      "title": "T05 验证工具使用与判定语义",
+      "sourceId": "sfde-handbook-v2",
+      "revision": "V2.0定稿",
+      "section": "页面拒绝后验收与契约 C04/C10",
+      "originalAnchor": "rejection",
+      "lines": "459-475",
+      "teachingScope": "general-method",
+      "keywords": [
+        "T05",
+        "verify",
+        "差异",
+        "独立预期",
+        "MISMATCH",
+        "PASS",
+        "NOT_PROVED",
+        "回归"
+      ],
+      "summary": "T05 四个操作、退出码与判定语义；只读比对，不修复、不更新基准、不代填评审。"
+    },
+    {
+      "fragmentId": "frag-public-self-check",
+      "file": "public-self-check.md",
+      "anchor": "public-self-check",
+      "title": "公开离线自检与测试载体说明",
+      "sourceId": "sfde-handbook-v2",
+      "revision": "V2.0定稿",
+      "section": "现场速查",
+      "originalAnchor": "access",
+      "lines": "11-49",
+      "teachingScope": "general-method",
+      "keywords": [
+        "自检",
+        "plugin doctor",
+        "离线自检",
+        "测试技能",
+        "sfde-dev-test"
+      ],
+      "summary": "离线自检五项分项报告；公开自检样例与测试载体边界。"
+    }
+  ]
+}
