@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { lstatIfExists, safeReadFile, safeWriteJson } from "./safe-fs.mjs";
 import { computeSourceRevision } from "../build.mjs";
-import { validateZipAgainstPackage } from "./allowlist.mjs";
+import { loadAllowlist, validateZipAgainstPackage } from "./allowlist.mjs";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 export const repoRoot = resolve(__dirname, "../..");
@@ -228,7 +228,9 @@ export function checkCandidateBuildConsistency(root = repoRoot) {
     hostFiles[host] = files;
     const expectedRelPaths = new Set(manifest.files.map((f) => String(f.path)));
     const hostSpecificManifest = host === "codex" ? ".codex-plugin/plugin.json" : ".qoder-plugin/plugin.json";
-    const validSurfacePaths = new Set([...expectedRelPaths, "release/shared-manifest.json", "release/release-record.json", hostSpecificManifest]);
+    let declaredHostOnly = [];
+    try { declaredHostOnly = loadAllowlist(rootAbs).hostSpecific?.[host] ?? []; } catch {}
+    const validSurfacePaths = new Set([...expectedRelPaths, "release/shared-manifest.json", "release/release-record.json", hostSpecificManifest, ...declaredHostOnly]);
     for (const f of manifest.files) {
       const relFile = String(f.path);
       const actualSha = files.get(relFile);
@@ -267,6 +269,9 @@ export function checkCandidateBuildConsistency(root = repoRoot) {
         if (rr.hostManifest?.sha256 !== files.get(hostSpecificManifest)) {
           issues.push({ code: "RELEASE_RECORD_HOST_MANIFEST_MISMATCH", message: `${host} release-record 记录的宿主清单摘要与实际宿主清单不一致` });
         }
+        if (rr.mcpManifest?.path && rr.mcpManifest.sha256 !== files.get(String(rr.mcpManifest.path))) {
+          issues.push({ code: "RELEASE_RECORD_MCP_MANIFEST_MISMATCH", message: `${host} release-record 记录的 MCP 清单摘要与实际文件不一致` });
+        }
       } catch {
         issues.push({ code: "RELEASE_RECORD_INVALID", message: `${host} release/release-record.json 无法解析` });
       }
@@ -281,7 +286,9 @@ export function checkCandidateBuildConsistency(root = repoRoot) {
     if (cx !== qd) {
       issues.push({ code: "HOST_PACKAGE_FILES_MISMATCH", message: "codex 与 qoder 发行包共享文件清单不一致" });
     }
-    const hostSpecificSurface = new Set([".codex-plugin/plugin.json", ".qoder-plugin/plugin.json", "release/release-record.json"]);
+    let extraHostOnly = [];
+    try { const al = loadAllowlist(rootAbs).hostSpecific ?? {}; extraHostOnly = [...(al.codex ?? []), ...(al.qoder ?? [])]; } catch {}
+    const hostSpecificSurface = new Set([".codex-plugin/plugin.json", ".qoder-plugin/plugin.json", "release/release-record.json", ...extraHostOnly]);
     if (hostFiles.codex && hostFiles.qoder) {
       for (const [relFile, sha] of hostFiles.codex) {
         if (!hostFiles.qoder.has(relFile)) {

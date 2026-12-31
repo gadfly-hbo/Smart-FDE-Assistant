@@ -36,10 +36,11 @@ function hostManifest(host) {
     displayName: "S-FDE Assistant",
     version: PRODUCT_VERSION,
     description:
-      "面向 FDE 的智能工程交付专业插件基础：按需专业参考、T05 工程验证 CLI 与 Qoder 宿主适配（第一批最小包）。",
+      "面向 FDE 的智能工程交付专业插件：按需专业参考、T05 工程验证、原生用户确认的工作空间只读 MCP 与 Qoder 宿主适配。",
     author: { name: "Smart FDE Assistant" },
     keywords: ["qoder-plugin", "fde", "sfde", "verification"],
     skills: "./skills/",
+    mcpServers: "./.mcp.json",
   };
 }
 
@@ -53,6 +54,24 @@ function createPackagePayload(distDir, targetDir, host, allowlist, profile) {
   safeEnsureDir(targetDir, hostDir);
   const hostManifestRel = `${hostDir}/plugin.json`;
   writeJson(join(targetDir, hostManifestRel), hostManifest(host), { root: targetDir });
+  let mcpManifestRecord = null;
+  if (host === "qoder") {
+    writeJson(
+      join(targetDir, ".mcp.json"),
+      {
+        mcpServers: {
+          "sfde-workspace": {
+            type: "stdio",
+            protocolVersion: "2025-11-25",
+            command: "node",
+            args: ["${CLAUDE_PLUGIN_ROOT}/tools/lib/mcp/server.mjs"],
+          },
+        },
+      },
+      { root: targetDir },
+    );
+    mcpManifestRecord = { path: ".mcp.json", sha256: sha256File(join(targetDir, ".mcp.json")) };
+  }
   const sharedManifestRel = "release/shared-manifest.json";
   const sharedManifestSha = sha256Hex(readFileSync(join(targetDir, sharedManifestRel)));
   const sharedManifest = readJson(join(targetDir, sharedManifestRel));
@@ -73,6 +92,7 @@ function createPackagePayload(distDir, targetDir, host, allowlist, profile) {
       path: hostManifestRel,
       sha256: sha256File(join(targetDir, hostManifestRel)),
     },
+    ...(mcpManifestRecord ? { mcpManifest: mcpManifestRecord } : {}),
     adapterSection: `adapters/${host}/adapter.json`,
     capabilitiesRef: "release/capabilities.json",
   };

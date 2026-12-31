@@ -52,5 +52,48 @@
     "model": "Kimi-K3.2-Flash",
     "isolation": "QODERCN_CONFIG_DIR/QODER_CONFIG_DIR 与 --config-dir 指向临时目录；默认不复制、不链接、不读取个人认证目录；未获隔离测试认证授权时真实 Agent 会话记录 NOT_PROVED；本地插件管理命令在隔离配置中验证",
     "scope": "第一批最小包（测试载体 Skill + T05 CLI + 离线参考）"
+  },
+  "workspaceMcpAdapter": {
+    "scope": "SFDE-B02-EXT-01 第一阶段：企业工作空间只读检查 MCP 适配与本机原生批准",
+    "manifest": ".mcp.json (由 .qoder-plugin/plugin.json 的 mcpServers 字段引用；仅 Qoder 包携带，经 release-record.mcpManifest 做 sha256 完整性核验)",
+    "runtime": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/tools/lib/mcp/server.mjs"
+      ],
+      "transport": "stdio",
+      "lifecycle": "Qoder 按会话拉起，会话结束 stdin EOF 自动退出；禁用插件后新会话不再暴露工具",
+      "protocolVersion": "2025-11-25",
+      "protocolVersionNote": "固定 2025 系版本走 legacy initialize 握手；不固定时 qoderclicn 1.2.2 TUI 默认 auto 协议探针 server/discover 导致握手失败"
+    },
+    "businessTools": [
+      {
+        "name": "workspace_inspect",
+        "c04Operation": "workspace.inspect",
+        "action": "workspace.read",
+        "inputSchema": {
+          "type": "object",
+          "additionalProperties": false
+        }
+      }
+    ],
+    "readScopeBoundary": "workspace.read 在本阶段只用于 workspace_inspect；data.writable 仅表示底层文件系统可写状态，不代表允许写入。其他 31 项 C04 声明操作不通过本 MCP 暴露，普通 CLI 默认 SCOPE_DENIED 不变。",
+    "trustedApprovalMechanism": {
+      "source": "MCP 服务端进程亲自 spawn 的固定绝对路径 /usr/bin/osascript 原生模态对话框（display dialog，默认/取消按钮均为‘拒绝’，120 秒超时）",
+      "channel": "服务端直接读取其子进程 stdout 管道并严格核验 button returned:同意只读 且 gave up:false；不走工具参数、环境变量、策略文件或模型自然语言",
+      "policyConstruction": "批准前仅读取目录 lstat/realpath/目录名，绝不读取 .sfde/workspace.json；用户点击同意只读后服务端才读取身份文件，记录完整身份绑定（realRoot + initialized + enterpriseRef + workspaceId），allowedRoots 固定单根 realpath，actions 硬编码 [workspace.read]，仅在内存 ApprovalContextStore 中写入并每次调用临时建立 HostBindingBroker binding 用完即撤销",
+      "controlEntry": "tools/mcp-control.mjs（status/approve/revoke/list）经 /tmp/sfde-mcp-control-<uid>（0700 目录，避免深 TMPDIR 超 macOS sun_path 104 上限）下单实例 Unix socket 通信：approve 仅触发服务端弹原生框（夹带任何授权字段均被忽略），revoke 仅收缩权限；所有授权状态只在内存中，stdin EOF 立即退出并清理 socket 与对话框子进程",
+      "contextIsolation": "业务与控制统一使用 knownContextKeys（来自真实 tools/call 的 contextKey）。status/approve/switch/revoke 作用于唯一解析目标或显式 --context；多上下文未指定时 status 列出各上下文独立状态、approve/switch 明确拒绝（CONTEXT_REQUIRED）而非误操作别的上下文；revoke 默认撤销该实例全部上下文并复查确认后返回结果",
+      "remainingBoundary": "本机委托授权不证明企业身份/企业集中授权；不防拥有相同 OS 用户权限的其他进程绕过 MCP 直接读写磁盘文件；对具备 macOS Accessibility 权限的本地进程合成按键的强对抗不在本阶段承诺范围内。",
+      "identityBindingCheck": "在授权复用前、切换生效节点及 C04 结果交付前核验 realRoot/initialized/enterpriseRef/workspaceId；同企业不同 workspaceId 替换、空目录被初始化或身份不可核验即撤销内存旧授权并返回 blocked/SCOPE_DENIED/exitCode:3/data:null",
+      "requestEpoch": "按 contextKey 维护单调递增请求代次 epoch；撤销、切换或新批准请求使旧代次立即失效。授权提交与失败状态记录均在 store 内原子核验 epoch 后才生效，迟到拒绝/异常不污染新授权；in-flight 清理只清理自身引用",
+      "controlTruthfulness": "mcp-control.mjs 区分 transportOk 与业务结果；查询失败显示状态未知、撤销未经服务端复核确认不报成功；文本、JSON(ok/partialFailure) 与退出码一致；控制不可达时提示结束 MCP 进程或禁用插件清空内存授权的兜底路径"
+    },
+    "installation": {
+      "verifiedMethod": "解压后的插件目录安装（Qoder CLI plugins install <插件目录> 或扩展管理导入目录）",
+      "zipRule": "ZIP 必须先解压并确保根部直接含 .qoder-plugin/plugin.json 与 .mcp.json；Qoder CLI plugins install <zip> 实测报 Not a directory",
+      "desktopZipImport": "NOT_PROVED",
+      "nodeRequirement": ">=24.21.0"
+    }
   }
 }

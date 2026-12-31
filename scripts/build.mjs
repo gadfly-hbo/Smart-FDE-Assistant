@@ -92,6 +92,7 @@ const ENTRY_OUTPUTS = {
   "sfde.ts": "sfde.mjs",
   "references/cli.ts": "reference-cli.mjs",
   "references/skills-cli.ts": "skills-check.mjs",
+  "mcp-control.ts": "mcp-control.mjs",
 };
 
 function outputRelForSource(srcRel) {

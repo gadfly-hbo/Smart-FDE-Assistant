@@ -140,8 +140,9 @@ export function checkAllPackages(opts = {}) {
     const codexFiles = listFiles(codexDir);
     const qoderFiles = listFiles(qoderDir);
     const all = [...new Set([...codexFiles, ...qoderFiles])].sort();
-    const codexOnlyAllowed = new Set([".codex-plugin/plugin.json"]);
-    const qoderOnlyAllowed = new Set([".qoder-plugin/plugin.json"]);
+    const sharedAllowlist = loadAllowlist(root);
+    const codexOnlyAllowed = new Set(sharedAllowlist.hostSpecific.codex ?? [".codex-plugin/plugin.json"]);
+    const qoderOnlyAllowed = new Set(sharedAllowlist.hostSpecific.qoder ?? [".qoder-plugin/plugin.json"]);
     const bothAllowedDiffer = new Set(["release/release-record.json"]);
     for (const rel of all) {
       const inC = codexFiles.includes(rel);

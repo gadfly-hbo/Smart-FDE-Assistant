@@ -1331,6 +1331,72 @@
         "minimal",
         "full"
       ]
+    },
+    {
+      "source": "tools/src/approval/native-dialog.ts",
+      "target": "tools/lib/approval/native-dialog.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/approval/context.ts",
+      "target": "tools/lib/approval/context.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/mcp/tool-adapter.ts",
+      "target": "tools/lib/mcp/tool-adapter.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/mcp/server.ts",
+      "target": "tools/lib/mcp/server.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/mcp-control.ts",
+      "target": "tools/mcp-control.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "adapters/qoder/USER-GUIDE-MCP.md",
+      "target": "adapters/qoder/USER-GUIDE-MCP.md",
+      "kind": "static-copy",
+      "purpose": "host-adapter-notes",
+      "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
     }
   ],
   "generated": [
@@ -1402,7 +1468,8 @@
       ".codex-plugin/plugin.json"
     ],
     "qoder": [
-      ".qoder-plugin/plugin.json"
+      ".qoder-plugin/plugin.json",
+      ".mcp.json"
     ],
     "both": [
       "release/release-record.json"

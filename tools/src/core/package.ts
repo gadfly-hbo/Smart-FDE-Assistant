@@ -33,6 +33,7 @@ export interface ReleaseRecord {
   schemaWrite: number;
   contentManifest: { path: string; sha256: string; sharedContentDigest: string };
   hostManifest: { path: string; sha256: string };
+  mcpManifest?: { path: string; sha256: string };
   adapterSection: string;
   capabilitiesRef: string;
 }
@@ -247,6 +248,17 @@ export function verifyPackage(root: string): PackageIntegrityResult {
       releaseRecord.hostManifest.path,
       releaseRecord.adapterSection,
     ]);
+    if (releaseRecord.mcpManifest?.path) {
+      allowedUnlisted.add(releaseRecord.mcpManifest.path);
+      try {
+        const mcpRes = resolveInsideRoot(root, releaseRecord.mcpManifest.path, { scope: "mcp-manifest" });
+        if (sha256File(mcpRes.realPath) !== releaseRecord.mcpManifest.sha256) {
+          errors.push({ code: "DIGEST_MISMATCH", path: releaseRecord.mcpManifest.path, message: "MCP 清单摘要与发布记录不符" });
+        }
+      } catch (err) {
+        errors.push({ code: "PACKAGE_INVALID", path: releaseRecord.mcpManifest.path, message: err instanceof Error ? err.message : "MCP 清单缺失或越界" });
+      }
+    }
     const allFiles = listFilesRecursive(root);
     for (const f of allFiles) {
       if (listedPaths.has(f) || allowedUnlisted.has(f)) continue;

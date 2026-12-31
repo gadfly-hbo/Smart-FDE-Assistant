@@ -65,7 +65,8 @@ test("SFDE-01-T01 both packages share identical shared content; allowed diffs on
   );
   const codexFiles = listAllFiles(codexPkgRoot).map((f) => f.slice(codexPkgRoot.length + 1));
   const qoderFiles = listAllFiles(qoderPkgRoot).map((f) => f.slice(qoderPkgRoot.length + 1));
-  const allowed = new Set([".codex-plugin/plugin.json", ".qoder-plugin/plugin.json", "release/release-record.json"]);
+  const allowed = new Set([".codex-plugin/plugin.json", ".qoder-plugin/plugin.json", ".mcp.json", "release/release-record.json"]);
+  assert(qoderFiles.includes(".mcp.json") && !codexFiles.includes(".mcp.json"), ".mcp.json is Qoder-only host manifest");
   for (const rel of new Set([...codexFiles, ...qoderFiles])) {
     if (allowed.has(rel)) continue;
     assert(codexFiles.includes(rel) && qoderFiles.includes(rel), `shared file present on both hosts: ${rel}`);
