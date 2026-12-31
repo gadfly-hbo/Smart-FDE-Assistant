@@ -36,7 +36,7 @@ function hostManifest(host) {
     displayName: "S-FDE Assistant",
     version: PRODUCT_VERSION,
     description:
-      "面向 FDE 的智能工程交付专业插件：按需专业参考、T05 工程验证、原生用户确认的工作空间只读 MCP 与 Qoder 宿主适配。",
+      "面向 FDE 的智能工程交付专业插件：按需专业参考、T05 工程验证、原生用户确认的分级授权工作空间 MCP（只读、日常登记与一次性初始化）与 Qoder 宿主适配。",
     author: { name: "Smart FDE Assistant" },
     keywords: ["qoder-plugin", "fde", "sfde", "verification"],
     skills: "./skills/",

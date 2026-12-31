@@ -8,7 +8,7 @@ import {
   validateIdentityShape, newOpaqueId, SCHEMA_V1_SQL, applySchemaV1, integrityCheck, issueResult,
   openWorkspaceReadOnly, sha256Hex, cleanupFileQuiet, type IdentityReadResult,
 } from "./runtime.ts";
-import { withWorkspaceLock } from "./store.ts";
+import { withWorkspaceLock, runCommitBoundaryCheck, runCommitBoundaryMarkCommitted } from "./store.ts";
 import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync, renameSync, rmSync, linkSync, unlinkSync, rmdirSync, accessSync, constants as fsConstants } from "node:fs";
 import { join } from "node:path";
 
@@ -87,6 +87,8 @@ export async function runWorkspaceInit(ctx: OperationContext): Promise<Operation
         if (state.layoutVersion !== layoutVersion) {
           return { status: "blocked", data: null, issues: [makeIssue(ISSUE_CODES.IDENTITY_CONFLICT, scope, "after_check", "已存在工作空间的布局版本与本次初始化不一致")] };
         }
+        runCommitBoundaryCheck("init_before_idempotent_result", { workspaceId: state.workspaceId });
+        runCommitBoundaryMarkCommitted();
         return { status: "ok", data: { workspaceId: state.workspaceId, schemaVersion: state.schemaVersion, created: false }, issues: [] };
       }
       if (state.state === "enterprise_mismatch" || state.state === "identity_mismatch") {
@@ -131,13 +133,16 @@ export async function runWorkspaceInit(ctx: OperationContext): Promise<Operation
         writeFileSync(tmpId, `${JSON.stringify(identity, null, 2)}\n`, { flag: "wx", mode: 0o644 });
         initFaultHook?.("after_temp_db");
         // Atomic exclusive publish: link fails EEXIST rather than overwriting any concurrent identity file.
+        runCommitBoundaryCheck("init_before_identity_publish");
         linkSync(tmpId, idPath);
         unlinkSync(tmpId);
         idPublishedByUs = true;
         initFaultHook?.("after_identity_publish");
+        runCommitBoundaryCheck("init_before_db_publish", { workspaceId });
         if (existsSync(dbPath)) throw new Error("workspace_db_appeared_during_init");
         renameSync(tmpDb, dbPath);
         dbPublishedByUs = true;
+        runCommitBoundaryMarkCommitted();
         return { status: "ok", data: { workspaceId, schemaVersion: WORKSPACE_SCHEMA_VERSION, created: true }, issues: [] };
       } catch (err) {
         cleanupFileQuiet(tmpDb);

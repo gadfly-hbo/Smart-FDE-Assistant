@@ -1,8 +1,134 @@
 import { randomBytes } from "node:crypto";
+import { lstatSync } from "node:fs";
 
 export const WORKSPACE_READ_ACTION = "workspace.read";
+export const WORKSPACE_WRITE_ACTION = "workspace.write";
 export const DEFAULT_GRANT_TTL_MS = 4 * 3600 * 1000;
 export const DEFAULT_DENIAL_COOLDOWN_MS = 60_000;
+
+export type GrantPresetName = "inspect_only" | "history_read" | "project_write" | "one_time_init";
+
+export const READ_HISTORY_C04_OPS = [
+  "workspace.inspect",
+  "task.find",
+  "artifact.find",
+  "object.find",
+  "trace.show",
+  "impact.show",
+] as const;
+
+export const DAILY_WRITE_C04_OPS = [
+  "task.register",
+  "artifact.register",
+  "object.register",
+  "relation.add",
+  "revision.record",
+] as const;
+
+export interface PresetGrantSpec {
+  preset: GrantPresetName;
+  label: string;
+  sessionScoped: boolean;
+  perTimeOnly: boolean;
+  requiresProjectScope: boolean;
+  confirmButtonLabel: string;
+  approvedOperations: string[];
+  readOperations: string[];
+  writeOperations: string[];
+  actions: string[];
+}
+
+/** Authoritative preset -> fixed C04 operations and underlying actions. Socket/model fields can only select preset, never define operation lists. */
+export const GRANT_PRESET_SPECS: Record<GrantPresetName, PresetGrantSpec> = {
+  inspect_only: {
+    preset: "inspect_only",
+    label: "仅检查工作空间（只读：workspace.inspect）",
+    sessionScoped: true,
+    perTimeOnly: false,
+    requiresProjectScope: false,
+    confirmButtonLabel: "同意只读",
+    approvedOperations: ["workspace.inspect"],
+    readOperations: ["workspace.inspect"],
+    writeOperations: [],
+    actions: [WORKSPACE_READ_ACTION],
+  },
+  history_read: {
+    preset: "history_read",
+    label: "查阅历史工程记录（只读查询与追溯）",
+    sessionScoped: true,
+    perTimeOnly: false,
+    requiresProjectScope: true,
+    confirmButtonLabel: "同意只读",
+    approvedOperations: [...READ_HISTORY_C04_OPS],
+    readOperations: [...READ_HISTORY_C04_OPS],
+    writeOperations: [],
+    actions: [WORKSPACE_READ_ACTION],
+  },
+  project_write: {
+    preset: "project_write",
+    label: "项目日常工程查询与登记（只读查询 + 日常工程写入）",
+    sessionScoped: true,
+    perTimeOnly: false,
+    requiresProjectScope: true,
+    confirmButtonLabel: "同意读写",
+    approvedOperations: [...READ_HISTORY_C04_OPS, ...DAILY_WRITE_C04_OPS],
+    readOperations: [...READ_HISTORY_C04_OPS],
+    writeOperations: [...DAILY_WRITE_C04_OPS],
+    actions: [WORKSPACE_READ_ACTION, WORKSPACE_WRITE_ACTION],
+  },
+  one_time_init: {
+    preset: "one_time_init",
+    label: "一次性工作空间初始化（workspace.init 单次批准）",
+    sessionScoped: false,
+    perTimeOnly: true,
+    requiresProjectScope: false,
+    confirmButtonLabel: "同意初始化",
+    approvedOperations: ["workspace.init"],
+    readOperations: [],
+    writeOperations: [],
+    actions: [],
+  },
+};
+
+export function normalizePresetName(raw: unknown): GrantPresetName | null {
+  if (raw === undefined || raw === null || raw === "") return "inspect_only";
+  if (typeof raw !== "string") return null;
+  const key = raw.trim().toLowerCase().replaceAll("-", "_");
+  if (key === "inspect" || key === "inspect_only") return "inspect_only";
+  if (key === "history" || key === "read" || key === "history_read") return "history_read";
+  if (key === "write" || key === "daily_write" || key === "project_write") return "project_write";
+  if (key === "init" || key === "one_time_init" || key === "workspace_init") return "one_time_init";
+  return null;
+}
+
+export interface OneTimeInitApproval {
+  initApprovalId: string;
+  contextKey: string;
+  realRoot: string;
+  dirDev: number | null;
+  dirIno: number | null;
+  enterpriseRef: string;
+  projectScope: string;
+  identityInitialized: boolean;
+  workspaceId: string | null;
+  expiresAt: number;
+  approvedAt: number;
+  approvalNonce: string;
+  requestEpoch: number;
+  consumed: boolean;
+  source: "macos_native_dialog";
+}
+
+export interface CommitInitApprovalFields {
+  realRoot: string;
+  enterpriseRef: string;
+  projectScope: string;
+  identityInitialized: boolean;
+  workspaceId: string | null;
+  approvalNonce: string;
+  requestEpoch: number;
+  ttlMs?: number;
+}
 
 export interface ContextGrant {
   grantId: string;
@@ -11,6 +137,8 @@ export interface ContextGrant {
   projectScope: string;
   allowedRoots: string[];
   actions: string[];
+  approvedOperations: string[];
+  preset: GrantPresetName;
   expiresAt: number;
   generation: number;
   approvedAt: number;
@@ -30,13 +158,27 @@ export interface ApprovalContextStoreOptions {
 export interface PublicGrantStatus {
   contextKey: string;
   state: "active" | "expired" | "revoked_or_denied" | "cooldown" | "none";
+  preset?: GrantPresetName;
+  presetLabel?: string;
   enterpriseRef?: string;
   workspaceId?: string | null;
   allowedRoot?: string;
   projectScope?: string;
   actions?: string[];
+  approvedOperations?: string[];
   expiresAt?: number;
   remainingMs?: number;
+  initApproval?: PublicInitApprovalStatus | null;
+}
+
+export interface PublicInitApprovalStatus {
+  initApprovalId: string;
+  realRoot: string;
+  enterpriseRef: string;
+  identityInitialized: boolean;
+  expiresAt: number;
+  remainingMs: number;
+  note: string;
 }
 
 export interface CommitGrantFields {
@@ -46,6 +188,7 @@ export interface CommitGrantFields {
   approvalNonce: string;
   identityInitialized: boolean;
   workspaceId: string | null;
+  preset?: GrantPresetName;
 }
 
 /**
@@ -66,6 +209,8 @@ export class ApprovalContextStore {
   private generationCounter = 0;
   private processManualRevoked = false;
   private knownContextKeys = new Set<string>();
+  private initApprovals = new Map<string, OneTimeInitApproval>();
+  private activeInitExecutions = new Map<string, { contextKey: string; token: OneTimeInitApproval; revoked: boolean }>();
 
   constructor(opts: ApprovalContextStoreOptions = {}) {
     this.pid = opts.pid ?? process.pid;
@@ -172,7 +317,103 @@ export class ApprovalContextStore {
   getActiveGrant(contextKey: string): ContextGrant | null {
     const g = this.findActiveEntry(contextKey);
     if (!g) return null;
-    return { ...g, allowedRoots: [...g.allowedRoots], actions: [...g.actions] };
+    return { ...g, allowedRoots: [...g.allowedRoots], actions: [...g.actions], approvedOperations: [...g.approvedOperations] };
+  }
+
+  private activeInitEntry(contextKey: string): OneTimeInitApproval | null {
+    const t = this.initApprovals.get(contextKey) ?? null;
+    if (!t || t.consumed || t.expiresAt <= this.nowFn()) return null;
+    if (!this.isRequestCurrent(contextKey, t.requestEpoch)) return null;
+    return t;
+  }
+
+  getActiveInitApproval(contextKey: string): OneTimeInitApproval | null {
+    const t = this.activeInitEntry(contextKey);
+    return t ? { ...t } : null;
+  }
+
+  commitUserApprovedInit(contextKey: string, expectedEpoch: number, fields: CommitInitApprovalFields): OneTimeInitApproval | null {
+    if (!this.isRequestCurrent(contextKey, expectedEpoch)) return null;
+    let dirDev: number | null = null;
+    let dirIno: number | null = null;
+    try {
+      const st = lstatSync(fields.realRoot);
+      if (st.isDirectory() && !st.isSymbolicLink()) { dirDev = st.dev; dirIno = st.ino; }
+    } catch { return null; }
+    if (dirDev === null || dirIno === null) return null;
+    const now = this.nowFn();
+    this.generationCounter += 1;
+    const token: OneTimeInitApproval = {
+      initApprovalId: `init_${randomBytes(10).toString("hex")}`,
+      contextKey,
+      realRoot: fields.realRoot,
+      dirDev,
+      dirIno,
+      enterpriseRef: fields.enterpriseRef,
+      projectScope: fields.projectScope,
+      identityInitialized: Boolean(fields.identityInitialized),
+      workspaceId: fields.identityInitialized ? fields.workspaceId : null,
+      expiresAt: now + (fields.ttlMs ?? Math.min(this.ttlMs, 15 * 60 * 1000)),
+      approvedAt: now,
+      approvalNonce: fields.approvalNonce,
+      requestEpoch: expectedEpoch,
+      consumed: false,
+      source: "macos_native_dialog",
+    };
+    this.initApprovals.set(contextKey, token);
+    return { ...token };
+  }
+
+  /** Discard an UNCLAIMED init approval (e.g. failed post-dialog recheck). Never touches session grants or epoch. */
+  consumeInitApproval(contextKey: string, initApprovalId: string): OneTimeInitApproval | null {
+    const t = this.activeInitEntry(contextKey);
+    if (!t || t.initApprovalId !== initApprovalId) return null;
+    this.initApprovals.delete(contextKey);
+    t.consumed = true;
+    return { ...t };
+  }
+
+  /**
+   * Atomically claim an init approval for ONE execution. Removed from available pool BEFORE any precheck/IO,
+   * so precheck failure, concurrency race or execution failure can never reuse it. Returns immutable snapshot.
+   */
+  claimInitApproval(contextKey: string): OneTimeInitApproval | null {
+    const raw = this.initApprovals.get(contextKey);
+    if (raw && (raw.consumed || raw.expiresAt <= this.nowFn())) {
+      this.initApprovals.delete(contextKey);
+      raw.consumed = true;
+    }
+    const t = this.activeInitEntry(contextKey);
+    if (!t) return null;
+    this.initApprovals.delete(contextKey);
+    t.consumed = true;
+    this.activeInitExecutions.set(t.initApprovalId, { contextKey, token: { ...t }, revoked: false });
+    return { ...t };
+  }
+
+  /** Validity of an ALREADY-CLAIMED execution (independent of consumed flag: TTL, explicit revoke and target context revoke still apply). */
+  isInitExecutionValid(initApprovalId: string): boolean {
+    const e = this.activeInitExecutions.get(initApprovalId);
+    if (!e || e.revoked) return false;
+    return e.token.expiresAt > this.nowFn();
+  }
+
+  /** Invalidate ONLY one-time init approval(s) for a context or a specific initApprovalId. Never revokes session grants. */
+  invalidateInitApproval(contextKey: string, initApprovalId?: string): void {
+    const unclaimed = this.initApprovals.get(contextKey);
+    if (unclaimed && (!initApprovalId || unclaimed.initApprovalId === initApprovalId)) {
+      this.initApprovals.delete(contextKey);
+      unclaimed.consumed = true;
+    }
+    for (const e of this.activeInitExecutions.values()) {
+      if (e.contextKey === contextKey && (!initApprovalId || e.token.initApprovalId === initApprovalId)) {
+        e.revoked = true;
+      }
+    }
+  }
+
+  releaseInitExecution(initApprovalId: string): void {
+    this.activeInitExecutions.delete(initApprovalId);
   }
 
   isGrantStillCurrent(contextKey: string, grantId: string): boolean {
@@ -198,6 +439,10 @@ export class ApprovalContextStore {
 
   commitUserApprovedGrant(contextKey: string, expectedEpoch: number, fields: CommitGrantFields): ContextGrant | null {
     if (!this.isRequestCurrent(contextKey, expectedEpoch)) return null;
+    const preset: GrantPresetName = fields.preset && GRANT_PRESET_SPECS[fields.preset] && !GRANT_PRESET_SPECS[fields.preset].perTimeOnly
+      ? fields.preset
+      : "inspect_only";
+    const presetSpec = GRANT_PRESET_SPECS[preset];
     const now = this.nowFn();
     this.generationCounter += 1;
     const grant: ContextGrant = {
@@ -206,7 +451,9 @@ export class ApprovalContextStore {
       enterpriseRef: fields.enterpriseRef,
       projectScope: fields.projectScope,
       allowedRoots: [fields.allowedRootReal],
-      actions: [WORKSPACE_READ_ACTION],
+      actions: [...presetSpec.actions],
+      approvedOperations: [...presetSpec.approvedOperations],
+      preset,
       expiresAt: now + this.ttlMs,
       generation: this.generationCounter,
       approvedAt: now,
@@ -222,7 +469,7 @@ export class ApprovalContextStore {
     if (contextKey === this.processKey()) this.processManualRevoked = false;
     this.cooldowns.delete(contextKey);
     if (contextKey === this.processKey()) this.cooldowns.delete(this.processKey());
-    return { ...grant, allowedRoots: [...grant.allowedRoots], actions: [...grant.actions] };
+    return { ...grant, allowedRoots: [...grant.allowedRoots], actions: [...grant.actions], approvedOperations: [...grant.approvedOperations] };
   }
 
   recordApprovalFailure(contextKey: string, expectedEpoch: number, kind: "denied" | "timeout" | "unavailable" | "error" | "canceled"): boolean {
@@ -248,6 +495,10 @@ export class ApprovalContextStore {
   invalidateContextGrant(contextKey: string): void {
     this.epochs.set(contextKey, ++this.nextSeq);
     this.grants.delete(contextKey);
+    this.initApprovals.delete(contextKey);
+    for (const e of this.activeInitExecutions.values()) {
+      if (e.contextKey === contextKey) e.revoked = true;
+    }
     this.manualRevokedKeys.add(contextKey);
     if (contextKey === this.processKey()) {
       // Only target process-key grant/request: fallback dependents lose access via canUseProcessFallback,
@@ -264,6 +515,8 @@ export class ApprovalContextStore {
     for (const k of this.knownContextKeys) this.epochs.set(k, ++this.nextSeq);
     this.epochs.set(this.processKey(), ++this.nextSeq);
     this.grants.clear();
+    this.initApprovals.clear();
+    for (const e of this.activeInitExecutions.values()) e.revoked = true;
     this.processManualRevoked = true;
     for (const k of this.knownContextKeys) this.manualRevokedKeys.add(k);
     this.manualRevokedKeys.add(this.processKey());
@@ -271,6 +524,9 @@ export class ApprovalContextStore {
 
   /** True only when target context (and any fallback serving it) has zero active grants right now. */
   verifyRevoked(contextKey: string | null): boolean {
+    for (const e of this.activeInitExecutions.values()) {
+      if (!e.revoked && (contextKey === null || e.contextKey === contextKey)) return false;
+    }
     if (contextKey === null) {
       for (const k of this.knownContextKeys) if (this.getActiveGrant(k) !== null) return false;
       return this.getActiveGrant(this.processKey()) === null;
@@ -297,18 +553,34 @@ export class ApprovalContextStore {
   }
 
   publicStatus(contextKey: string): PublicGrantStatus {
+    const initTok = this.activeInitEntry(contextKey);
+    const initApproval: PublicInitApprovalStatus | null = initTok
+      ? {
+          initApprovalId: initTok.initApprovalId,
+          realRoot: initTok.realRoot,
+          enterpriseRef: initTok.enterpriseRef,
+          identityInitialized: initTok.identityInitialized,
+          expiresAt: initTok.expiresAt,
+          remainingMs: Math.max(0, initTok.expiresAt - this.nowFn()),
+          note: "一次性初始化批准尚未消费，仅限该目录单次 workspace.init，不构成持续读写授权",
+        }
+      : null;
     const g = this.findActiveEntry(contextKey);
     if (g) {
       return {
         contextKey,
         state: "active",
+        preset: g.preset,
+        presetLabel: GRANT_PRESET_SPECS[g.preset]?.label ?? g.preset,
         enterpriseRef: g.enterpriseRef,
         workspaceId: g.workspaceId,
         allowedRoot: g.allowedRoots[0],
         projectScope: g.projectScope,
         actions: [...g.actions],
+        approvedOperations: [...g.approvedOperations],
         expiresAt: g.expiresAt,
         remainingMs: Math.max(0, g.expiresAt - this.nowFn()),
+        initApproval,
       };
     }
     const hadGrant = this.hasOwnOrEligibleProcessEntry(contextKey);
@@ -320,6 +592,6 @@ export class ApprovalContextStore {
         : this.nowFn() < until
           ? "cooldown"
           : "none";
-    return { contextKey, state };
+    return { contextKey, state, initApproval };
   }
 }

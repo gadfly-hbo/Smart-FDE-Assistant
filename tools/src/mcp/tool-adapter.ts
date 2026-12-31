@@ -1,13 +1,202 @@
 import { HostBindingBroker, requiredActionForOperation } from "../core/binding.ts";
 import { runCliRequest } from "../core/contract.ts";
+import { validateSchema } from "../core/json-schema.ts";
+import { existsSync, lstatSync } from "node:fs";
+import { WorkspaceIssueError, WORKSPACE_LAYOUT_VERSION, WORKSPACE_SCHEMA_VERSION, loadSqlite } from "../workspace/runtime.ts";
+import { runWithCommitBoundary } from "../workspace/store.ts";
 import { identityBindingMatches, readIdentityBinding } from "../approval/native-dialog.ts";
-import type { ApprovalContextStore, ContextGrant } from "../approval/context.ts";
+import { GRANT_PRESET_SPECS, type ApprovalContextStore, type ContextGrant } from "../approval/context.ts";
+
+export type McpOperationCategory = "inspect" | "history_read" | "daily_write" | "one_time_init";
+
+export interface McpOperationSpec {
+  mcpName: string;
+  title: string;
+  description: string;
+  c04Operation: string;
+  cli: [string, string];
+  category: McpOperationCategory;
+  requiredAction: string;
+  supportsSessionGrant: boolean;
+  perTimeApproval: boolean;
+  takesProjectScope: boolean;
+  defaultPresetHint: string;
+}
+
+export const MCP_OPERATION_SPECS: readonly McpOperationSpec[] = [
+  {
+    mcpName: "workspace_inspect",
+    title: "工作空间只读检查",
+    description:
+      "在已获得用户本机原生确认且处于有效期的当前上下文授权下，检查已批准企业工作空间的身份匹配、初始化、可读性、布局与 Schema 版本等真实状态。只接受空对象 {}，不接受任何目录、企业、权限、bindingRef 或身份参数。授权动作仅为 workspace.read；返回 data.writable 仅表示底层文件系统可写状态，不代表允许写入，本工具不执行任何写入、初始化、备份或恢复。未获授权时可按默认“仅检查工作空间”弹出原生确认。",
+    c04Operation: "workspace.inspect",
+    cli: ["workspace", "inspect"],
+    category: "inspect",
+    requiredAction: "workspace.read",
+    supportsSessionGrant: true,
+    perTimeApproval: false,
+    takesProjectScope: false,
+    defaultPresetHint: "inspect",
+  },
+  {
+    mcpName: "task_find",
+    title: "检索历史任务",
+    description: "按业务键/用途等关键字检索已批准工作空间指定项目范围内的历史任务。需用户已通过 mcp-control approve --preset history-read 或 --preset write 并指定 --project 批准历史查阅或日常写入范围；未获批不自动弹窗扩权。返回 C04 原契约 items/nextCursor/coverage，合法空结果与无权访问严格区分。",
+    c04Operation: "task.find",
+    cli: ["task", "find"],
+    category: "history_read",
+    requiredAction: "workspace.read",
+    supportsSessionGrant: true,
+    perTimeApproval: false,
+    takesProjectScope: true,
+    defaultPresetHint: "history-read",
+  },
+  {
+    mcpName: "artifact_find",
+    title: "检索已有成果",
+    description: "按成果业务键、批次、用途等检索已批准项目范围内的已有成果，供 Agent 判断是否复用。需获批 history-read 或 write 范围；未初始化工作空间只读拒绝且不自动建库，不泄露未授权记录。",
+    c04Operation: "artifact.find",
+    cli: ["artifact", "find"],
+    category: "history_read",
+    requiredAction: "workspace.read",
+    supportsSessionGrant: true,
+    perTimeApproval: false,
+    takesProjectScope: true,
+    defaultPresetHint: "history-read",
+  },
+  {
+    mcpName: "object_find",
+    title: "检索工程对象与指定修订",
+    description: "按类型（Resource/Verification/Handover/Experience）、objectKey 或 id 查找工程对象，可指定 revision 读取历史修订。需获批 history-read 或 write 范围及对应项目权限。",
+    c04Operation: "object.find",
+    cli: ["object", "find"],
+    category: "history_read",
+    requiredAction: "workspace.read",
+    supportsSessionGrant: true,
+    perTimeApproval: false,
+    takesProjectScope: true,
+    defaultPresetHint: "history-read",
+  },
+  {
+    mcpName: "trace_show",
+    title: "追溯上游来源与实际使用关系",
+    description: "沿实际关系追溯指定目标对象（可指定 revision）的上游来源与依据。默认不沿 candidate 边扩散（candidate 不计实际使用），返回原 C04 paths/limitations。需获批 history-read 或 write 范围，且目标项目在当前批准项目范围内。",
+    c04Operation: "trace.show",
+    cli: ["trace", "show"],
+    category: "history_read",
+    requiredAction: "workspace.read",
+    supportsSessionGrant: true,
+    perTimeApproval: false,
+    takesProjectScope: false,
+    defaultPresetHint: "history-read",
+  },
+  {
+    mcpName: "impact_show",
+    title: "分析下游影响范围",
+    description: "沿真实使用关系（默认 used，不含 candidate/supersedes）反查某对象指定修订的已知下游影响。新修订不会自动推定历史下游已采用新版本，返回 paths/limitations 供判断需重验范围。需获批 history-read 或 write 范围。",
+    c04Operation: "impact.show",
+    cli: ["impact", "show"],
+    category: "history_read",
+    requiredAction: "workspace.read",
+    supportsSessionGrant: true,
+    perTimeApproval: false,
+    takesProjectScope: false,
+    defaultPresetHint: "history-read",
+  },
+  {
+    mcpName: "task_register",
+    title: "登记任务",
+    description: "在已批准的项目范围内登记任务（projectScope、taskKey、purpose、sourceRef）。必须提供 operationKey 用于幂等：同一写入意图重试保持相同 operationKey 与内容则返回原记录（created:false），同键不同内容报 REVISION_CONFLICT。需用户批准 write（日常工程写入）授权，单次批准范围内可连续登记，不逐条弹窗。",
+    c04Operation: "task.register",
+    cli: ["task", "register"],
+    category: "daily_write",
+    requiredAction: "workspace.write",
+    supportsSessionGrant: true,
+    perTimeApproval: false,
+    takesProjectScope: true,
+    defaultPresetHint: "write",
+  },
+  {
+    mcpName: "artifact_register",
+    title: "登记成果",
+    description: "将已有任务关联的成果登记入库（taskId、artifactKey、batch、sourceRef、purpose）。taskId 必须真实存在且属于已批准项目范围；必须提供 operationKey 保证重试幂等，同键不同内容报冲突不覆盖。需 write 授权。",
+    c04Operation: "artifact.register",
+    cli: ["artifact", "register"],
+    category: "daily_write",
+    requiredAction: "workspace.write",
+    supportsSessionGrant: true,
+    perTimeApproval: false,
+    takesProjectScope: false,
+    defaultPresetHint: "write",
+  },
+  {
+    mcpName: "object_register",
+    title: "登记工程对象",
+    description: "登记 Resource/Verification/Handover/Experience 四类工程对象（projectScope、type、objectKey、sourceRef、attributes，attributes 只放最小引用与属性不复制外部原件）。必须提供 operationKey 保证幂等。需 write 授权及匹配项目范围。",
+    c04Operation: "object.register",
+    cli: ["object", "register"],
+    category: "daily_write",
+    requiredAction: "workspace.write",
+    supportsSessionGrant: true,
+    perTimeApproval: false,
+    takesProjectScope: true,
+    defaultPresetHint: "write",
+  },
+  {
+    mcpName: "relation_add",
+    title: "建立实际关系",
+    description: "建立带类型、ID、精确修订号的端点关系（from、kind、to、basisRef）。kind 取 used（实际采用）/candidate（仅考虑候选，不计实际影响）/supersedes/delivered/verified-by 等。未知端点、跨项目端点或超出批准项目范围的端点一律拒绝且无悬空关系。必须提供 operationKey。需 write 授权。",
+    c04Operation: "relation.add",
+    cli: ["relation", "add"],
+    category: "daily_write",
+    requiredAction: "workspace.write",
+    supportsSessionGrant: true,
+    perTimeApproval: false,
+    takesProjectScope: false,
+    defaultPresetHint: "write",
+  },
+  {
+    mcpName: "revision_record",
+    title: "记录修订并保留历史",
+    description: "对已有任务/成果/工程对象记录新修订（target:{type,id,revision}、replacementRef、reason，四类工程对象另须完整 attributes），同时携带 expectedRevision 与 operationKey。基于过期修订的写入明确返回 REVISION_CONFLICT 绝不静默覆盖，历史修订保留。需 write 授权。",
+    c04Operation: "revision.record",
+    cli: ["revision", "record"],
+    category: "daily_write",
+    requiredAction: "workspace.write",
+    supportsSessionGrant: true,
+    perTimeApproval: false,
+    takesProjectScope: false,
+    defaultPresetHint: "write",
+  },
+  {
+    mcpName: "workspace_init",
+    title: "工作空间初始化（逐次单独批准）",
+    description: "在已初始化或待初始化的候选目录创建/核验 .sfde、workspace.json 身份文件与 SQLite 工作空间库（input 为 layoutVersion 或省略默认 1，另须 operationKey）。即便已有日常工程写入授权也不能执行本工具：必须先由用户运行 mcp-control approve --preset init --root <目录> 在原生对话框对本次初始化单独批准（switch --preset init 不被允许；approve --preset init 不切换持续读写目标）。一次性令牌在请求开始处理（含预检）即被消费，预检或执行失败后不可复用，须重新批准。成功后原未初始化目录授权不自动升级，后续读写需另行批准。",
+    c04Operation: "workspace.init",
+    cli: ["workspace", "init"],
+    category: "one_time_init",
+    requiredAction: "workspace.write",
+    supportsSessionGrant: false,
+    perTimeApproval: true,
+    takesProjectScope: false,
+    defaultPresetHint: "init",
+  },
+] as const;
+
+const SPEC_BY_NAME = new Map<string, McpOperationSpec>(MCP_OPERATION_SPECS.map((s) => [s.mcpName, s]));
+
+export function findMcpOperationSpec(mcpName: unknown): McpOperationSpec | undefined {
+  return typeof mcpName === "string" ? SPEC_BY_NAME.get(mcpName) : undefined;
+}
+
+function deepClone<T>(v: T): T {
+  return JSON.parse(JSON.stringify(v)) as T;
+}
 
 export const WORKSPACE_INSPECT_TOOL = {
   name: "workspace_inspect",
   title: "工作空间只读检查",
-  description:
-    "在已获得用户本机原生确认且处于有效期的当前上下文只读授权下，检查已批准企业工作空间的身份匹配、初始化、可读性、布局与 Schema 版本等真实状态。只接受空对象 {}，不接受任何目录、企业、权限、bindingRef 或身份参数。授权动作仅为 workspace.read；返回 data.writable 仅表示底层文件系统可写状态，不代表允许写入，本工具不执行任何写入、初始化、备份或恢复。",
+  description: MCP_OPERATION_SPECS[0].description,
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
   annotations: {
     title: "工作空间只读检查",
@@ -18,34 +207,106 @@ export const WORKSPACE_INSPECT_TOOL = {
   },
 };
 
+/** Single source of truth for MCP tool list: derives schemas from C04 OperationRegistry and overlays envelope-level write controls. */
+export function buildMcpToolDefinitions(registry: any): Array<Record<string, unknown>> {
+  return MCP_OPERATION_SPECS.map((spec) => {
+    const c04Def = typeof registry.getByCli === "function" ? registry.getByCli(spec.cli[0], spec.cli[1]) : undefined;
+    let schema: Record<string, any> = c04Def?.inputSchema ? deepClone(c04Def.inputSchema) : { type: "object", properties: {} };
+    if (spec.mcpName === "workspace_inspect") {
+      schema = { type: "object", properties: {}, additionalProperties: false };
+    } else if (spec.category === "one_time_init") {
+      const props = { ...(schema.properties ?? {}), operationKey: { type: "string", minLength: 1, description: "本次初始化幂等键（重试保持不变）" } };
+      if (props.layoutVersion) props.layoutVersion = { ...props.layoutVersion, default: WORKSPACE_LAYOUT_VERSION };
+      schema = { ...schema, properties: props, required: ["operationKey"], additionalProperties: false };
+    } else if (spec.category === "daily_write") {
+      const props: Record<string, unknown> = {
+        ...(schema.properties ?? {}),
+        operationKey: { type: "string", minLength: 1, description: "幂等操作键：同一写入意图重试必须保持不变" },
+      };
+      const required = [...(Array.isArray(schema.required) ? schema.required : []), "operationKey"];
+      if (spec.c04Operation === "revision.record") {
+        props.expectedRevision = { type: "integer", minimum: 1, description: "预期当前修订号，过期则返回 REVISION_CONFLICT 拒绝覆盖" };
+        required.push("expectedRevision");
+      }
+      schema = { ...schema, properties: props, required, additionalProperties: false };
+    } else if (schema.properties?.target) {
+      schema = {
+        ...schema,
+        properties: {
+          ...schema.properties,
+          target: { ...schema.properties.target, additionalProperties: false },
+        },
+      };
+    }
+    const readOnly = spec.category === "inspect" || spec.category === "history_read";
+    return {
+      name: spec.mcpName,
+      title: spec.title,
+      description: spec.description,
+      inputSchema: schema,
+      annotations: {
+        title: spec.title,
+        readOnlyHint: readOnly,
+        destructiveHint: false,
+        idempotentHint: readOnly,
+        openWorldHint: false,
+      },
+    };
+  });
+}
+
 export interface McpTextToolResult {
   content: Array<{ type: "text"; text: string }>;
   isError: boolean;
 }
 
 export const READ_SCOPE_NOTE =
+  "当前已授予 workspace.read（仅限获批只读范围，具体以 approvedOperations 为准）；data.writable 为底层文件系统可写状态，不代表授权写入。";
+export const INSPECT_SCOPE_NOTE =
   "当前已授予 workspace.read（仅限 workspace.inspect 只读检查）；data.writable 为底层文件系统可写状态，不代表授权写入。";
-export const DENIED_AUTH_NOTE = "本次调用未获授权，未授予任何工作空间只读或其他访问权限；访问已拒绝。";
+export const DENIED_AUTH_NOTE = "本次调用未获有效授权（未授予所请求业务操作权限或授权已失效），访问已拒绝。";
 
-export function blockedEnvelope(code: "SCOPE_DENIED" | "INVALID_INPUT", message: string) {
+export function blockedEnvelope(
+  code: "SCOPE_DENIED" | "INVALID_INPUT",
+  message: string,
+  operation = "workspace.inspect",
+  exitCode = 3,
+) {
   return {
     contractVersion: 1,
-    requestId: `mcp-${Date.now()}`,
-    operation: "workspace.inspect",
+    requestId: `mcp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    operation,
     status: "blocked",
-    exitCode: 3,
+    exitCode,
     data: null,
-    issues: [{ code, scope: "workspace.inspect", retry: "never", message }],
+    issues: [{ code, scope: operation, retry: "never", message }],
     evidenceRefs: [],
   };
 }
 
-export function wrapMcpEnvelope(c04Envelope: Record<string, unknown>, exitCode: number, isError: boolean): McpTextToolResult {
-  const granted = !isError && c04Envelope.status === "ok";
+export function wrapMcpEnvelope(
+  c04Envelope: Record<string, unknown>,
+  exitCode: number,
+  isError: boolean,
+  operation = "workspace.inspect",
+  grantedScope: string | null = "workspace.read",
+  extraAuthorization: Record<string, unknown> = {},
+  extraBody: Record<string, unknown> = {},
+): McpTextToolResult {
+  const firstIssueCode = Array.isArray(c04Envelope.issues) && c04Envelope.issues[0] && typeof c04Envelope.issues[0] === "object"
+    ? String((c04Envelope.issues[0] as Record<string, unknown>).code ?? "")
+    : "";
+  const executedWithPermission = extraAuthorization.executedWithPermission === true && firstIssueCode !== "SCOPE_DENIED";
+  const { executedWithPermission: _omit, ...restAuth } = extraAuthorization;
+  void _omit;
+  const granted = (!isError && c04Envelope.status === "ok") || executedWithPermission;
+  const baseNote = executedWithPermission && !(c04Envelope.status === "ok" && !isError)
+    ? "本次调用已获准进入业务执行，授权本身有效；返回非 ok 由参数/冲突/存储等业务原因导致，详见 issues。"
+    : operation === "workspace.inspect" ? INSPECT_SCOPE_NOTE : grantedScope === "workspace.write" ? "当前已授予本次调用的 workspace.write 写操作权限（仅限获批业务操作与项目范围）。" : READ_SCOPE_NOTE;
   const authorization = granted
-    ? { granted: true, scope: "workspace.read", operation: "workspace.inspect", note: READ_SCOPE_NOTE }
-    : { granted: false, scope: null, operation: "workspace.inspect", note: DENIED_AUTH_NOTE };
-  const body = { ...c04Envelope, exitCode, authorization };
+    ? { granted: true, scope: grantedScope, operation, note: baseNote, ...restAuth }
+    : { granted: false, scope: null, operation, note: DENIED_AUTH_NOTE, ...restAuth };
+  const body = { ...c04Envelope, exitCode, ...extraBody, authorization };
   return { content: [{ type: "text", text: JSON.stringify(body) }], isError };
 }
 
@@ -66,62 +327,499 @@ export function verifyGrantIdentityNow(grant: ContextGrant, store: ApprovalConte
   return ok;
 }
 
+function workspaceDbMetaMatches(rows: Array<{ key: string; value: string }>, enterpriseRef: string, workspaceId: string | null): boolean {
+  if (typeof workspaceId !== "string" || workspaceId.length === 0) return false;
+  const meta = new Map(rows.map((r) => [r.key, r.value]));
+  return meta.get("enterprise_ref") === enterpriseRef
+    && meta.get("workspace_id") === workspaceId
+    && Number(meta.get("schema_version")) === WORKSPACE_SCHEMA_VERSION;
+}
+
+/** Verify workspace_meta of the ACTUAL opened SQLite handle (the exact connection receiving writes). */
+function verifyOpenedDbMetaNow(db: any, grant: ContextGrant, rootDir: string): boolean {
+  try {
+    const dbPath = `${rootDir}/.sfde/workspace.sqlite`;
+    if (!existsSync(dbPath)) return false;
+    const st = lstatSync(dbPath);
+    if (!st.isFile() || st.isSymbolicLink()) return false;
+    const rows = db.prepare("SELECT key, value FROM workspace_meta").all() as Array<{ key: string; value: string }>;
+    return workspaceDbMetaMatches(rows, grant.enterpriseRef, grant.workspaceId);
+  } catch {
+    return false;
+  }
+}
+
+/** Re-open current on-disk DB read-only (after commit before delivery) to verify actual stored workspace_meta identity. */
+async function verifyDiskDbMetaNow(rootDir: string, enterpriseRef: string, workspaceId: string | null): Promise<boolean> {
+  let db: any = null;
+  try {
+    const dbPath = `${rootDir}/.sfde/workspace.sqlite`;
+    if (!existsSync(dbPath)) return false;
+    const st = lstatSync(dbPath);
+    if (!st.isFile() || st.isSymbolicLink()) return false;
+    const sqlite = await loadSqlite();
+    db = new sqlite.DatabaseSync(dbPath, { readOnly: true });
+    const rows = db.prepare("SELECT key, value FROM workspace_meta").all() as Array<{ key: string; value: string }>;
+    return workspaceDbMetaMatches(rows, enterpriseRef, workspaceId);
+  } catch {
+    return false;
+  } finally {
+    if (db) { try { db.close(); } catch {} }
+  }
+}
+
+const FORBIDDEN_MODEL_FIELDS = new Set([
+  "bindingRef",
+  "enterpriseRef",
+  "allowedRoots",
+  "allowedRoot",
+  "actions",
+  "expiresAt",
+  "grantId",
+  "contextKey",
+  "sessionId",
+  "approvedOperations",
+  "preset",
+  "workspaceRoot",
+  "targetRoot",
+]);
+
+function findForbiddenModelField(args: Record<string, unknown>): string | null {
+  for (const k of Object.keys(args)) if (FORBIDDEN_MODEL_FIELDS.has(k)) return k;
+  for (const nest of ["target", "from", "to"]) {
+    const sub = args[nest];
+    if (sub && typeof sub === "object" && !Array.isArray(sub)) {
+      for (const k of Object.keys(sub as Record<string, unknown>)) if (FORBIDDEN_MODEL_FIELDS.has(k)) return `${nest}.${k}`;
+    }
+  }
+  return null;
+}
+
+function denialEnvelope(store: ApprovalContextStore, contextKey: string, operation: string, overrideReason?: string): McpTextToolResult {
+  return wrapMcpEnvelope(blockedEnvelope("SCOPE_DENIED", overrideReason ?? store.denialReason(contextKey), operation), 3, true, operation);
+}
+
+async function runOneC04(opts: {
+  registry: any;
+  packageRoot: string;
+  spec: McpOperationSpec;
+  input: Record<string, unknown>;
+  operationKey?: string;
+  expectedRevision?: number;
+  binding: { sessionId: string; projectScope: string; allowedRoots: string[]; actions: string[]; expiresAt: number; enterpriseRef: string };
+  commitCheck?: (info?: { db?: any; stage?: string; workspaceId?: string }) => void;
+  onCommitted?: () => void;
+}): Promise<{ response: Record<string, unknown>; exitCode: number }> {
+  const broker = new HostBindingBroker({ hostKind: "qoder" });
+  const bindingRef = broker.addBinding({
+    host: "qoder",
+    sessionId: opts.binding.sessionId,
+    projectScope: opts.binding.projectScope,
+    allowedRoots: [...opts.binding.allowedRoots],
+    actions: [...opts.binding.actions],
+    expiresAt: opts.binding.expiresAt,
+    enterpriseRef: opts.binding.enterpriseRef,
+  });
+  try {
+    const envelope: Record<string, unknown> = {
+      contractVersion: 1,
+      requestId: `mcp-${opts.spec.c04Operation.replaceAll(".", "-")}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      bindingRef,
+      input: opts.input,
+    };
+    if (opts.operationKey !== undefined) envelope.operationKey = opts.operationKey;
+    if (opts.expectedRevision !== undefined) envelope.expectedRevision = opts.expectedRevision;
+    const invoke = () =>
+      runCliRequest({
+        registry: opts.registry,
+        argv: [...opts.spec.cli],
+        rawInput: JSON.stringify(envelope),
+        packageRoot: opts.packageRoot,
+        bindingResolver: broker.createOperationResolver(requiredActionForOperation),
+        hostContext: { baseDir: opts.binding.allowedRoots[0], allowedRoots: [...opts.binding.allowedRoots] },
+      });
+    const out = opts.commitCheck
+      ? await runWithCommitBoundary({ check: opts.commitCheck, markCommitted: opts.onCommitted }, invoke)
+      : await invoke();
+    return { response: out.response as unknown as Record<string, unknown>, exitCode: out.exitCode };
+  } finally {
+    broker.revoke(bindingRef);
+  }
+}
+
+async function runOneTimeInit(opts: {
+  contextKey: string;
+  store: ApprovalContextStore;
+  registry: any;
+  packageRoot: string;
+  spec: McpOperationSpec;
+  args: Record<string, unknown>;
+}): Promise<McpTextToolResult> {
+  const { contextKey, store, spec, args } = opts;
+  // R03: atomically claim BEFORE any precheck/IO. Removed from available pool permanently, so precheck failure,
+  // concurrent callers or execution failure can never reuse this approval. Never touches session grants on failure.
+  const token = store.claimInitApproval(contextKey);
+  if (!token) {
+    return wrapMcpEnvelope(
+      blockedEnvelope(
+        "SCOPE_DENIED",
+        "本工具（workspace.init）需逐次单独批准（当前无有效未消费的一次性初始化批准，或批准已过期/已在处理中消费失效）：请先由用户在终端运行 mcp-control.mjs approve --preset init --root <目标目录> [--enterprise <企业标识>] 并亲自点击「同意初始化」。日常工程写入授权不包含初始化权限。",
+        spec.c04Operation,
+      ),
+      3,
+      true,
+      spec.c04Operation,
+      null,
+      { oneTimeInit: true },
+      { writeOutcome: { committed: false, oneTimeInitConsumed: false } },
+    );
+  }
+
+  // Use directory identity bound AT USER APPROVAL (commitUserApprovedInit), NOT at request claim time.
+  const rootDirUnchanged = (): boolean => {
+    if (typeof token.dirDev !== "number" || typeof token.dirIno !== "number") return false;
+    try { const st = lstatSync(token.realRoot); return st.isDirectory() && !st.isSymbolicLink() && st.dev === token.dirDev && st.ino === token.dirIno; } catch { return false; }
+  };
+  let guardRejected = false;
+  let committedFlag = false;
+  const approvalValid = () => store.isInitExecutionValid(token.initApprovalId) && rootDirUnchanged();
+  const targetMatches = (stage?: string, expectedWsId?: string): boolean => {
+    const cur = readIdentityBinding(token.realRoot);
+    if (!cur.ok || !cur.binding) return false;
+    const b = cur.binding;
+    if (token.identityInitialized) {
+      if (!(b.initialized && b.enterpriseRef === token.enterpriseRef && b.workspaceId === token.workspaceId)) return false;
+      return expectedWsId ? b.workspaceId === expectedWsId : true;
+    }
+    // Approved while uninitialized. Before DB publish, identity file must carry THIS init's generated workspaceId (not a swapped same-enterprise file).
+    if (stage === "init_before_db_publish") {
+      return typeof expectedWsId === "string" && expectedWsId.length > 0
+        && b.initialized === true && b.enterpriseRef === token.enterpriseRef && b.workspaceId === expectedWsId;
+    }
+    if (stage === "init_before_idempotent_result") {
+      return b.initialized === true && b.enterpriseRef === token.enterpriseRef && (!expectedWsId || b.workspaceId === expectedWsId);
+    }
+    return b.initialized === false;
+  };
+  const guard = (info?: { db?: any; stage?: string; workspaceId?: string }) => {
+    if (!approvalValid() || !targetMatches(info?.stage, info?.workspaceId)) {
+      guardRejected = true;
+      store.invalidateInitApproval(contextKey, token.initApprovalId);
+      throw new WorkspaceIssueError(
+        "blocked",
+        "SCOPE_DENIED",
+        spec.c04Operation,
+        "本次初始化批准已过期、被撤销或目标身份/初始化状态已变化，终止本次初始化并仅清理本次自建资源",
+      );
+    }
+  };
+
+  try {
+    // Initial pre-publish target + TTL + revocation check BEFORE precheck.
+    guard({ stage: "init_entry" });
+    const preInspect = await runOneC04({
+      registry: opts.registry,
+      packageRoot: opts.packageRoot,
+      spec: MCP_OPERATION_SPECS[0],
+      input: {},
+      binding: {
+        sessionId: contextKey,
+        projectScope: "*",
+        allowedRoots: [token.realRoot],
+        actions: ["workspace.read"],
+        expiresAt: Math.min(Date.now() + 30_000, token.expiresAt),
+        enterpriseRef: token.enterpriseRef,
+      },
+    });
+    guard({ stage: "init_after_precheck" });
+    if (preInspect.response.status !== "ok") {
+      const code = (preInspect.response.issues as Array<{ code?: string }> | undefined)?.[0]?.code;
+      return wrapMcpEnvelope(preInspect.response, preInspect.exitCode, true, spec.c04Operation, null, {
+        oneTimeInit: true,
+        executedWithPermission: code !== "SCOPE_DENIED",
+        note: "本次一次性初始化批准已消费（预检未通过即作废，不能换 operationKey 或重试复用）；未执行初始化，持续会话授权目标不受影响。",
+      }, {
+        initOutcome: { consumed: true, precheckPassed: false },
+        writeOutcome: { committed: false, oneTimeInitConsumed: true },
+        precheckIssueCode: code ?? null,
+      });
+    }
+
+    const input = { layoutVersion: typeof args.layoutVersion === "number" ? args.layoutVersion : WORKSPACE_LAYOUT_VERSION };
+    const out = await runOneC04({
+      registry: opts.registry,
+      packageRoot: opts.packageRoot,
+      spec,
+      input,
+      operationKey: String(args.operationKey),
+      binding: {
+        sessionId: contextKey,
+        projectScope: token.projectScope || "*",
+        allowedRoots: [token.realRoot],
+        actions: ["workspace.write"],
+        expiresAt: Math.min(token.expiresAt, Date.now() + 30_000),
+        enterpriseRef: token.enterpriseRef,
+      },
+      commitCheck: guard,
+      onCommitted: () => { committedFlag = true; },
+    });
+
+    const didPublish = committedFlag || (out.response.status === "ok" && !guardRejected);
+    // R02 delivery checkpoint: verify approval still valid AND actual on-disk identity matches BOTH approved enterprise
+    // AND C04-returned workspaceId (and DB exists). Never deliver replacement target's identity.
+    let deliveryIdentity: { initialized: boolean; enterpriseRef: string | null; workspaceId: string | null } | null = null;
+    if (didPublish) {
+      const after = readIdentityBinding(token.realRoot);
+      const outWid = (out.response.data as Record<string, unknown> | null)?.workspaceId;
+      const dbExists = existsSync(`${token.realRoot}/.sfde/workspace.sqlite`);
+      if (after.ok && after.binding && after.binding.initialized && after.binding.enterpriseRef === token.enterpriseRef
+        && dbExists && typeof outWid === "string" && after.binding.workspaceId === outWid) {
+        if (await verifyDiskDbMetaNow(token.realRoot, token.enterpriseRef, outWid)) {
+          deliveryIdentity = { initialized: true, enterpriseRef: after.binding.enterpriseRef, workspaceId: after.binding.workspaceId };
+        }
+      }
+    }
+    const canDeliver = approvalValid() && (didPublish ? deliveryIdentity !== null && !guardRejected : !guardRejected);
+
+    if (!canDeliver) {
+      const msg = didPublish
+        ? "本次初始化已在目标位置完成发布（已提交事实保留，系统不会自动删除已提交的工作空间），但返回前批准已过期/被撤销或目标身份已变化：不予交付工作空间身份与受保护结果。请重新取得授权后用 workspace_inspect 核实实际状态，勿盲目重试。"
+        : "本次初始化未正式发布成功（已按所有权清理本次自建临时资源，原数据未删除），且本次批准已失效或目标条件已变化；不予交付工作空间信息。请检查后重新取得初始化批准。";
+      const body = {
+        contractVersion: 1,
+        requestId: (out.response.requestId as string) ?? null,
+        operation: spec.c04Operation,
+        status: "blocked",
+        exitCode: 3,
+        data: null,
+        issues: [{ code: "SCOPE_DENIED", scope: spec.c04Operation, retry: "after_check", message: msg }],
+        evidenceRefs: [],
+      };
+      return wrapMcpEnvelope(body, 3, true, spec.c04Operation, null, { oneTimeInit: true }, {
+        writeOutcome: { committed: didPublish, created: didPublish ? Boolean((out.response.data as Record<string, unknown> | null)?.created) : false, oneTimeInitConsumed: true },
+        initOutcome: { consumed: true, resultWithheld: true },
+      });
+    }
+
+    const ok = out.response.status === "ok" && !guardRejected;
+    return wrapMcpEnvelope(out.response, out.exitCode, !ok, spec.c04Operation, ok ? "workspace.write" : null, {
+      oneTimeInit: true,
+      executedWithPermission: true,
+      note: ok
+        ? "本次一次性初始化已执行且本次批准已消费；未切换也未授予持续查询或日常写入权限，后续持续工作须另行批准。"
+        : "本次一次性初始化未成功建立新结构（既有幂等/冲突/边界规则生效），本次批准已消费，不能复用。",
+    }, {
+      initOutcome: { consumed: true, ...(ok && deliveryIdentity ? { identityVerified: deliveryIdentity } : {}) },
+      writeOutcome: { committed: ok ? true : false, oneTimeInitConsumed: true },
+    });
+  } catch (err) {
+    // Fail-closed envelope (never throw raw guard rejection out of MCP handler). Token was already claimed/consumed.
+    const msg = guardRejected
+      ? "本次初始化批准已过期、被撤销或目标目录/身份与批准不一致，已在进入业务执行前拒绝，未创建工作空间文件。请核对目录后重新批准。"
+      : "初始化前置或边界核验未通过，本次未确认发布工作空间；为保护安全按拒绝处理（令牌已消费，请重新批准并先查询目录状态）。";
+    const body = {
+      contractVersion: 1,
+      requestId: `mcp-init-rejected-${Date.now()}`,
+      operation: spec.c04Operation,
+      status: "blocked",
+      exitCode: 3,
+      data: null,
+      issues: [{ code: "SCOPE_DENIED", scope: spec.c04Operation, retry: "never", message: msg }],
+      evidenceRefs: [],
+    };
+    void err;
+    return wrapMcpEnvelope(body, 3, true, spec.c04Operation, null, { oneTimeInit: true }, {
+      writeOutcome: { committed: false, oneTimeInitConsumed: true },
+      initOutcome: { consumed: true },
+    });
+  } finally {
+    store.releaseInitExecution(token.initApprovalId);
+  }
+}
+
+export async function runAuthorizedMcpOperation(opts: {
+  mcpName: string;
+  args: unknown;
+  contextKey: string;
+  store: ApprovalContextStore;
+  registry: any;
+  packageRoot: string;
+}): Promise<McpTextToolResult> {
+  const spec = findMcpOperationSpec(opts.mcpName);
+  if (!spec) {
+    return wrapMcpEnvelope(
+      blockedEnvelope("INVALID_INPUT", "未知或未开放的 MCP 工具；本插件不提供任意命令、SQL 或按名称调用任意 C04 操作的通用入口，备份/恢复/迁移/交接等操作未开放", typeof opts.mcpName === "string" ? opts.mcpName : "mcp.unknown"),
+      3,
+      true,
+      typeof opts.mcpName === "string" ? opts.mcpName : "mcp.unknown",
+      null,
+    );
+  }
+  const { contextKey, store } = opts;
+  const isPlain = Boolean(opts.args && typeof opts.args === "object" && !Array.isArray(opts.args));
+  if (!isPlain) {
+    return wrapMcpEnvelope(blockedEnvelope("INVALID_INPUT", "工具参数必须是 JSON 对象", spec.c04Operation), 3, true, spec.c04Operation, null);
+  }
+  const args = opts.args as Record<string, unknown>;
+  const forbidden = findForbiddenModelField(args);
+  if (forbidden) {
+    return denialEnvelope(store, contextKey, spec.c04Operation, `工具参数禁止携带身份、目录绑定或权限控制字段（${forbidden}）；企业、目录与项目边界只能由可信原生批准过程确定。`);
+  }
+
+  const tools = buildMcpToolDefinitions(opts.registry);
+  const toolDef = tools.find((t) => t.name === spec.mcpName)!;
+  const schemaRes = validateSchema(toolDef.inputSchema as Record<string, unknown>, args);
+  if (!schemaRes.valid) {
+    const summary = schemaRes.errors.slice(0, 5).map((e) => `${e.path}(${e.keyword})`).join(", ");
+    return wrapMcpEnvelope(blockedEnvelope("INVALID_INPUT", `参数不符合工具 Schema：${summary}`, spec.c04Operation), 3, true, spec.c04Operation, null);
+  }
+
+  if (spec.category === "one_time_init") {
+    return runOneTimeInit({
+      contextKey,
+      store,
+      registry: opts.registry,
+      packageRoot: opts.packageRoot,
+      spec,
+      args,
+    });
+  }
+
+  const grant = store.getActiveGrant(contextKey);
+  if (!grant) return denialEnvelope(store, contextKey, spec.c04Operation);
+  if (!grant.approvedOperations.includes(spec.c04Operation)) {
+    const hint = spec.category === "history_read"
+      ? "当前已批准的授权不包含历史工程记录查阅（例如仅批准了“仅检查工作空间”）。如需查阅历史，请用户运行 mcp-control approve --preset history-read --project <项目> 单独确认，原有未过期授权不会因拒绝扩权而失效。"
+      : "当前授权未批准该日常工程写操作（只读/历史查阅授权不能执行工程登记或初始化）。请用户通过 mcp-control approve --preset write --project <项目> 显式批准日常工程写入。";
+    return denialEnvelope(store, contextKey, spec.c04Operation, hint);
+  }
+  if (!grant.actions.includes(spec.requiredAction)) {
+    return denialEnvelope(store, contextKey, spec.c04Operation, "当前授权底层动作集不包含本操作所需动作，已拒绝。");
+  }
+
+  const input: Record<string, unknown> = { ...args };
+  let operationKey: string | undefined;
+  let expectedRevision: number | undefined;
+  if (spec.category === "daily_write") {
+    operationKey = String(input.operationKey);
+    delete input.operationKey;
+    if (spec.c04Operation === "revision.record") {
+      expectedRevision = Number(input.expectedRevision);
+      delete input.expectedRevision;
+    }
+  }
+  if (typeof input.projectScope === "string" && grant.projectScope !== "*" && grant.projectScope !== input.projectScope) {
+    return denialEnvelope(store, contextKey, spec.c04Operation, "请求的项目范围超出当前批准的项目边界，已拒绝跨项目访问。");
+  }
+  if (!verifyGrantIdentityNow(grant, store, contextKey)) {
+    return denialEnvelope(store, contextKey, spec.c04Operation, "工作空间绑定身份已变化、无法核验或与授权不一致，已停止使用旧授权，需重新确认。");
+  }
+  // Phase 1: authorization must still be active immediately before entering C04 execution.
+  if (!store.isGrantStillCurrent(contextKey, grant.grantId)) {
+    return denialEnvelope(store, contextKey, spec.c04Operation, "执行前授权已失效、撤销或过期，本次未执行任何业务写入。");
+  }
+
+  const isWrite = spec.category === "daily_write";
+  let committed = false;
+  const out = await runOneC04({
+    registry: opts.registry,
+    packageRoot: opts.packageRoot,
+    spec,
+    input,
+    operationKey,
+    expectedRevision,
+    binding: {
+      sessionId: contextKey,
+      projectScope: grant.projectScope,
+      allowedRoots: [...grant.allowedRoots],
+      actions: [spec.requiredAction],
+      expiresAt: Math.min(grant.expiresAt, Date.now() + 60_000),
+      enterpriseRef: grant.enterpriseRef,
+    },
+    commitCheck: (info) => {
+      if (!store.isGrantStillCurrent(contextKey, grant.grantId)) {
+        throw new WorkspaceIssueError(
+          "blocked",
+          "SCOPE_DENIED",
+          spec.c04Operation,
+          isWrite ? "写入前/提交前授权已失效、过期或被撤销，事务回滚且本次未产生业务写入" : "读取执行期间授权已失效，已终止读取",
+        );
+      }
+      if (isWrite) {
+        // R01: after lock acquired, after actual DB handle opened, and before COMMIT — re-verify identity file AND
+        // workspace_meta (enterprise_ref + workspace_id) of the exact SQLite handle receiving the writes.
+        if (!verifyGrantIdentityNow(grant, store, contextKey)) {
+          throw new WorkspaceIssueError("blocked", "SCOPE_DENIED", spec.c04Operation, "写入目标目录身份在写入/提交前已变化，事务回滚并停止旧授权");
+        }
+        if (info?.db) {
+          if (!verifyOpenedDbMetaNow(info.db, grant, grant.allowedRoots[0])) {
+            store.invalidateContextGrant(contextKey);
+            throw new WorkspaceIssueError("blocked", "SCOPE_DENIED", spec.c04Operation, "实际打开的数据库内部身份(workspace_meta)与批准工作空间不一致，事务已回滚并停止该错误目标授权");
+          }
+        }
+      }
+    },
+    onCommitted: () => { committed = true; },
+  });
+
+  const curGrant = store.getActiveGrant(contextKey);
+  let stillValid = Boolean(
+    store.isGrantStillCurrent(contextKey, grant.grantId)
+    && curGrant
+    && verifyGrantIdentityNow(curGrant, store, contextKey),
+  );
+  if (stillValid && isWrite) {
+    stillValid = await verifyDiskDbMetaNow(curGrant!.allowedRoots[0], curGrant!.enterpriseRef, curGrant!.workspaceId);
+    if (!stillValid) store.invalidateContextGrant(contextKey);
+  }
+  const grantedScope = isWrite ? "workspace.write" : "workspace.read";
+  const extraAuth = { preset: grant.preset, presetLabel: GRANT_PRESET_SPECS[grant.preset]?.label ?? grant.preset };
+
+  if (!stillValid) {
+    if (isWrite) {
+      const didCommit = committed || out.response.status === "ok";
+      const msg = didCommit
+        ? "本次写操作已在事务提交边界完成持久化，但返回前授权已失效/撤销或身份已变化：受保护结果不予交付。已提交事实不会撤销；请重新取得授权后用相同 operationKey 与相同内容重放确认（或查询核对），切勿更换 operationKey 盲目重试。"
+        : "本次写操作未提交（校验未通过或事务已回滚），且返回前授权已失效/撤销；受保护结果不予交付。请重新授权后再决定后续操作。";
+      const body = {
+        contractVersion: 1,
+        requestId: (out.response.requestId as string) ?? null,
+        operation: spec.c04Operation,
+        status: "blocked",
+        exitCode: 3,
+        data: null,
+        issues: [{ code: "SCOPE_DENIED", scope: spec.c04Operation, retry: "after_check", message: msg }],
+        evidenceRefs: [],
+      };
+      return wrapMcpEnvelope(body, 3, true, spec.c04Operation, null, extraAuth, { writeOutcome: { committed: didCommit, operationKey: operationKey ?? null } });
+    }
+    return denialEnvelope(store, contextKey, spec.c04Operation, "本次只读执行期间授权或工作空间身份已发生变化，已丢弃本次结果，拒绝交付旧上下文数据。");
+  }
+
+  const isOk = out.response.status === "ok";
+  return wrapMcpEnvelope(
+    out.response,
+    out.exitCode,
+    !isOk,
+    spec.c04Operation,
+    grantedScope,
+    { ...extraAuth, requiredAction: spec.requiredAction, c04Operation: spec.c04Operation, executedWithPermission: true },
+    isWrite ? { writeOutcome: { committed: isOk, operationKey: operationKey ?? null } } : {},
+  );
+}
+
 export async function runAuthorizedWorkspaceInspect(opts: {
   contextKey: string;
   store: ApprovalContextStore;
   registry: any;
   packageRoot: string;
 }): Promise<McpTextToolResult> {
-  const grant = opts.store.getActiveGrant(opts.contextKey);
-  if (!grant) {
-    return wrapMcpEnvelope(blockedEnvelope("SCOPE_DENIED", opts.store.denialReason(opts.contextKey)), 3, true);
-  }
-
-  // R02: verify bound identity before reuse of grant (covers workspaceId swap, enterprise change, late init of empty dir).
-  if (!verifyGrantIdentityNow(grant, opts.store, opts.contextKey)) {
-    return wrapMcpEnvelope(
-      blockedEnvelope("SCOPE_DENIED", "工作空间绑定身份已变化、无法核验或与授权不一致，已停止使用旧授权，需重新确认"),
-      3,
-      true,
-    );
-  }
-
-  const broker = new HostBindingBroker({ hostKind: "qoder" });
-  const bindingRef = broker.addBinding({
-    host: "qoder",
-    sessionId: opts.contextKey,
-    projectScope: grant.projectScope,
-    allowedRoots: [...grant.allowedRoots],
-    actions: [...grant.actions],
-    expiresAt: Math.min(grant.expiresAt, Date.now() + 60_000),
-    enterpriseRef: grant.enterpriseRef,
+  return runAuthorizedMcpOperation({
+    mcpName: "workspace_inspect",
+    args: {},
+    contextKey: opts.contextKey,
+    store: opts.store,
+    registry: opts.registry,
+    packageRoot: opts.packageRoot,
   });
-  try {
-    const envelope = {
-      contractVersion: 1,
-      requestId: `mcp-ws-inspect-${Date.now()}`,
-      bindingRef,
-      input: {},
-    };
-    const out = await runCliRequest({
-      registry: opts.registry,
-      argv: ["workspace", "inspect"],
-      rawInput: JSON.stringify(envelope),
-      packageRoot: opts.packageRoot,
-      bindingResolver: broker.createOperationResolver(requiredActionForOperation),
-      hostContext: { baseDir: grant.allowedRoots[0], allowedRoots: [...grant.allowedRoots] },
-    });
-    // R01/E14/R02: discard late result if authorization revoked/switched/expired OR identity changed while C04 ran.
-    const curGrant = opts.store.getActiveGrant(opts.contextKey);
-    if (!opts.store.isGrantStillCurrent(opts.contextKey, grant.grantId) || !curGrant || !verifyGrantIdentityNow(curGrant, opts.store, opts.contextKey)) {
-      return wrapMcpEnvelope(
-        blockedEnvelope("SCOPE_DENIED", "只读检查执行期间授权或工作空间身份已发生变化，已丢弃本次结果，拒绝交付旧上下文数据"),
-        3,
-        true,
-      );
-    }
-    return wrapMcpEnvelope(out.response as unknown as Record<string, unknown>, out.exitCode, out.response.status !== "ok");
-  } finally {
-    broker.revoke(bindingRef);
-  }
 }

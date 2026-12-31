@@ -54,7 +54,7 @@
     "scope": "第一批最小包（测试载体 Skill + T05 CLI + 离线参考）"
   },
   "workspaceMcpAdapter": {
-    "scope": "SFDE-B02-EXT-01 第一阶段：企业工作空间只读检查 MCP 适配与本机原生批准",
+    "scope": "SFDE-B02-EXT-02 第二阶段：12 项工作空间工具的分级本机授权（inspect_only / history_read / project_write 会话级范围 + one_time_init 逐次单次初始化）",
     "manifest": ".mcp.json (由 .qoder-plugin/plugin.json 的 mcpServers 字段引用；仅 Qoder 包携带，经 release-record.mcpManifest 做 sha256 完整性核验)",
     "runtime": {
       "command": "node",
@@ -70,30 +70,728 @@
       {
         "name": "workspace_inspect",
         "c04Operation": "workspace.inspect",
-        "action": "workspace.read",
-        "inputSchema": {
+        "requiredAction": "workspace.read",
+        "authorizationCategory": "inspect",
+        "supportsSessionGrant": true,
+        "perTimeApproval": false,
+        "mcpInputSchema": {
           "type": "object",
+          "properties": {},
           "additionalProperties": false
-        }
+        },
+        "envelopeFieldsProvidedByServer": [
+          "contractVersion",
+          "requestId",
+          "bindingRef",
+          "projectScope(binding)",
+          "actions(binding)"
+        ],
+        "envelopeFieldsExtractedFromToolArgs": []
+      },
+      {
+        "name": "task_find",
+        "c04Operation": "task.find",
+        "requiredAction": "workspace.read",
+        "authorizationCategory": "history_read",
+        "supportsSessionGrant": true,
+        "perTimeApproval": false,
+        "mcpInputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$id": "sfde/v1/task-find-input.schema.json",
+          "title": "task find input",
+          "type": "object",
+          "required": [
+            "projectScope",
+            "query"
+          ],
+          "properties": {
+            "projectScope": {
+              "type": "string",
+              "minLength": 1
+            },
+            "query": {
+              "type": "string"
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "envelopeFieldsProvidedByServer": [
+          "contractVersion",
+          "requestId",
+          "bindingRef",
+          "projectScope(binding)",
+          "actions(binding)"
+        ],
+        "envelopeFieldsExtractedFromToolArgs": []
+      },
+      {
+        "name": "artifact_find",
+        "c04Operation": "artifact.find",
+        "requiredAction": "workspace.read",
+        "authorizationCategory": "history_read",
+        "supportsSessionGrant": true,
+        "perTimeApproval": false,
+        "mcpInputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$id": "sfde/v1/artifact-find-input.schema.json",
+          "title": "artifact find input",
+          "type": "object",
+          "required": [
+            "projectScope",
+            "query"
+          ],
+          "properties": {
+            "projectScope": {
+              "type": "string",
+              "minLength": 1
+            },
+            "query": {
+              "type": "string"
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "envelopeFieldsProvidedByServer": [
+          "contractVersion",
+          "requestId",
+          "bindingRef",
+          "projectScope(binding)",
+          "actions(binding)"
+        ],
+        "envelopeFieldsExtractedFromToolArgs": []
+      },
+      {
+        "name": "object_find",
+        "c04Operation": "object.find",
+        "requiredAction": "workspace.read",
+        "authorizationCategory": "history_read",
+        "supportsSessionGrant": true,
+        "perTimeApproval": false,
+        "mcpInputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$id": "sfde/v1/object-find-input.schema.json",
+          "title": "object find input",
+          "type": "object",
+          "required": [
+            "projectScope",
+            "type"
+          ],
+          "properties": {
+            "projectScope": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "Resource",
+                "Verification",
+                "Handover",
+                "Experience"
+              ]
+            },
+            "objectKey": {
+              "type": "string",
+              "minLength": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "envelopeFieldsProvidedByServer": [
+          "contractVersion",
+          "requestId",
+          "bindingRef",
+          "projectScope(binding)",
+          "actions(binding)"
+        ],
+        "envelopeFieldsExtractedFromToolArgs": []
+      },
+      {
+        "name": "trace_show",
+        "c04Operation": "trace.show",
+        "requiredAction": "workspace.read",
+        "authorizationCategory": "history_read",
+        "supportsSessionGrant": true,
+        "perTimeApproval": false,
+        "mcpInputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$id": "sfde/v1/trace-show-input.schema.json",
+          "title": "trace show input",
+          "type": "object",
+          "required": [
+            "target"
+          ],
+          "properties": {
+            "target": {
+              "type": "object",
+              "required": [
+                "type",
+                "id"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "additionalProperties": false
+            },
+            "kinds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "envelopeFieldsProvidedByServer": [
+          "contractVersion",
+          "requestId",
+          "bindingRef",
+          "projectScope(binding)",
+          "actions(binding)"
+        ],
+        "envelopeFieldsExtractedFromToolArgs": []
+      },
+      {
+        "name": "impact_show",
+        "c04Operation": "impact.show",
+        "requiredAction": "workspace.read",
+        "authorizationCategory": "history_read",
+        "supportsSessionGrant": true,
+        "perTimeApproval": false,
+        "mcpInputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$id": "sfde/v1/impact-show-input.schema.json",
+          "title": "impact show input",
+          "type": "object",
+          "required": [
+            "target"
+          ],
+          "properties": {
+            "target": {
+              "type": "object",
+              "required": [
+                "type",
+                "id"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "additionalProperties": false
+            },
+            "kinds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "envelopeFieldsProvidedByServer": [
+          "contractVersion",
+          "requestId",
+          "bindingRef",
+          "projectScope(binding)",
+          "actions(binding)"
+        ],
+        "envelopeFieldsExtractedFromToolArgs": []
+      },
+      {
+        "name": "task_register",
+        "c04Operation": "task.register",
+        "requiredAction": "workspace.write",
+        "authorizationCategory": "daily_write",
+        "supportsSessionGrant": true,
+        "perTimeApproval": false,
+        "mcpInputSchema": {
+          "type": "object",
+          "properties": {
+            "projectScope": {
+              "type": "string",
+              "minLength": 1
+            },
+            "taskKey": {
+              "type": "string",
+              "minLength": 1
+            },
+            "purpose": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sourceRef": {
+              "type": "string",
+              "minLength": 1
+            },
+            "operationKey": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "projectScope",
+            "taskKey",
+            "purpose",
+            "sourceRef",
+            "operationKey"
+          ],
+          "additionalProperties": false
+        },
+        "envelopeFieldsProvidedByServer": [
+          "contractVersion",
+          "requestId",
+          "bindingRef",
+          "projectScope(binding)",
+          "actions(binding)"
+        ],
+        "envelopeFieldsExtractedFromToolArgs": [
+          "operationKey"
+        ]
+      },
+      {
+        "name": "artifact_register",
+        "c04Operation": "artifact.register",
+        "requiredAction": "workspace.write",
+        "authorizationCategory": "daily_write",
+        "supportsSessionGrant": true,
+        "perTimeApproval": false,
+        "mcpInputSchema": {
+          "type": "object",
+          "properties": {
+            "taskId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "artifactKey": {
+              "type": "string",
+              "minLength": 1
+            },
+            "batch": {
+              "type": "string"
+            },
+            "sourceRef": {
+              "type": "string",
+              "minLength": 1
+            },
+            "purpose": {
+              "type": "string",
+              "minLength": 1
+            },
+            "operationKey": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "taskId",
+            "artifactKey",
+            "batch",
+            "sourceRef",
+            "purpose",
+            "operationKey"
+          ],
+          "additionalProperties": false
+        },
+        "envelopeFieldsProvidedByServer": [
+          "contractVersion",
+          "requestId",
+          "bindingRef",
+          "projectScope(binding)",
+          "actions(binding)"
+        ],
+        "envelopeFieldsExtractedFromToolArgs": [
+          "operationKey"
+        ]
+      },
+      {
+        "name": "object_register",
+        "c04Operation": "object.register",
+        "requiredAction": "workspace.write",
+        "authorizationCategory": "daily_write",
+        "supportsSessionGrant": true,
+        "perTimeApproval": false,
+        "mcpInputSchema": {
+          "type": "object",
+          "properties": {
+            "projectScope": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "Resource",
+                "Verification",
+                "Handover",
+                "Experience"
+              ]
+            },
+            "objectKey": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sourceRef": {
+              "type": "string",
+              "minLength": 1
+            },
+            "attributes": {
+              "type": "object"
+            },
+            "operationKey": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "projectScope",
+            "type",
+            "objectKey",
+            "sourceRef",
+            "attributes",
+            "operationKey"
+          ],
+          "additionalProperties": false
+        },
+        "envelopeFieldsProvidedByServer": [
+          "contractVersion",
+          "requestId",
+          "bindingRef",
+          "projectScope(binding)",
+          "actions(binding)"
+        ],
+        "envelopeFieldsExtractedFromToolArgs": [
+          "operationKey"
+        ]
+      },
+      {
+        "name": "relation_add",
+        "c04Operation": "relation.add",
+        "requiredAction": "workspace.write",
+        "authorizationCategory": "daily_write",
+        "supportsSessionGrant": true,
+        "perTimeApproval": false,
+        "mcpInputSchema": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "object",
+              "required": [
+                "type",
+                "id",
+                "revision"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "additionalProperties": false
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "used",
+                "candidate",
+                "supersedes",
+                "delivered",
+                "verified-by",
+                "handed-over",
+                "informed"
+              ]
+            },
+            "to": {
+              "type": "object",
+              "required": [
+                "type",
+                "id",
+                "revision"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "additionalProperties": false
+            },
+            "basisRef": {
+              "type": "string",
+              "minLength": 1
+            },
+            "operationKey": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "from",
+            "kind",
+            "to",
+            "basisRef",
+            "operationKey"
+          ],
+          "additionalProperties": false
+        },
+        "envelopeFieldsProvidedByServer": [
+          "contractVersion",
+          "requestId",
+          "bindingRef",
+          "projectScope(binding)",
+          "actions(binding)"
+        ],
+        "envelopeFieldsExtractedFromToolArgs": [
+          "operationKey"
+        ]
+      },
+      {
+        "name": "revision_record",
+        "c04Operation": "revision.record",
+        "requiredAction": "workspace.write",
+        "authorizationCategory": "daily_write",
+        "supportsSessionGrant": true,
+        "perTimeApproval": false,
+        "mcpInputSchema": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "object",
+              "required": [
+                "type",
+                "id",
+                "revision"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "additionalProperties": false
+            },
+            "replacementRef": {
+              "type": "string",
+              "minLength": 1
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            },
+            "attributes": {
+              "type": "object"
+            },
+            "operationKey": {
+              "type": "string",
+              "minLength": 1
+            },
+            "expectedRevision": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "target",
+            "replacementRef",
+            "reason",
+            "operationKey",
+            "expectedRevision"
+          ],
+          "additionalProperties": false
+        },
+        "envelopeFieldsProvidedByServer": [
+          "contractVersion",
+          "requestId",
+          "bindingRef",
+          "projectScope(binding)",
+          "actions(binding)"
+        ],
+        "envelopeFieldsExtractedFromToolArgs": [
+          "operationKey",
+          "expectedRevision"
+        ]
+      },
+      {
+        "name": "workspace_init",
+        "c04Operation": "workspace.init",
+        "requiredAction": "workspace.write",
+        "authorizationCategory": "one_time_init",
+        "supportsSessionGrant": false,
+        "perTimeApproval": true,
+        "mcpInputSchema": {
+          "type": "object",
+          "properties": {
+            "layoutVersion": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "operationKey": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "operationKey"
+          ],
+          "additionalProperties": false
+        },
+        "envelopeFieldsProvidedByServer": [
+          "contractVersion",
+          "requestId",
+          "bindingRef",
+          "projectScope(binding)",
+          "actions(binding)"
+        ],
+        "envelopeFieldsExtractedFromToolArgs": [
+          "operationKey"
+        ]
       }
     ],
-    "readScopeBoundary": "workspace.read 在本阶段只用于 workspace_inspect；data.writable 仅表示底层文件系统可写状态，不代表允许写入。其他 31 项 C04 声明操作不通过本 MCP 暴露，普通 CLI 默认 SCOPE_DENIED 不变。",
+    "readScopeBoundary": "MCP 精确暴露 12 项业务工具（6 只读 + 5 日常工程写入 + 1 一次性初始化），不暴露其余 20 项 C04 声明操作，也不提供通用 C04/命令/SQL 入口。L0 普通本地能力（plugin.doctor、verify.*、build.list/inspect）继续按原机制在包内/CLI 使用，不包装成 MCP 工具。普通 CLI 无可信绑定时继续一律 SCOPE_DENIED（exit 3）。",
     "trustedApprovalMechanism": {
       "source": "MCP 服务端进程亲自 spawn 的固定绝对路径 /usr/bin/osascript 原生模态对话框（display dialog，默认/取消按钮均为‘拒绝’，120 秒超时）",
       "channel": "服务端直接读取其子进程 stdout 管道并严格核验 button returned:同意只读 且 gave up:false；不走工具参数、环境变量、策略文件或模型自然语言",
-      "policyConstruction": "批准前仅读取目录 lstat/realpath/目录名，绝不读取 .sfde/workspace.json；用户点击同意只读后服务端才读取身份文件，记录完整身份绑定（realRoot + initialized + enterpriseRef + workspaceId），allowedRoots 固定单根 realpath，actions 硬编码 [workspace.read]，仅在内存 ApprovalContextStore 中写入并每次调用临时建立 HostBindingBroker binding 用完即撤销",
+      "policyConstruction": "批准前只读目录 lstat/realpath/目录名，绝不读取 .sfde/workspace.json；原生确认通过后服务端读取身份元数据并核验 stat 元数据未变，按预设 GRANT_PRESET_SPECS 固定写入 approvedOperations（C04 业务操作名列表）与 actions（inspect_only/history_read 仅 workspace.read；project_write 为 workspace.read+workspace.write），actions 与 approvedOperations 不可由 socket 或模型字段注入；每次工具调用临时创建 HostBindingBroker 绑定且 actions 只含该次 C04 调用所需单一动作、projectScope 与批准项目一致，用完 finally 立即 revoke",
       "controlEntry": "tools/mcp-control.mjs（status/approve/revoke/list）经 /tmp/sfde-mcp-control-<uid>（0700 目录，避免深 TMPDIR 超 macOS sun_path 104 上限）下单实例 Unix socket 通信：approve 仅触发服务端弹原生框（夹带任何授权字段均被忽略），revoke 仅收缩权限；所有授权状态只在内存中，stdin EOF 立即退出并清理 socket 与对话框子进程",
       "contextIsolation": "业务与控制统一使用 knownContextKeys（来自真实 tools/call 的 contextKey）。status/approve/switch/revoke 作用于唯一解析目标或显式 --context；多上下文未指定时 status 列出各上下文独立状态、approve/switch 明确拒绝（CONTEXT_REQUIRED）而非误操作别的上下文；revoke 默认撤销该实例全部上下文并复查确认后返回结果",
       "remainingBoundary": "本机委托授权不证明企业身份/企业集中授权；不防拥有相同 OS 用户权限的其他进程绕过 MCP 直接读写磁盘文件；对具备 macOS Accessibility 权限的本地进程合成按键的强对抗不在本阶段承诺范围内。",
       "identityBindingCheck": "在授权复用前、切换生效节点及 C04 结果交付前核验 realRoot/initialized/enterpriseRef/workspaceId；同企业不同 workspaceId 替换、空目录被初始化或身份不可核验即撤销内存旧授权并返回 blocked/SCOPE_DENIED/exitCode:3/data:null",
       "requestEpoch": "按 contextKey 维护单调递增请求代次 epoch；撤销、切换或新批准请求使旧代次立即失效。授权提交与失败状态记录均在 store 内原子核验 epoch 后才生效，迟到拒绝/异常不污染新授权；in-flight 清理只清理自身引用",
-      "controlTruthfulness": "mcp-control.mjs 区分 transportOk 与业务结果；查询失败显示状态未知、撤销未经服务端复核确认不报成功；文本、JSON(ok/partialFailure) 与退出码一致；控制不可达时提示结束 MCP 进程或禁用插件清空内存授权的兜底路径"
+      "controlTruthfulness": "mcp-control.mjs 区分 transportOk 与业务结果；查询失败显示状态未知、撤销未经服务端复核确认不报成功；文本、JSON(ok/partialFailure) 与退出码一致；控制不可达时提示结束 MCP 进程或禁用插件清空内存授权的兜底路径",
+      "presets": {
+        "inspect_only": {
+          "c04Operations": [
+            "workspace.inspect"
+          ],
+          "actions": [
+            "workspace.read"
+          ],
+          "projectScopeRule": "默认 *（仅用于 workspace.inspect，不涉及项目内历史记录）",
+          "button": "同意只读"
+        },
+        "history_read": {
+          "c04Operations": [
+            "workspace.inspect",
+            "task.find",
+            "artifact.find",
+            "object.find",
+            "trace.show",
+            "impact.show"
+          ],
+          "actions": [
+            "workspace.read"
+          ],
+          "projectScopeRule": "必须经 --project 显式指定（或显式 --project '*'），否则拒绝发起弹窗且不改动原有授权",
+          "button": "同意只读"
+        },
+        "project_write": {
+          "c04Operations": [
+            "workspace.inspect",
+            "task.find",
+            "artifact.find",
+            "object.find",
+            "trace.show",
+            "impact.show",
+            "task.register",
+            "artifact.register",
+            "object.register",
+            "relation.add",
+            "revision.record"
+          ],
+          "actions": [
+            "workspace.read",
+            "workspace.write"
+          ],
+          "projectScopeRule": "必须经 --project 显式指定（或显式 --project '*'），原生框分别列出只读与写入清单",
+          "button": "同意读写"
+        },
+        "one_time_init": {
+          "c04Operations": [
+            "workspace.init"
+          ],
+          "actions": [],
+          "projectScopeRule": "独立一次性令牌（claim 后移入执行态）：绑定目录 realRoot 及目录 inode、目标企业标识、原初始化状态与 workspaceId（已初始化时）及最长 15 分钟 TTL；请求一开始处理（含预检前）即消费独占，预检/执行失败均不复用；仅一次初始化执行资格，不改变持续会话授权目标；switch --preset init 在 CLI 与服务端均拒绝（INVALID_SWITCH_PRESET）",
+          "button": "同意初始化"
+        }
+      },
+      "lazyPromptRule": "仅 workspace_inspect 在无授权且状态为 none/cooldown 且可自动弹窗时按 inspect_only 触发懒弹窗（保持 EXT-01 体验）；历史查询、日常写入与 workspace_init 在无授权或已有授权不含该操作时直接 SCOPE_DENIED，绝不自动弹窗扩大权限",
+      "writeConsistency": "写入三阶段+目标身份核验：执行前核授权与身份文件；获得写锁后、打开实际 SQLite 句柄后（BEGIN 前后）、COMMIT 前通过 store.ts 的 AsyncLocalStorage 提交边界钩子核验 isGrantStillCurrent、磁盘身份绑定以及该 db 句柄内 workspace_meta 的 enterprise_ref 与 workspace_id（不符即 ROLLBACK 并使错误目标授权失效）；提交后返回前再核授权、身份文件及磁盘 DB workspace_meta。writeOutcome.committed=false 表示未提交或已回滚；committed=true 且返回被拦截表示已提交事实保留但未交付受保护 data；提交状态无法确认时如实说明未确认。",
+      "mcpToolBindingCheck": "同时核验：会话 grant 有效 -> grant.approvedOperations 包含目标 C04 业务操作 -> grant.actions 包含所需底层动作 -> 模型 projectScope 不超出批准 projectScope -> 磁盘身份绑定一致 -> 本次临时 broker binding 只带单一 requiredAction。防止 workspace.inspect/task.find/handoff.inspect 同为 workspace.read 或 task.register/workspace.init 同为 workspace.write 而混淆开放范围",
+      "initVsSwitchSemantics": {
+        "approve_init": "仅建立单次初始化批准，不切换也不授予持续读写目标；CLI 与状态文本明确展示当前持续授权目标保持不变",
+        "switch_init": "禁止：CLI 与 MCP 服务端均在弹窗/改 epoch 前拒绝并返回 INVALID_SWITCH_PRESET",
+        "switch_history_or_write": "用户原生确认后替换当前持续查阅或读写范围；取消/拒绝/失效保持原有效授权"
+      },
+      "oneTimeInitLifecycle": "批准提交时即记录目录 dev/ino；claimInitApproval 在任何预检/IO 前原子认领（移出可取池并置 consumed），进入 activeInitExecutions 独立记录撤销态；TTL（store.nowFn 时钟）、批准时目标目录 dev/ino、身份文件 workspaceId/enterpriseRef/initialized 在获锁后、创建临时库后、发布身份文件前、发布数据库前逐边界核验；完成后 releaseInitExecution。invalidateInitApproval 仅作废一次性令牌不影响持续 grant；revokeContext/invalidateContextGrant/revokeProcess 同时终止持续授权与一次性令牌（含已认领执行）。发布前失败按 runWorkspaceInit 既有所有权清理本次临时文件，不删非本次文件。",
+      "initPublishBoundaries": "ops-core.ts runWorkspaceInit 在 runCommitBoundaryCheck 钩子点（init_before_identity_publish / init_before_db_publish / init_before_idempotent_result）核验当前身份文件属于本次生成的 workspaceId 后执行发布，发布成功后 runCommitBoundaryMarkCommitted；适配层结果交付前核对 readIdentityBinding 的 enterpriseRef/workspaceId 与 C04 返回 workspaceId 一致且实际磁盘 DB 的 workspace_meta 与批准企业及本次 workspaceId 一致、令牌未撤销未过期，不一致则隐藏身份与 data 并返回 writeOutcome.committed:true（不删除已提交工作空间）。"
     },
     "installation": {
       "verifiedMethod": "解压后的插件目录安装（Qoder CLI plugins install <插件目录> 或扩展管理导入目录）",
       "zipRule": "ZIP 必须先解压并确保根部直接含 .qoder-plugin/plugin.json 与 .mcp.json；Qoder CLI plugins install <zip> 实测报 Not a directory",
       "desktopZipImport": "NOT_PROVED",
       "nodeRequirement": ">=24.21.0"
-    }
+    },
+    "readScopeNote": "data.writable 为底层文件系统可写状态描述，不等于授权写入；写入权限由具体获批业务操作（approvedOperations）与本次 broker binding actions（单动作最小授予）共同决定。"
   }
 }

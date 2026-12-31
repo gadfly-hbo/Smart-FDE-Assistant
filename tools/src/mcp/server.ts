@@ -10,6 +10,9 @@ import {
   ApprovalContextStore,
   DEFAULT_DENIAL_COOLDOWN_MS,
   DEFAULT_GRANT_TTL_MS,
+  GRANT_PRESET_SPECS,
+  normalizePresetName,
+  type GrantPresetName,
 } from "../approval/context.ts";
 import {
   identityBindingMatches,
@@ -23,7 +26,7 @@ import {
   type ChooseFolderRunner,
   type DialogRunner,
 } from "../approval/native-dialog.ts";
-import { WORKSPACE_INSPECT_TOOL, blockedEnvelope, runAuthorizedWorkspaceInspect, wrapMcpEnvelope } from "./tool-adapter.ts";
+import { blockedEnvelope, buildMcpToolDefinitions, findMcpOperationSpec, runAuthorizedMcpOperation, wrapMcpEnvelope } from "./tool-adapter.ts";
 
 export function defaultControlDir(): string {
   const uid = typeof process.getuid === "function" ? process.getuid() : 0;
@@ -60,6 +63,8 @@ interface ApprovalAttemptOutcome {
   reason: string;
   committedRoot?: string;
   committedGrantId?: string;
+  committedInitId?: string;
+  committedPreset?: GrantPresetName;
 }
 
 export class WorkspaceMcpServer {
@@ -112,13 +117,13 @@ export class WorkspaceMcpServer {
     };
   }
 
-  private toCommitFields(binding: NonNullable<ReturnType<typeof readIdentityBinding>["binding"]>, info: CandidateInputInfo, enterpriseHint: string | undefined, nonce: string) {
+  private toCommitFields(binding: NonNullable<ReturnType<typeof readIdentityBinding>["binding"]>, info: CandidateInputInfo, enterpriseHint: string | undefined, nonce: string, projectScope: string) {
     const enterpriseRef = binding.initialized
       ? (binding.enterpriseRef as string)
       : (enterpriseHint && enterpriseHint.trim() ? enterpriseHint.trim() : info.candidateLabel || info.workspaceName || "candidate-uninitialized");
     return {
       enterpriseRef,
-      projectScope: info.projectScope,
+      projectScope,
       allowedRootReal: info.realRoot,
       approvalNonce: nonce,
       identityInitialized: binding.initialized,
@@ -127,19 +132,38 @@ export class WorkspaceMcpServer {
   }
 
   /** R01: every completion path checks request epoch; stale requests never commit or mutate failure/denial state. */
-  private async runDialogApprovalFlow(contextKey: string, candidateInput: CandidateInputInfo, epoch: number, enterpriseHint?: string): Promise<ApprovalAttemptOutcome> {
+  private async runDialogApprovalFlow(
+    contextKey: string,
+    candidateInput: CandidateInputInfo,
+    epoch: number,
+    enterpriseHint?: string,
+    preset: GrantPresetName = "inspect_only",
+    explicitProjectScope?: string,
+  ): Promise<ApprovalAttemptOutcome> {
+    const presetSpec = GRANT_PRESET_SPECS[preset];
     let candidate = candidateInput;
     for (let attempt = 0; attempt < 3; attempt++) {
       if (!this.isEpochLive(contextKey, epoch)) return { committed: false, reason: "superseded" };
       const nonce = randomBytes(4).toString("hex");
+      const targetProjectScope = explicitProjectScope ?? (candidate.projectScope || "*");
+      const initTtlMs = Math.min(this.store.ttlMs, 15 * 60 * 1000);
       const dialogInput: ApprovalDialogInput = {
         candidateLabel: candidate.candidateLabel,
-        projectScope: candidate.projectScope,
+        projectScope: targetProjectScope,
         workspaceName: candidate.workspaceName,
         workspaceRootReal: candidate.realRoot,
-        actions: ["workspace.read"],
-        ttlMinutes: Math.max(1, Math.round(this.store.ttlMs / 60000)),
+        actions: preset === "one_time_init" ? ["workspace.write"] : [...presetSpec.actions],
+        ttlMinutes: preset === "one_time_init" ? Math.max(1, Math.round(initTtlMs / 60000)) : Math.max(1, Math.round(this.store.ttlMs / 60000)),
+        projectScopeExplicitAll: explicitProjectScope === "*",
         nonce,
+        preset,
+        presetLabel: presetSpec.label,
+        approvedOperations: [...presetSpec.approvedOperations],
+        readOperations: [...presetSpec.readOperations],
+        writeOperations: [...presetSpec.writeOperations],
+        enterpriseRefPreview: enterpriseHint && enterpriseHint.trim() ? enterpriseHint.trim() : candidate.candidateLabel,
+        oneTimeInit: preset === "one_time_init",
+        confirmButtonLabel: presetSpec.confirmButtonLabel,
       };
       let outcome: Awaited<ReturnType<DialogRunner>>;
       try {
@@ -147,7 +171,6 @@ export class WorkspaceMcpServer {
       } catch (err) {
         outcome = { kind: "error", detail: String((err as Error)?.message ?? err).slice(0, 120) };
       }
-      // Delayed approve/deny/timeout/error after revoke or newer request must be inert (R01).
       if (!this.isEpochLive(contextKey, epoch)) return { committed: false, reason: "superseded" };
 
       if (outcome.kind === "choose_other") {
@@ -173,24 +196,51 @@ export class WorkspaceMcpServer {
         return { committed: false, reason: outcome.kind };
       }
 
-      // R02/PATCH-01: lstat version metadata (mtimeNs/ctimeNs/size/ino/dev) pre-check before reading content.
       if (statIdentityVersionMeta(candidate.realRoot) !== candidate.idVersionMeta) {
         this.store.recordApprovalFailure(contextKey, epoch, "error");
         return { committed: false, reason: "identity_version_changed_during_dialog" };
       }
 
-      // R02: identity file content is read ONLY here, AFTER explicit native user consent covering identity read.
       const idRes = readIdentityBinding(candidate.realRoot);
       if (!this.isEpochLive(contextKey, epoch)) return { committed: false, reason: "superseded" };
       if (!idRes.ok || !idRes.binding) {
         this.store.recordApprovalFailure(contextKey, epoch, "error");
         return { committed: false, reason: "identity_unverified" };
       }
-      const fields = this.toCommitFields(idRes.binding, candidate, enterpriseHint, nonce);
+
+      if (preset === "one_time_init") {
+        const fields = this.toCommitFields(idRes.binding, candidate, enterpriseHint, nonce, targetProjectScope);
+        const token = this.store.commitUserApprovedInit(contextKey, epoch, {
+          realRoot: fields.allowedRootReal,
+          enterpriseRef: fields.enterpriseRef,
+          projectScope: fields.projectScope,
+          identityInitialized: fields.identityInitialized,
+          workspaceId: fields.workspaceId,
+          approvalNonce: fields.approvalNonce,
+          requestEpoch: epoch,
+          ttlMs: initTtlMs,
+        });
+        if (!token) return { committed: false, reason: "superseded" };
+        const recheckInit = readIdentityBinding(candidate.realRoot);
+        if (!this.isEpochLive(contextKey, epoch)
+          || statIdentityVersionMeta(candidate.realRoot) !== candidate.idVersionMeta
+          || !recheckInit.ok
+          || !identityBindingMatches({
+            realRoot: fields.allowedRootReal,
+            initialized: fields.identityInitialized,
+            enterpriseRef: fields.identityInitialized ? fields.enterpriseRef : null,
+            workspaceId: fields.identityInitialized ? fields.workspaceId : null,
+          }, recheckInit.binding)) {
+          this.store.consumeInitApproval(contextKey, token.initApprovalId);
+          return { committed: false, reason: "identity_changed_on_commit" };
+        }
+        return { committed: true, reason: "approved", committedRoot: fields.allowedRootReal, committedInitId: token.initApprovalId, committedPreset: preset };
+      }
+
+      const fields = { ...this.toCommitFields(idRes.binding, candidate, enterpriseHint, nonce, targetProjectScope), preset };
       const committed = this.store.commitUserApprovedGrant(contextKey, epoch, fields);
       if (!committed) return { committed: false, reason: "superseded" };
 
-      // R02 checkpoint: verify bound identity and inode unchanged at grant establishment.
       const recheckId = readIdentityBinding(candidate.realRoot);
       if (!this.isEpochLive(contextKey, epoch)
         || statIdentityVersionMeta(candidate.realRoot) !== candidate.idVersionMeta
@@ -204,7 +254,7 @@ export class WorkspaceMcpServer {
         if (this.store.isRequestCurrent(contextKey, epoch)) this.store.invalidateContextGrant(contextKey);
         return { committed: false, reason: "identity_changed_on_commit" };
       }
-      return { committed: true, reason: "approved", committedRoot: fields.allowedRootReal, committedGrantId: committed.grantId };
+      return { committed: true, reason: "approved", committedRoot: fields.allowedRootReal, committedGrantId: committed.grantId, committedPreset: committed.preset };
     }
     if (this.isEpochLive(contextKey, epoch)) this.store.recordApprovalFailure(contextKey, epoch, "timeout");
     return { committed: false, reason: "too_many_attempts" };
@@ -221,7 +271,7 @@ export class WorkspaceMcpServer {
         if (this.store.isRequestCurrent(contextKey, epoch)) this.store.recordApprovalFailure(contextKey, epoch, "error");
         return { committed: false, reason: "invalid_candidate" };
       }
-      return this.runDialogApprovalFlow(contextKey, this.candidateInfoFromInspection(cand), epoch, undefined);
+      return this.runDialogApprovalFlow(contextKey, this.candidateInfoFromInspection(cand), epoch, undefined, "inspect_only");
     })();
     const entry = { epoch, promise: p };
     this.inflightLazy.set(contextKey, entry);
@@ -279,12 +329,21 @@ export class WorkspaceMcpServer {
         revokedScope: target ?? "all_contexts_in_instance",
         status: target ? this.verifiedStatusFor(target) : undefined,
         contexts: target ? undefined : this.store.knownContexts().map((ck) => this.store.publicStatus(ck)),
-        message: verified ? "已确认撤销目标范围的只读授权" : "撤销后复核发现仍存在有效授权，撤销未确认",
+        message: verified ? "已确认撤销目标范围的授权" : "撤销后复核发现仍存在有效授权，撤销未确认",
       };
     }
 
     if (cmd === "approve" || cmd === "switch") {
-      // R03: explicit context required when multiple business contexts exist; never silently act on another context.
+      // R04: switch --preset init is semantically invalid — reject in server BEFORE touching epoch, dialog, tokens or existing grants.
+      if (cmd === "switch" && normalizePresetName(raw.preset) === "one_time_init") {
+        const curTarget = this.store.resolveControlTargetContext(explicitCtx);
+        const curSt = curTarget ? this.verifiedStatusFor(curTarget) : null;
+        return {
+          ok: false, approved: false, initApproved: false, code: "INVALID_SWITCH_PRESET", pid: this.pid,
+          status: curSt ?? undefined,
+          message: "初始化是独立的一次性批准，不支持 switch --preset init 切换持续工作范围。请改用 switch --preset history-read 或 switch --preset write 切换持续查阅/读写目标，或改用 approve --preset init 单独批准初始化（不会改变当前持续读写目标）。",
+        };
+      }
       const targetCk = this.store.resolveControlTargetContext(explicitCtx);
       if (!targetCk) {
         return {
@@ -293,18 +352,34 @@ export class WorkspaceMcpServer {
           message: "当前实例存在多个会话上下文，请加 --context <contextKey或sessionId> 指定目标会话（可先用 status 查看）",
         };
       }
-      // Control entry only triggers native dialog on server; socket fields for scope/grant/approved are never trusted.
+      // Control entry only selects which native dialog preset to show. Socket fields never directly grant permissions.
+      const preset = normalizePresetName(raw.preset);
+      if (!preset) {
+        return {
+          ok: false, approved: false, code: "INVALID_PRESET", pid: this.pid, contextKey: targetCk,
+          status: this.verifiedStatusFor(targetCk),
+          message: "不支持的 preset；可选 inspect（仅检查）/ history-read（历史查阅）/ write（项目日常写入）/ init（一次性初始化）",
+        };
+      }
+      const presetSpec = GRANT_PRESET_SPECS[preset];
+      const psText = typeof raw.projectScope === "string" ? raw.projectScope.trim() : "";
+      const explicitProjectScope = psText ? psText : undefined;
+      if (presetSpec.requiresProjectScope && !explicitProjectScope) {
+        return {
+          ok: false, approved: false, code: "PROJECT_SCOPE_REQUIRED", pid: this.pid, contextKey: targetCk,
+          status: this.verifiedStatusFor(targetCk),
+          message: "该授权类别必须明确项目范围：请通过 --project <项目范围> 指定（如确需整个工作空间全部项目，须显式指定 --project '*' 并在原生确认框核对）",
+        };
+      }
       const candidateRoot: string | null = typeof raw.candidateRoot === "string" && raw.candidateRoot.trim() ? raw.candidateRoot.trim() : null;
       const enterpriseHint = typeof raw.enterpriseHint === "string" ? raw.enterpriseHint : undefined;
       const epoch = this.store.beginApprovalRequest(targetCk);
-      // Invalidate pending lazy promise entry for this target (its epoch is now superseded).
       this.inflightLazy.delete(targetCk);
 
       let cand;
       if (candidateRoot) {
         cand = inspectCandidateWorkspace(candidateRoot, enterpriseHint);
       } else {
-        // Choose folder prompt also requires current epoch to still be live (revoke during folder picker cancels).
         let chosen: Awaited<ReturnType<ChooseFolderRunner>>;
         try { chosen = await this.chooseFolderRunner(this.sessionCwd); }
         catch { chosen = { canceled: true }; }
@@ -324,21 +399,33 @@ export class WorkspaceMcpServer {
         this.store.recordApprovalFailure(targetCk, epoch, "error");
         return { ok: false, approved: false, pid: this.pid, status: this.verifiedStatusFor(targetCk), message: cand.message ?? "候选目录不可用，未建立授权" };
       }
-      const outcome = await this.runDialogApprovalFlow(targetCk, this.candidateInfoFromInspection(cand), epoch, enterpriseHint);
+      const outcome = await this.runDialogApprovalFlow(targetCk, this.candidateInfoFromInspection(cand), epoch, enterpriseHint, preset, explicitProjectScope);
       const st = this.verifiedStatusFor(targetCk);
-      // PATCH-03: judge by the final user-confirmed root and the exact committed grant of THIS valid request epoch.
+
+      if (preset === "one_time_init") {
+        const tok = outcome.committed ? this.store.getActiveInitApproval(targetCk) : null;
+        const okInit = Boolean(outcome.committed && tok && outcome.committedInitId && tok.initApprovalId === outcome.committedInitId);
+        const msgInit = okInit
+          ? "已确认一次性工作空间初始化批准（仅限本次目标目录单次 workspace.init；当前持续会话读写目标未切换，也未授予持续读写权限）"
+          : outcome.reason === "superseded"
+            ? "本次初始化批准申请已被更新的撤销或批准请求取代，未写入批准"
+            : "未获得用户对本次初始化的原生确认（或身份核验未通过），未建立初始化批准";
+        return { ok: okInit, approved: okInit, initApproved: okInit, oneTimeInit: true, persistentTarget: st.state === "active" ? (st.allowedRoot ?? null) : null, pid: this.pid, code: okInit ? "OK" : (outcome.reason === "superseded" ? "SUPERSEDED" : "NOT_APPROVED"), contextKey: targetCk, status: st, message: msgInit };
+      }
+
       const grant = outcome.committed ? this.store.getActiveGrant(targetCk) : null;
       const ok = Boolean(
-        outcome.committed && grant && outcome.committedRoot && outcome.committedGrantId &&
-        grant.grantId === outcome.committedGrantId && st.state === "active" &&
-        grant.allowedRoots[0] === outcome.committedRoot && st.allowedRoot === outcome.committedRoot,
+        outcome.committed && grant && outcome.committedGrantId && outcome.committedRoot &&
+        grant.grantId === outcome.committedGrantId && grant.preset === preset && st.state === "active" &&
+        grant.allowedRoots[0] === outcome.committedRoot && st.allowedRoot === outcome.committedRoot &&
+        grant.projectScope === (explicitProjectScope ?? grant.projectScope),
       );
       const message = ok
-        ? (cmd === "switch" ? "已确认切换并建立目标工作空间只读授权" : "已在原生对话框确认只读授权")
+        ? (cmd === "switch" ? "已确认切换并建立目标工作空间授权" : `已确认建立授权：${presetSpec.label}`)
         : outcome.reason === "superseded"
           ? "本次授权申请已被更新的撤销或批准请求取代，未写入授权"
-          : "未获得用户原生确认（或身份核验未通过），未建立或更新授权";
-      return { ok, approved: ok, pid: this.pid, code: ok ? "OK" : (outcome.reason === "superseded" ? "SUPERSEDED" : "NOT_APPROVED"), contextKey: targetCk, status: st, message };
+          : "未获得用户原生确认（或身份核验未通过），未建立或更新授权；原有仍合法有效的授权未被改动";
+      return { ok, approved: ok, pid: this.pid, code: ok ? "OK" : (outcome.reason === "superseded" ? "SUPERSEDED" : "NOT_APPROVED"), preset, contextKey: targetCk, status: st, message };
     }
 
     return { ok: false, message: "不支持的授权控制命令" };
@@ -357,35 +444,35 @@ export class WorkspaceMcpServer {
       };
     }
     if (msg.method === "ping") return { jsonrpc: "2.0", id: msg.id, result: {} };
-    if (msg.method === "tools/list") return { jsonrpc: "2.0", id: msg.id, result: { tools: [WORKSPACE_INSPECT_TOOL] } };
+    if (msg.method === "tools/list") return { jsonrpc: "2.0", id: msg.id, result: { tools: buildMcpToolDefinitions(this.registry) } };
     if (msg.method === "tools/call") {
       const name = msg.params?.name;
       const args = msg.params?.arguments;
-      if (name !== "workspace_inspect") {
-        return { jsonrpc: "2.0", id: msg.id, result: wrapMcpEnvelope(blockedEnvelope("INVALID_INPUT", "本阶段仅开放 workspace_inspect 只读工具"), 3, true) };
+      const spec = findMcpOperationSpec(name);
+      if (!spec) {
+        return { jsonrpc: "2.0", id: msg.id, result: wrapMcpEnvelope(blockedEnvelope("INVALID_INPUT", "本 MCP 仅暴露 12 项既定工作空间工具；备份、恢复、迁移、交接等操作未开放，也不提供通用任意操作入口", typeof name === "string" ? name : "mcp.unknown"), 3, true, typeof name === "string" ? name : "mcp.unknown", null) };
       }
       const isPlain = Boolean(args && typeof args === "object" && !Array.isArray(args));
-      if (!isPlain || Object.keys(args).length !== 0) {
-        return { jsonrpc: "2.0", id: msg.id, result: wrapMcpEnvelope(blockedEnvelope("INVALID_INPUT", "workspace_inspect 只接受空对象 {}，禁止参数携带目录、企业、权限或身份字段"), 3, true) };
+      if (!isPlain) {
+        return { jsonrpc: "2.0", id: msg.id, result: wrapMcpEnvelope(blockedEnvelope("INVALID_INPUT", "工具参数必须为 JSON 对象", spec.c04Operation), 3, true, spec.c04Operation, null) };
       }
       const contextKey = this.store.contextKeyForMeta(msg.params?._meta);
-      let result = await runAuthorizedWorkspaceInspect({
-        contextKey, store: this.store, registry: this.registry, packageRoot: this.packageRoot,
+      let result = await runAuthorizedMcpOperation({
+        mcpName: spec.mcpName, args, contextKey, store: this.store, registry: this.registry, packageRoot: this.packageRoot,
       });
-      if (result.isError && !this.stopped) {
+      if (spec.mcpName === "workspace_inspect" && Object.keys(args).length === 0 && result.isError && !this.stopped) {
         const parsed = JSON.parse(result.content[0].text);
         const code = parsed?.issues?.[0]?.code;
         const noGrantState = this.verifiedStatusFor(contextKey).state;
         if (code === "SCOPE_DENIED" && (noGrantState === "none" || noGrantState === "cooldown") && this.store.canAutoPrompt(contextKey)) {
           const attempt = await this.ensureGrantViaDialog(contextKey);
           if (attempt.committed) {
-            result = await runAuthorizedWorkspaceInspect({
-              contextKey, store: this.store, registry: this.registry, packageRoot: this.packageRoot,
+            result = await runAuthorizedMcpOperation({
+              mcpName: spec.mcpName, args, contextKey, store: this.store, registry: this.registry, packageRoot: this.packageRoot,
             });
           } else {
-            // If superseded by another request/revoke, reflect current verified status reason without overriding state.
             const reason = attempt.reason === "superseded" ? "本次批准请求已被更新的授权或撤销操作取代，当前未获得本调用可用授权" : this.store.denialReason(contextKey);
-            result = wrapMcpEnvelope(blockedEnvelope("SCOPE_DENIED", reason), 3, true);
+            result = wrapMcpEnvelope(blockedEnvelope("SCOPE_DENIED", reason, spec.c04Operation), 3, true, spec.c04Operation, null);
           }
         }
       }

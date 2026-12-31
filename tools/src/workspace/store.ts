@@ -161,11 +161,42 @@ async function acquireFileLockOnly(rootReal: string, scope: string, opts: { time
  * Independent concurrent operations in the same process do not share an ALS scope and therefore
  * serialize on the cross-process lock file (avoids S24 false reentrancy).
  */
+export interface CommitBoundaryCheckInfo {
+  db?: any;
+  stage?: string;
+  workspaceId?: string;
+}
+
+export interface CommitBoundaryHooks {
+  check: (info?: CommitBoundaryCheckInfo) => void;
+  markCommitted?: () => void;
+}
+
+const commitBoundaryAls = new AsyncLocalStorage<CommitBoundaryHooks>();
+
+/** Bind an authorization/commit guard to the current async operation chain (e.g. MCP adapter -> C04 -> transaction). */
+export function runWithCommitBoundary<T>(hooks: CommitBoundaryHooks, fn: () => Promise<T> | T): Promise<T> {
+  return commitBoundaryAls.run(hooks, async () => fn());
+}
+
+/** Invoke the active commit-boundary guard (if any) at an explicit lifecycle boundary inside the current async chain. */
+export function runCommitBoundaryCheck(stage?: string, extra?: { workspaceId?: string }): void {
+  commitBoundaryAls.getStore()?.check({ stage, ...(extra ?? {}) });
+}
+
+export function runCommitBoundaryMarkCommitted(): void {
+  commitBoundaryAls.getStore()?.markCommitted?.();
+}
+
 export async function withWorkspaceLock<T>(rootReal: string, scope: string, fn: () => Promise<T> | T, opts: { timeoutMs?: number; staleMs?: number } = {}): Promise<T> {
   const current = lockAls.getStore();
-  if (current && current.rootReal === rootReal) return fn();
+  if (current && current.rootReal === rootReal) {
+    commitBoundaryAls.getStore()?.check({ stage: "lock_acquired" });
+    return fn();
+  }
   const handle = await acquireFileLockOnly(rootReal, scope, opts);
   try {
+    commitBoundaryAls.getStore()?.check({ stage: "lock_acquired" });
     return await lockAls.run({ rootReal }, fn);
   } finally {
     handle.release();
@@ -197,15 +228,23 @@ function releaseManualLock(rootReal: string): void {
 export async function withinWriteTransaction<T>(sqlite: SqliteModule, rootReal: string, fn: (db: any) => Promise<T> | T): Promise<T> {
   return withWorkspaceLock(rootReal, "workspace.write", async () => {
     const dbPath = `${rootReal}/.sfde/workspace.sqlite`;
+    if (!existsSync(dbPath)) {
+      throw new WorkspaceIssueError("blocked", ISSUE_CODES.SCOPE_DENIED, "workspace", "工作空间数据库文件不存在或已消失，拒绝新建空库并终止写入");
+    }
     const db = new sqlite.DatabaseSync(dbPath);
     let began = false;
     try {
+      const cg = commitBoundaryAls.getStore();
+      cg?.check({ db, stage: "db_opened" });
       db.exec("PRAGMA busy_timeout = 8000");
       db.exec("BEGIN IMMEDIATE");
       began = true;
+      cg?.check({ db, stage: "tx_begun" });
       const out = await fn(db);
+      cg?.check({ db, stage: "before_commit" });
       db.exec("COMMIT");
       began = false;
+      cg?.markCommitted?.();
       return out;
     } catch (err) {
       if (began) { try { db.exec("ROLLBACK"); } catch {} }

@@ -81,7 +81,7 @@ test("EXT-01 package integration & tool declaration (E01/E15/E16/E17 packaging p
 
   const s1 = new WorkspaceMcpServer({ packageRoot: pkgRoot, enableControlSocket: false, cwd: tmpdir() });
   const list = await s1.handleMessage({ jsonrpc: "2.0", id: 1, method: "tools/list" });
-  assert.equal(list.result.tools.length, 1);
+  assert.equal(list.result.tools.length, 12, "EXT-02 expands MCP business tools to the approved 12 operations");
   assert.equal(list.result.tools[0].name, "workspace_inspect");
   assert.equal(list.result.tools[0].inputSchema.additionalProperties, false);
   assert.equal(list.result.tools[0].annotations.readOnlyHint, true);

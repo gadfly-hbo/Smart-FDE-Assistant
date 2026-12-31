@@ -1,6 +1,15 @@
-# Qoder 工作空间只读检查（第一阶段）使用说明
+# Qoder 工作空间分级授权与日常工程操作（第二阶段）使用说明
 
-本说明面向个人 FDE：安装 S-FDE Assistant 插件后，你可以让 Qoder 中的 Agent 在**你本人亲自确认只读范围之后**检查某个企业工作空间的真实状态。第一阶段只开放 1 个企业业务工具 `workspace_inspect`（对应工程操作 `workspace.inspect`，授权动作仅 `workspace.read`），不开放任何写入、初始化、备份、恢复、迁移或交接操作。
+本说明面向个人 FDE：安装 S-FDE Assistant 插件后，你可以让 Qoder 中的 Agent 在**你本人亲自确认的范围与项目边界内**查询、接续并维护企业工程工作空间。本阶段 MCP 开放 **12 项业务工具**（6 项只读、5 项日常工程写入、1 项需逐次单独批准的工作空间初始化），底层全部复用 B02-A / C04 工程模块与契约。
+
+| 分级类别 | 内部名称（代码标识） | 包含的 MCP 工具 | 对应 C04 操作 | 批准方式 |
+|---|---|---|---|---|
+| 仅检查工作空间（默认只读） | `inspect_only` | `workspace_inspect` | `workspace.inspect` | 原生确认（`同意只读`），会话内有效 |
+| 查阅历史工程记录 | `history_read` | `workspace_inspect`、`task_find`、`artifact_find`、`object_find`、`trace_show`、`impact_show` | `workspace.inspect`、`task.find`、`artifact.find`、`object.find`、`trace.show`、`impact.show` | 按指定 `--project` 原生确认（`同意只读`），会话内有效 |
+| 项目日常工程查询与写入 | `project_write` | 上述 6 项只读 + `task_register`、`artifact_register`、`object_register`、`relation_add`、`revision_record` | 对应 6 项只读 + 5 项日常写 C04 操作 | 按指定 `--project` 原生确认（`同意读写`），框内分列读写清单；会话内连续登记不逐条弹窗 |
+| 一次性工作空间初始化 | `one_time_init` | `workspace_init` | `workspace.init` | **每次单独批准**（`同意初始化`），令牌仅本次单次有效 |
+
+**明确不通过 MCP 开放**：`workspace.doctor`、`workspace.backup`、`workspace.restore`、`workspace.migrate`、`handoff.prepare/inspect/restore/verify`、`build.init`、`build.check`、`reference.*`、三仓与企业正式产品资源，以及任意命令/SQL/按名称调用任意 C04 的通用入口。`plugin.doctor`、`verify.*`、`build.list/inspect` 等 L0 本地普通能力继续走原有机制，不要求建立企业授权，也无需重新包装为 MCP 工具。
 
 ## 1. 如何安装插件（已验证 CLI 目录安装方式）
 
@@ -15,71 +24,76 @@
   qoderclicn plugins list --json
   ```
 
-安装并启用后，插件自带的 `.mcp.json` 会让 Qoder 在会话中自动拉起本地 MCP 服务，**无需你手动启动后台服务，也无需配置 URL、端口或访问令牌**。工具列表出现 `workspace_inspect`（或经 `mcp_call` 调用 `mcp__sfde-workspace__workspace_inspect`）即表示已加载。Qoder Desktop 图形界面直接导入 ZIP 的体验本轮未做隔离验证，标记为 `NOT_PROVED`；请优先使用上面已验证的插件目录安装路径。
+安装并启用后，插件自带的 `.mcp.json` 会让 Qoder 在会话中自动拉起本地 MCP 服务，**无需你手动启动后台服务，也无需配置 URL、端口或访问令牌**。工具列表出现 `workspace_inspect` 等 12 个工具即表示已加载。Qoder Desktop 图形界面直接导入 ZIP 的体验本轮未做隔离验证，标记为 `NOT_PROVED`；请优先使用上面已验证的插件目录安装路径。
 
-## 2. 如何批准只读访问（两种方式）
+## 2. 如何批准授权（统一控制入口 `mcp-control.mjs`）
 
-- **方式一：直接用自然语言让 Agent 检查当前目录工作空间**
-  在目标工作目录对应的 Qoder 会话里告诉 Agent：调用 `workspace_inspect`（参数 `{}`）。若当前会话还没有有效授权，你的 Mac 屏幕上会弹出一个标题为 **“S-FDE 工作空间只读授权确认”** 的原生对话框。
-- **方式二：主动选择/指定目录发起授权（推荐用于切换或指定非当前目录）**
-  在 Mac 的“终端”应用中运行插件包内的用户授权入口（`<插件目录>` 为本插件安装后的实际目录，可在 Qoder 插件详情中查看，或用 `qoderclicn plugins list --json` 查对应条目的 `installPath`）：
-
-  ```text
-  node <插件目录>/tools/mcp-control.mjs approve
-  ```
-
-  不加 `--root` 会先弹出 macOS 原生“选择文件夹”窗口供你挑选候选工作空间；也可指定 `approve --root /工作空间绝对路径`（可选 `--enterprise` 为尚未初始化的空目录给出候选企业标识）。随后弹出原生确认对话框。
-  如果同时开着多个 Qoder 实例，命令会列出各实例 PID 并提示你用 `--pid <PID>` 指定目标实例（先用 `status` 或 `list` 查看 PID）；若同一实例内存在多个会话上下文，需再加 `--context <contextKey>` 指定，否则明确拒绝执行而不会悄悄批给别的上下文。
-
-## 3. 原生确认框里你会看到什么、怎么选
-
-为保护你的工作空间，**在你点击同意之前，插件不会读取目录里的 `.sfde` 身份文件、数据库或任何业务文件**。原生确认框里展示的是候选目录信息：确认编号、候选标签（目录名或你提供的候选提示）、目录名、真实路径（realpath）、项目范围、本次仅授权 `workspace.read`、有效期与失效条件，以及“同意后才会读取并核验身份元数据”的明确说明。
-
-- **同意只读**：你本人点击后，插件才会读取该目录的工作空间身份元数据（`.sfde/workspace.json`），核实并绑定该目录的真实 `enterpriseRef`、`workspaceId`、初始化状态与真实路径，授予仅限该身份的 `workspace.read` 权限。之后状态立即可用 `status` 查看实际企业。模型或脚本不能通过工具参数、配置文件、环境变量或控制通道参数替你点击或伪造批准。
-- **选择其他目录**：打开系统选文件夹窗口重新挑选，再回到确认框。
-- **拒绝**（默认按钮，误按回车也等同拒绝）、点窗口取消或 120 秒超时：均不建立授权、不读取身份文件，工具返回 `SCOPE_DENIED`（`status=blocked`、退出码语义 `3`），且拒绝响应不会声称你仍有任何权限。首次无授权时主动点“拒绝”后，模型反复调用不会重复弹窗；想重新授权请运行 `approve` 命令。
-
-**授权绑定的是具体工作空间身份，不只是路径**：如果原路径下的工作空间被替换（即使企业相同但 `workspaceId` 不同、或企业身份变化）、批准前未初始化的空目录后来做了初始化、或目录在弹窗等待期间被换掉，旧授权立即失效并返回 `SCOPE_DENIED`，必须重新确认。
-
-## 4. 如何确认当前企业和工作空间
-
-在终端运行：
+在 Mac“终端”运行插件包内入口（`<插件目录>` 可在 Qoder 插件详情或 `qoderclicn plugins list --json` 的 `installPath` 查到）：
 
 ```text
-node <插件目录>/tools/mcp-control.mjs status
+# 1) 仅批准“检查工作空间”（保持第一阶段默认体验；也可直接让 Agent 调 workspace_inspect 触发首次原生确认）
+node <插件目录>/tools/mcp-control.mjs approve --root <工作空间目录>
+
+# 2) 批准查阅指定项目的历史工程记录（只读，不能写入）
+node <插件目录>/tools/mcp-control.mjs approve --preset history-read --project <项目范围> --root <工作空间目录>
+
+# 3) 批准指定项目的日常工程查询与登记（一次批准后，Agent 在该项目内连续登记不再逐条弹窗）
+node <插件目录>/tools/mcp-control.mjs approve --preset write --project <项目范围> --root <工作空间目录>
+
+# 4) 单独批准一次“工作空间初始化”（逐次单次有效，即使已有 write 授权也必须单独批准）
+node <插件目录>/tools/mcp-control.mjs approve --preset init --root <候选目录> --enterprise <目标企业标识>
 ```
 
-会列出当前正在运行的 MCP 实例及其实际业务可用状态（已授权时显示企业标识、`workspaceId`、授权目录、动作集 `["workspace.read"]` 和剩余有效时间，且查询前会实时核验磁盘工作空间身份是否仍与绑定一致）。若一个实例里存在多个会话上下文且未加 `--context`，会逐上下文分别列出（可用 `--context <contextKey或sessionId>` 单查某一个上下文），不会拿一个错误的状态冒充全部。**查询失败、超时或控制通道连不上时，明确显示“状态未知”，不会误报成“无授权”或“正常”。****普通 CLI 工具 `tools/sfde.mjs` 不受此授权影响，继续默认拒绝企业操作。**
+- **`--project` 是历史查阅和日常写入的必填项**：未提供时命令明确返回 `PROJECT_SCOPE_REQUIRED` 且不弹窗、不改动原有授权，避免默认把全企业所有项目开放出去。确需整个工作空间全部项目时，必须显式传 `--project "*"` 并在确认框中核对“全部项目”字样。
+- **项目范围由批准过程确定**：模型工具参数里的 `projectScope` 只能等于或缩小已批准项目（即批准具体项目时不能传入其他项目；`--project "*"` 时才可查询/登记任一项目，但仍受同项目关系约束）。`bindingRef`、`enterpriseRef`、`allowedRoots`、`actions`、`expiresAt` 等权限字段模型一律不能传，传入即拒绝。
+- **多实例/多会话上下文**：同时开着多个 Qoder 会话时，先用 `list` 或 `status` 查 PID 并加 `--pid <PID>`；同一 MCP 实例内存在多个会话上下文时再加 `--context <contextKey或sessionId>` 指定目标，否则命令明确拒绝而不会批给别的会话。
+- **切换项目或工作空间**：使用 `switch --root <新目录> --preset write --project <新项目>`（或历史查阅 `switch --preset history-read --project <新项目>`，仅检查场景 `switch --root <新目录>`）。用户在原生框点“同意”才替换该上下文原范围；若点“拒绝/取消”，**原有仍合法有效的授权保持不变**（只进入短暂自动弹窗冷却），拒绝扩大写权限不会弄丢原有只读权限。
+- **`switch --preset init` 明确不允许**：初始化不是工作范围切换方式，CLI 和服务端都会拒绝（返回 `INVALID_SWITCH_PRESET`，不弹窗、不建令牌、不改现有授权）。`approve --preset init` 只是独立批准一次初始化，**不会切换当前持续读写目标**；初始化成功后如果要在新工作空间工作，必须显式 `switch --preset write`（或 `history-read`）批准新目录的持续范围。
+- **身份读取时机**：在你点击同意之前，插件只看候选目录的目录名、真实路径与文件状态，**批准前不读取** `.sfde/workspace.json` 身份文件内容、SQLite 数据库或任何业务文件；只有你点击同意后才读取身份元数据完成绑定。
+- 原生确认框默认按钮与取消按钮均为 **“拒绝”**（误按回车等同拒绝），120 秒无操作自动超时按未同意处理。批准后模型无法替你点击或伪造结果；其他已有授权也不能继承给独立会话。
 
-## 5. 如何切换工作空间或企业
+## 3. 初始化 `workspace_init` 的完整流程与边界
 
-在同一 Qoder 会话中改用其他工作空间时，运行：
+1. 可先让 Agent 调用 `workspace_inspect({})`（走 `inspect_only` 只读）查看候选目录当前是否未初始化；只读检查**绝不创建** `.sfde`、身份文件或数据库。
+2. 你在终端运行 `approve --preset init --root <目录> --enterprise <企业标识>`（目录已初始化时以身份文件中的真实企业为准，可省略 `--enterprise`）。原生框会明确列出将创建的 `.sfde` 目录、`workspace.json` 身份文件、`workspace.sqlite`（SQLite 数据库），以及本次确认编号、目录真实路径和有效时间（初始化令牌最长 15 分钟）。
+3. 你点击 **“同意初始化”** 后，服务端发放绑定该上下文、该目录、该企业标识和原身份状态的一次性令牌（最长 15 分钟有效）；令牌**不构成持续读写授权**，也不能被换目录或其他请求复用。
+4. 让 Agent 调用 `workspace_init`（参数如 `{ "operationKey": "init-唯一键" }`，`layoutVersion` 可省略默认 1）。**请求一开始处理就原子认领并消费令牌**（仅这一个请求能拿到执行资格，并发第二个请求立即拒绝）；随后服务端先用 C04 `workspace.inspect` 复核目录与身份无变化，再执行 C04 `workspace.init`。**无论预检失败还是执行失败，本次批准都已消耗，不能换 `operationKey` 重试，必须重新运行 `approve --preset init` 批准**。即使令牌已消费，执行过程中仍会核验其有效期、目标身份和撤销状态；该令牌失效或被撤销**不会影响你原有的持续读写/查阅授权**。
+5. 初始化成功后，服务端核验实际生成的身份；原针对“未初始化目录”的授权因身份状态改变而自动失效，**不会自动升级成正式写入授权**。后续查询和登记请按初始化后的真实身份重新运行 `approve --preset history-read` 或 `--preset write`。
+6. 同一已初始化工作空间再次执行初始化：需重新逐次批准一次初始化，既有 C04 幂等契约保证返回 `created:false`、不覆盖原有数据。初始化中途失败由既有模块按资源所有权清理本次自建临时文件，不删除非本次拥有的文件。
+
+## 4. 日常工程操作与幂等、冲突、关系约定
+
+- **只读工具（6 项）**：未初始化工作空间执行历史查询会被拒绝且不自动建库。合法查询无匹配时返回 `status:"ok"` 且 `items:[]`；无权访问返回 `blocked / SCOPE_DENIED` 且 `data:null`（不泄露其他项目/企业的名称、ID、路径或数量）；无法完整核验时保留 C04 原 `issues`/`limitations`/`coverage`。
+- **写工具（5 项）全部要求顶层 `operationKey`**：它与 `input` 业务字段同级传给适配层，服务端放入 C04 信封 `operationKey`：
+  - 同一写入意图重试：**保持同一 `operationKey` 与完全相同的业务内容**，底层回执机制返回原记录（`created:false`），不产生重复记录。
+  - 同一 `operationKey` 换了业务内容：返回 `REVISION_CONFLICT`，拒绝覆盖原记录。
+  - `revision_record` 还必须提供 `expectedRevision`（正整数）与 `target.revision` 一致；若期间已有新修订导致 `expectedRevision` 过期，返回 `REVISION_CONFLICT`，不静默覆盖，历史修订完整保留可按版本找回。
+  - `relation_add` 端点（`type`+`id`+`revision`）必须真实存在且属于同一项目、且不超出批准项目范围；未知端点返回 `ENDPOINT_UNKNOWN`、跨项目/越界返回 `SCOPE_DENIED`，失败无悬空关系。`kind:"used"` 表示实际采用，`kind:"candidate"` 仅表示考虑过，不计入 `trace_show`/`impact_show` 默认影响扩散。
+- **如何判断写入结果（含授权变化时）**：系统在整个写入过程核对目录身份文件、实际打开的 SQLite `workspace_meta`（`enterprise_ref` 与 `workspace_id`）与事务提交边界，确保只写进获批工作空间：
+
+  | 返回事实 | 含义与正确处理 |
+  |---|---|
+  | `writeOutcome.committed: false` | 本次未提交或事务已回滚（未产生业务写入）。若是因授权失效被拒，请重新批准后再决定操作。 |
+  | `writeOutcome.committed: true` 且 `status:"blocked"`（结果因授权失效/身份变化被拦截，`data:null`） | 数据已提交到数据库，但受保护结果未交付（已提交事实不会删除）。请重新授权后用**相同 `operationKey` 与相同内容**重放确认（或查询核对），**切勿当成“未执行”换键重写**。 |
+  | 无法确认实际提交状态（如控制通道超时/断连未收到结果） | 状态尚未确认，不得擅自认定“未执行”或“已成功”，也不得盲目换键重试；先用 `status` 查状态并重新授权后查询或按原键核对。 |
+
+## 5. 查询状态、撤销授权与恢复
 
 ```text
-node <插件目录>/tools/mcp-control.mjs switch --root /新工作空间绝对路径 --pid <目标MCP实例PID>
+node <插件目录>/tools/mcp-control.mjs status [--pid <PID>] [--context <key或sessionId>] [--json]
+node <插件目录>/tools/mcp-control.mjs revoke [--pid <PID>|--all] [--context <key或sessionId>]
 ```
 
-在弹出的原生框里核对新目录与新企业后点击“同意只读”。新授权会替换该上下文旧范围（动作仍严格只有 `workspace.read`），此后 `workspace_inspect` 只检查新批准的工作空间，旧企业范围不再复用；若你在核对时点“拒绝”或“取消”，旧授权不会被错误切换（原授权若已手动撤销或已失效则继续保持失效）。不同 Qoder 会话各自独立，会话 A 批准企业 A 不会把会话 B 变成企业 A。
+- `status` 逐上下文显示**当前持续授权目标**与实际状态、授权类别（`preset`）、企业、`workspaceId`、目录、批准项目范围、具体获批 C04 操作 `approvedOperations`、底层动作 `actions`、剩余有效期，并单独列出**待执行的一次性初始化批准目标**（标明“独立目标，不改变上方持续授权目标”）。命令行报告成功时文本与 JSON 一致；查询失败、超时或通道不可达时明确显示 **“状态未知”**。查询失败、超时或通道不可达时明确显示 **“状态未知”** 并返回非零退出码，绝不误报成“无授权”或“已正常”。
+- `revoke` 不加 `--context` 时撤销该实例全部上下文（含会话授权与未消费初始化批准）；加 `--context` 只撤销指定上下文。只有服务端复核确认无残留有效授权后才报告“已确认”。
+- 定向撤销或进程级身份失效只影响依赖它的上下文，不会误伤持有独立授权的 `sid:...` 会话（保持 EXT-01 已验收语义）；整个实例撤销后所有上下文全部拒绝，单独重批只恢复目标上下文。
+- 若撤销返回“未确认”（实例失联、通道断开或超时），命令行返回非零退出码并提示可靠路径：控制恢复后重新撤销；或核实该 PID 为本插件 MCP 进程后执行 `kill <PID>`（进程退出立即清空全部内存授权），或执行 `qoder plugins disable sfde-assistant@local` 禁用插件。
+- 普通 CLI `tools/sfde.mjs` 不经过 MCP 可信授权，没有宿主受控绑定时对所有企业范围操作继续返回 `SCOPE_DENIED`（退出码 3）。
 
-## 6. 如何撤销授权
+## 6. 当前能力限制与安全边界（务必了解）
 
-在终端运行（不指定 `--pid` 时撤销当前所有正在运行的本插件 MCP 会话实例）：
-
-```text
-node <插件目录>/tools/mcp-control.mjs revoke --all
-```
-
-撤销在服务端复核确认后才会向命令行报告“已确认撤销”。不指定 `--context` 时默认撤销该实例全部上下文的授权；生效后下一次 `workspace_inspect` 立刻返回 `blocked / SCOPE_DENIED`（退出码语义 `3`），且不会因为模型继续调用工具而自动弹出批准框；正在执行途中的迟到旧结果或迟到的批准/拒绝回调都会被代次机制拦截，不会复活授权或覆盖新授权。若某实例**撤销未确认**（控制通道连不上、超时或返回失败），命令行会如实显示“撤销未确认”并返回非零退出码，给出可靠停止路径：核实该 PID 为本插件 MCP 进程后执行 `kill <PID>`（进程退出即清空全部内存授权），或在 Qoder 中禁用本插件。你也可以直接用 `qoder plugins disable sfde-assistant@local` 禁用插件——新会话将不再暴露该工具。
-
-## 7. 如何处理授权失效（到期、会话结束、服务重启）
-
-- 授权仅在当前会话上下文有效，最长有效期为产品设定的会话级时限（默认 4 小时），**到期后立即拒绝**（`SCOPE_DENIED`）。失效后请重新运行 `approve` 命令或在新会话中重新触发 `workspace_inspect` 并在原生框确认。
-- 关闭/结束 Qoder 会话后，该会话对应的 stdio MCP 服务会自动退出，其内存中的授权一并清空；**新开或恢复会话不会无条件继承上一次会话的批准**（服务重启后同样需重新确认）。
-
-## 8. 当前能力限制与安全边界（务必了解）
-
-1. **只读承诺与 `writable` 的区别**：`workspace.inspect` 返回的 `data.writable` 只是操作系统文件系统“该目录是否可写”的状态描述，**不代表当前授权允许写入**。`workspace.read` 仅用于本工具 `workspace.inspect`；本阶段其他同动作类型操作（如 `task.find` 等）也不会自动开放。MCP 业务工具只有 `workspace_inspect` 一个，其他写操作即使被模型发起也会被权限层拒绝且不写入文件。
-2. **空目录只读检查**：已批准但未初始化的空目录会返回 `status:"ok"`、`data.initialized:false`、`limitations:["not_initialized"]`，不会创建 `.sfde` 目录、数据库或身份文件，也不会自行执行初始化。
-3. **本机委托授权 ≠ 企业强授权**：本机批准表示你在本机已有合法文件权限的前提下，向当前 Qoder 工程工具委托限定只读范围；它**不证明你具备真实企业身份、企业数据所有权或企业集中授权**，也不替代企业未来的 OAuth/IdP/企业授权方准入。
-4. **工具边界 vs 操作系统文件边界**：本授权约束的是“经本插件 MCP 工具的工程操作”。拥有相同系统账号权限的其他进程直接绕过 MCP 去读写磁盘文件属于操作系统层边界，不在本工具授权承诺范围内；企业强隔离需由未来企业授权方与 OS 权限机制共同提供。
-5. **平台与权限前提**：原生确认框依赖 macOS 图形会话的 `/usr/bin/osascript` 对话框能力。若会话处于无图形界面的远程终端环境导致系统对话框不可用，服务端会安全失败（拒绝授权，`SCOPE_DENIED`），不会退化为脚本自动批准。请保持 Qoder 权限模式为默认确认习惯，不要把原生工具权限弹窗误当成企业范围授权本身。
+1. **只读与 `writable` 的区别**：返回里的 `data.writable` 只是文件系统可写状态，不代表授权写入；每次调用临时建立的宿主绑定只携带该业务操作所需的单一底层动作，且服务端先核验具体获批 C04 业务操作名，因此批准了日常写入也不能调用初始化、备份或交接恢复。
+2. **本机委托授权 ≠ 企业强认证**：本机批准表示你在本机已有合法权限的前提下，向当前 Qoder 会话委托限定范围；不证明真实企业身份或企业集中授权，也不替代未来企业 OAuth/IdP 准入。
+3. **工具边界 vs 操作系统边界**：本授权约束经本插件 MCP 工具的调用；同系统账号其他进程绕过 MCP 直接读写磁盘属于 OS 层边界。
+4. **macOS 原生对话框依赖**：批准依赖 macOS 图形会话的 `/usr/bin/osascript`；无图形界面或对话框不可用时安全失败拒绝（`SCOPE_DENIED`），绝不退化为自动批准。
+5. **内存授权与会话生命周期**：授权仅保存在 MCP 进程内存（默认 4 小时 TTL，初始化令牌 15 分钟 TTL），关闭会话 stdin EOF 即退出并清空授权，但**工作空间 SQLite 中的业务记录持久保留**；新会话或重启后必须重新取得原生批准，可凭业务键找回既有记录接续工作。

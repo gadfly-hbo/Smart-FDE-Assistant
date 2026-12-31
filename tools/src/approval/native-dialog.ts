@@ -15,13 +15,22 @@ export function terminateActiveDialogs(): void {
 }
 
 export interface ApprovalDialogInput {
-  candidateLabel: string;
+  candidateLabel?: string;
   projectScope: string;
   workspaceName: string;
   workspaceRootReal: string;
   actions: string[];
   ttlMinutes: number;
   nonce: string;
+  preset?: string;
+  presetLabel?: string;
+  approvedOperations?: string[];
+  readOperations?: string[];
+  writeOperations?: string[];
+  enterpriseRefPreview?: string;
+  oneTimeInit?: boolean;
+  confirmButtonLabel?: string;
+  projectScopeExplicitAll?: boolean;
 }
 
 export interface ApprovalDialogOutcome {
@@ -37,22 +46,60 @@ function escapeAppleScriptString(value: string): string {
 }
 
 export function buildApprovalDialogAppleScript(input: ApprovalDialogInput): string {
+  const confirmBtn = input.confirmButtonLabel || "同意只读";
+  const presetLabel = input.presetLabel || "仅检查工作空间（只读）";
+  const presetKey = input.preset || "inspect_only";
+  const opsList = (input.approvedOperations && input.approvedOperations.length > 0) ? input.approvedOperations : ["workspace.inspect"];
+  const scopeLine = presetKey === "inspect_only"
+    ? "项目范围：仅工作空间整体检查（本批准不包含任何项目内历史任务/成果/对象查询范围）"
+    : input.projectScope === "*"
+      ? (input.projectScopeExplicitAll ? "项目范围：*（用户本次显式选择的全部项目）" : "项目范围：*（候选提示，非用户显式全项目选择）")
+      : `项目范围：${input.projectScope}`;
+  const bodyLines = input.oneTimeInit
+    ? [
+        `本次一次性操作：仅批准对上述初始化目标目录执行一次 workspace.init（工作空间初始化）。`,
+        "将创建的结构：目标目录下的 .sfde 目录、.sfde/workspace.json 身份文件、.sfde/workspace.sqlite（SQLite 工程数据库）及必要元数据。",
+        `实际有效时间：自你点击确认之时起最长 ${input.ttlMinutes} 分钟（超时立即失效）；且单次消费即失效，用后即不能再次使用，不能被其他请求或其他目录复用。`,
+        "单次失败也不复用：本批准一旦开始本次初始化处理（含预检）即被消费，预检失败或执行失败后须重新批准。",
+        "已初始化目录的重复初始化：按原幂等契约返回 created:false 不覆盖数据，但仍需本次单独批准。",
+        "不切换持续工作范围：本次初始化批准不改变也不切换你当前已有的持续查阅/工程写入目标；初始化成功后如需在新工作空间持续工作，须另行明确批准持续查阅或写入范围。",
+      ]
+    : presetKey === "inspect_only"
+      ? [
+          `本次仅允许：${opsList.join("、")}（仅检查工作空间身份与初始化状态；不允许查询历史任务/成果/工程对象，不允许追溯影响，不允许任何写入或初始化）。`,
+          "身份核验说明：确认前不读取受保护的 .sfde 身份文件。点击「同意只读」即批准系统读取该目录的身份元数据（.sfde/workspace.json）以核验企业/工作空间身份，并仅对核验到的真实身份授予上述只读检查权限；若目录未初始化，仅报告未初始化状态（后续一旦被初始化或身份改变即失效，需重新确认）。",
+          `有效范围与失效条件：仅当前授权对应的工作上下文，最长有效 ${input.ttlMinutes} 分钟；主动撤销、工作空间身份变化、到期、会话结束或 MCP 服务退出即失效。`,
+          "拒绝/取消/超时：不建立授权且不读取身份文件，工具访问被拒绝。",
+        ]
+      : [
+          `本次允许的业务操作（共 ${opsList.length} 项）：${opsList.join("、")}`,
+          ...(input.readOperations && input.readOperations.length > 0 ? [`允许查阅的只读操作范围：${input.readOperations.join("、")}`] : []),
+          ...(input.writeOperations && input.writeOperations.length > 0
+            ? [
+                `允许的日常工程写入范围（共 ${input.writeOperations.length} 项）：${input.writeOperations.join("、")}`,
+                "写入边界说明：仅允许在上述批准项目范围内登记任务、成果、工程对象、建立有依据关系与记录修订（保留历史修订、支持 operationKey 幂等与 expectedRevision 冲突检查）；不允许任意文件写入、任意 SQL、删除历史、静默覆盖或跨项目写入。",
+              ]
+            : ["写入范围：无（本授权仅允许上述列出的只读查阅与追溯操作，不包含任何工程登记、修订或文件写入）"]),
+          "明确不开放：workspace.init 初始化（须单独逐次批准）、备份、恢复、迁移、跨环境交接、三仓写入。",
+          "身份核验说明：确认前不读取受保护的 .sfde 身份文件。点击同意即批准系统读取该目录的身份元数据（.sfde/workspace.json）以核验企业/工作空间身份，并仅对核验到的真实身份授予上述明确列出的范围；若目录未初始化，后续一旦被初始化或身份改变即失效，需重新确认。",
+          `有效范围与失效条件：仅当前授权对应的工作上下文，最长有效 ${input.ttlMinutes} 分钟；项目/企业切换、主动撤销、工作空间身份变化、到期、会话结束或 MCP 服务退出即失效。`,
+          `同意（${confirmBtn}）：在有效期内对当前项目范围持续使用上述明确列出的操作（同一授权范围内普通登记不再逐条弹窗）。`,
+          "拒绝/取消/超时：不建立或扩大本次申请的授权且不读取身份文件；若原已有合法授权，原有效授权保持不变。",
+        ];
   const lines = [
     `确认编号：${input.nonce}`,
-    `候选标签：${input.candidateLabel}（仅目录名或候选提示，批准前未读取身份文件）`,
-    `工作空间目录名：${input.workspaceName}`,
-    `实际位置：${input.workspaceRootReal}`,
-    `项目范围：${input.projectScope}`,
-    "本次仅授权：workspace.read（仅限 workspace.inspect 只读检查）",
-    "身份核验说明：确认前不读取受保护的 .sfde 身份文件。点击「同意只读」即批准系统读取该目录的身份元数据（.sfde/workspace.json）以核验企业/工作空间身份，并仅对核验到的真实身份授予上述只读权限；若目录未初始化，仅报告未初始化状态（后续一旦被初始化或身份改变即失效，需重新确认）。",
-    `有效范围与失效条件：仅当前授权对应的工作上下文，最长有效 ${input.ttlMinutes} 分钟；切换、主动撤销、工作空间身份变化、到期、会话结束或 MCP 服务退出即失效。`,
-    "说明：检查返回中的 writable 只表示磁盘可写状态，不代表允许写入；本授权不开放写入、初始化、备份或恢复。",
-    "同意：建立本上下文只读授权并继续本次检查（有效期内身份不变时重复检查不再弹窗）。",
-    "拒绝/取消/超时：不建立授权且不读取身份文件，工具访问被拒绝。",
+    `批准类别：${presetLabel}`,
+    `候选标签：${input.candidateLabel ?? input.workspaceName}（仅目录名或候选提示，批准前未读取身份文件）`,
+    ...(input.enterpriseRefPreview ? [`候选企业提示：${input.enterpriseRefPreview}（已初始化目录以批准后核验的真实身份文件为准；未初始化目录初始化时写入标识：${input.enterpriseRefPreview}）`] : []),
+    `${input.oneTimeInit ? "初始化目标目录名" : "工作空间目录名"}：${input.workspaceName}`,
+    `${input.oneTimeInit ? "初始化目标实际位置" : "实际位置"}：${input.workspaceRootReal}`,
+    ...(!input.oneTimeInit ? [scopeLine] : []),
+    ...bodyLines,
+    "说明：返回中的 writable 只表示磁盘可写状态，不代表额外写入权限；本机委托授权不证明企业集中认证。",
   ].join("\n");
   const msg = escapeAppleScriptString(lines);
-  const title = escapeAppleScriptString("S-FDE 工作空间只读授权确认");
-  return `display dialog "${msg}" with title "${title}" buttons {"拒绝", "选择其他目录", "同意只读"} default button "拒绝" cancel button "拒绝" giving up after 120`;
+  const title = escapeAppleScriptString(input.oneTimeInit ? "S-FDE 工作空间初始化一次性批准" : "S-FDE 工作空间分级授权确认");
+  return `display dialog "${msg}" with title "${title}" buttons {"拒绝", "选择其他目录", "${escapeAppleScriptString(confirmBtn)}"} default button "拒绝" cancel button "拒绝" giving up after 120`;
 }
 
 export function runOsascript(scriptText: string, timeoutMs: number): Promise<{ code: number | null; stdout: string; stderr: string; spawnError?: string; timedOut?: boolean }> {
@@ -110,7 +157,8 @@ export async function runNativeApprovalDialog(input: ApprovalDialogInput): Promi
   const button = m[1].trim();
   const gaveUp = m[2] === "true";
   if (gaveUp) return { kind: "timeout", detail: "dialog_gave_up_without_user_confirm" };
-  if (button === "同意只读") return { kind: "approved" };
+  const expectedButton = input.confirmButtonLabel || "同意只读";
+  if (button === expectedButton) return { kind: "approved" };
   if (button === "选择其他目录") return { kind: "choose_other" };
   if (button === "拒绝") return { kind: "denied", detail: "user_clicked_reject" };
   return { kind: "error", detail: "unknown_dialog_button" };
@@ -118,7 +166,7 @@ export async function runNativeApprovalDialog(input: ApprovalDialogInput): Promi
 
 export async function runNativeChooseFolder(defaultDir?: string): Promise<{ path?: string; canceled?: boolean; error?: string }> {
   if (process.platform !== "darwin") return { error: "unsupported_platform" };
-  const prompt = escapeAppleScriptString("选择要授权只读访问的候选企业工作空间目录");
+  const prompt = escapeAppleScriptString("选择要授权的候选企业工作空间目录");
   let script = `POSIX path of (choose folder with prompt "${prompt}"`;
   if (defaultDir && existsSync(defaultDir)) {
     script += ` default location (POSIX file "${escapeAppleScriptString(defaultDir)}")`;

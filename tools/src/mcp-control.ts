@@ -83,11 +83,20 @@ function pidRunning(pid: number): boolean {
 }
 
 function formatGrantState(ck: string, s: Record<string, unknown>): string {
+  let text: string;
   if (s.state === "active") {
-    return `已授权只读 | 企业 ${s.enterpriseRef} | workspaceId ${s.workspaceId ?? "未初始化"} | 目录 ${s.allowedRoot} | 动作 ${JSON.stringify(s.actions)} | 剩余约 ${Math.ceil(Number(s.remainingMs ?? 0) / 60000)} 分钟`;
+    const acts = Array.isArray(s.actions) ? s.actions : [];
+    const head = acts.includes("workspace.write") ? "已授权读写（按获批业务操作与项目范围）" : "已授权只读";
+    text = `${head} | 类别 ${String(s.presetLabel ?? s.preset ?? "")} | 企业 ${s.enterpriseRef} | workspaceId ${s.workspaceId ?? "未初始化"} | 目录 ${s.allowedRoot} | 项目范围 ${String(s.projectScope ?? "*")} | 获批业务操作 ${JSON.stringify(s.approvedOperations ?? ["workspace.inspect"])} | 动作 ${JSON.stringify(acts)} | 剩余约 ${Math.ceil(Number(s.remainingMs ?? 0) / 60000)} 分钟`;
+  } else {
+    const label = s.state === "none" ? "未授权" : s.state === "expired" ? "已过期" : s.state === "revoked_or_denied" ? "已撤销/被拒绝/身份已失效" : s.state === "cooldown" ? "上次未获同意（冷却中）" : "状态未知";
+    text = `${label}（当前无有效会话授权，context=${ck}）`;
   }
-  const label = s.state === "none" ? "未授权" : s.state === "expired" ? "已过期" : s.state === "revoked_or_denied" ? "已撤销/被拒绝/身份已失效" : s.state === "cooldown" ? "上次未获同意（冷却中）" : "状态未知";
-  return `${label}（当前无有效只读授权，context=${ck}）`;
+  const initA = s.initApproval as Record<string, unknown> | null | undefined;
+  if (initA && typeof initA === "object") {
+    text += `\n  - 待执行一次性初始化批准（独立目标，不改变上方持续授权目标）：initApprovalId=${String(initA.initApprovalId)} | 目录 ${String(initA.realRoot)} | 企业 ${String(initA.enterpriseRef)} | 剩余约 ${Math.max(1, Math.ceil(Number(initA.remainingMs ?? 0) / 60000))} 分钟（仅限单次 workspace.init，非持续读写授权）`;
+  }
+  return text;
 }
 
 function formatStatusResult(label: string, r: Record<string, unknown>): string {
@@ -110,7 +119,7 @@ function parseArgs(argv: string[]) {
   const opts: Record<string, string | boolean> = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--pid" || a === "--root" || a === "--enterprise" || a === "--control-dir" || a === "--context") {
+    if (a === "--pid" || a === "--root" || a === "--enterprise" || a === "--control-dir" || a === "--context" || a === "--preset" || a === "--project") {
       opts[a.slice(2)] = argv[++i] ?? "";
     } else if (a === "--all") {
       opts.all = true;
@@ -201,6 +210,11 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
   }
 
   if (sub === "approve" || sub === "switch") {
+    const rawPreset = typeof opts.preset === "string" ? opts.preset.trim().toLowerCase().replaceAll("-", "_") : "";
+    if (sub === "switch" && ["init", "one_time_init", "workspace_init"].includes(rawPreset)) {
+      const msg = "已拒绝：初始化是独立的一次性批准，不支持 switch --preset init 切换持续工作范围（未发送请求、未改变现有授权）。请改用 switch --preset history-read / switch --preset write 切换持续工作范围，或改用 approve --preset init 单独批准初始化。";
+      return emitResult(opts, { ok: false, approved: false, code: "INVALID_SWITCH_PRESET", message: msg }, msg, false);
+    }
     let targets = instances;
     if (pidOpt !== null) targets = instances.filter((i) => i.pid === pidOpt);
     if (targets.length === 0) {
@@ -219,15 +233,24 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
       ...(typeof opts.root === "string" && opts.root ? { candidateRoot: opts.root } : {}),
       ...(typeof opts.enterprise === "string" && opts.enterprise ? { enterpriseHint: opts.enterprise } : {}),
       ...(explicitContext ? { context: explicitContext } : {}),
+      ...(typeof opts.preset === "string" && opts.preset.trim() ? { preset: opts.preset.trim() } : {}),
+      ...(typeof opts.project === "string" && opts.project.trim() ? { projectScope: opts.project.trim() } : {}),
     };
-    if (!opts.json) process.stdout.write(`即将请求 MCP 服务弹出 macOS 原生授权确认框（实例 PID ${t.pid}）。请核对框内目录与只读范围后亲自点击按钮；命令行参数不会直接授予权限。\n`);
+    if (!opts.json) process.stdout.write(`即将请求 MCP 服务弹出 macOS 原生授权确认框（实例 PID ${t.pid}）。请核对框内目录、项目、读写范围或一次性初始化说明后亲自点击按钮；命令行参数本身不会直接授予权限。\n`);
     const r = await sendControlRequest(t.socketPath, payload, 220_000);
     const ok = r.transportOk === true && r.ok === true && r.approved === true;
     let text: string;
     if (r.transportOk !== true) {
       text = `授权结果未知（控制通道未返回确认响应）：${String(r.message ?? "")}。不能视为已授权，请用 status 查询实际状态。`;
     } else if (ok) {
-      text = `${sub === "switch" ? "切换" : "授权"}成功（仅目标上下文只读，context=${String(r.contextKey ?? "")}）\n${formatStatusResult(`实例 PID ${t.pid}`, { ok: true, status: r.status })}`;
+      if (r.oneTimeInit) {
+        const contTarget = r.status && (r.status as Record<string, unknown>).state === "active"
+          ? `当前持续会话授权目标保持不变：${String((r.status as Record<string, unknown>).allowedRoot ?? "")}（本次未切换到初始化目录）`
+          : "当前持续会话授权：无（本次初始化批准本身不提供持续读写权限）";
+        text = `一次性初始化批准成功（仅限指定目标目录单次 workspace.init，单次有效；context=${String(r.contextKey ?? "")}）\n${contTarget}\n${formatStatusResult(`实例 PID ${t.pid}`, { ok: true, transportOk: true, status: r.status })}`;
+      } else {
+        text = `${sub === "switch" ? "切换/授权" : "授权"}成功（按获批范围与项目限制，context=${String(r.contextKey ?? "")}）\n${formatStatusResult(`实例 PID ${t.pid}`, { ok: true, transportOk: true, status: r.status })}`;
+      }
     } else {
       text = `未建立/未更新授权：${String(r.message ?? "已拒绝、取消或被取代")}${r.status ? `\n当前目标状态：${formatGrantState(String(r.status.contextKey ?? ""), r.status as Record<string, unknown>)}` : ""}`;
     }
@@ -235,13 +258,13 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
   }
 
   const usage = [
-    "S-FDE 工作空间只读授权控制入口（只触发原生用户确认，不能由命令行参数直接授予权限）",
+    "S-FDE 工作空间分级授权控制入口（只触发原生用户确认，不能由命令行参数直接授予权限）",
     "用法：node tools/mcp-control.mjs <命令> [选项]",
     "  list                                列出正在运行的 MCP 实例",
     "  status [--pid <PID>] [--context <key或sessionId>] [--json]",
     "                                      查看授权状态；多上下文未指定 --context 时逐上下文列出，查询失败显示状态未知",
-    "  approve|switch [--root <目录>] [--pid <PID>] [--context <key或sessionId>] [--enterprise <候选标签>]",
-    "                                      请求弹出原生选目录与授权确认框（用户亲自点击后生效）",
+    "  approve|switch [--root <目录>] [--pid <PID>] [--context <key或sessionId>] [--enterprise <候选企业标识>] [--preset <inspect|history-read|write|init>] [--project <项目范围>]",
+    "                                      请求弹出原生选目录与分级授权确认框（用户亲自点击后生效；默认 preset=inspect；history-read/write 须 --project，或显式 --project \"*\"；approve --preset init 为一次性初始化批准；switch 不支持 --preset init）",
     "  revoke [--pid <PID>|--all] [--context <key或sessionId>]",
     "                                      撤销授权（不指定 --context 时撤销该实例全部上下文；未复核确认成功绝不报告成功）",
   ].join("\n");
