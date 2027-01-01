@@ -245,6 +245,17 @@
       ]
     },
     {
+      "source": "resources/examples/self-check/dataset-rules.json",
+      "target": "resources/examples/self-check/dataset-rules.json",
+      "kind": "static-copy",
+      "purpose": "public-self-check-example",
+      "spec": "SFDE-03",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
       "source": "resources/examples/self-check/member-actual-bad.json",
       "target": "resources/examples/self-check/member-actual-bad.json",
       "kind": "static-copy",

@@ -14,7 +14,7 @@ export function controlDirFor(opts: { controlDir?: string } = {}): string {
 export interface InstanceRecord {
   pid: number;
   socketPath: string;
-  cwd: string;
+  cwd?: string;
   startedAt: number;
 }
 
@@ -146,10 +146,10 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
   const explicitContext = typeof opts.context === "string" && opts.context.trim() ? opts.context.trim() : undefined;
 
   if (sub === "list") {
-    const payload = { ok: true, count: instances.length, instances: instances.map((i) => ({ pid: i.pid, cwd: i.cwd, startedAt: i.startedAt })) };
+    const payload = { ok: true, count: instances.length, instances: instances.map((i) => ({ pid: i.pid, startedAt: i.startedAt })), message: "按 PID 与启动时间识别实例；各实例当前有效授权范围请用 status --pid <PID> 查询" };
     process.stdout.write(opts.json
       ? `${JSON.stringify(payload)}\n`
-      : `${instances.map((i) => `PID ${i.pid}  cwd=${i.cwd}`).join("\n") + (instances.length ? "\n" : "当前没有正在运行的 S-FDE 工作空间 MCP 实例。\n")}`);
+      : `${instances.map((i) => `PID ${i.pid}  启动时间 ${new Date(i.startedAt).toISOString()}（当前有效授权范围请用 status --pid ${i.pid} 查看）`).join("\n") + (instances.length ? "\n" : "当前没有正在运行的 S-FDE 工作空间 MCP 实例。\n")}`);
     return 0;
   }
 

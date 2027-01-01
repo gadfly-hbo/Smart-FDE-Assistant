@@ -287,7 +287,7 @@ function runSyntheticSample(packageRoot: string): { ok: boolean; details: Record
       makeCtx("verify.dataset", {
         actualRef: "pkg:resources/examples/self-check/compare-actual-ok.json",
         keyFields: ["storeCode", "period"],
-        rulesRef: "pkg:resources/examples/self-check/compare-rules.json",
+        rulesRef: "pkg:resources/examples/self-check/dataset-rules.json",
       }),
     ),
   );

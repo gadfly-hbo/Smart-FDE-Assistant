@@ -1,0 +1,50 @@
+{
+  "rulesVersion": 1,
+  "fieldTypes": {
+    "storeCode": {
+      "type": "string",
+      "required": true,
+      "pattern": "^[0-9]{1,2}$"
+    },
+    "period": {
+      "type": "string",
+      "required": true,
+      "pattern": "^[0-9]{4}-[0-9]{2}$"
+    },
+    "october": {
+      "type": "integer",
+      "required": true
+    },
+    "november": {
+      "type": "integer",
+      "required": true
+    },
+    "octoberState": {
+      "type": "string",
+      "required": true,
+      "enum": [
+        "observed",
+        "missing"
+      ]
+    },
+    "novemberState": {
+      "type": "string",
+      "required": true,
+      "enum": [
+        "observed",
+        "missing"
+      ]
+    }
+  },
+  "stringIdentity": "exact",
+  "ordering": "unordered",
+  "nullRules": {
+    "missingEqualsZero": false,
+    "distinctStates": true
+  },
+  "requiredChecks": [
+    "schema",
+    "keys",
+    "fields"
+  ]
+}

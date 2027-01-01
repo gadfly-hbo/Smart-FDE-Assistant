@@ -306,9 +306,9 @@ export class WorkspaceMcpServer {
       const target = this.store.resolveControlTargetContext(explicitCtx);
       if (target === null) {
         const contexts = this.store.knownContexts().map((ck) => this.verifiedStatusFor(ck));
-        return { ok: true, pid: this.pid, cwd: this.sessionCwd, ambiguous: true, contextCount: contexts.length, contexts, message: "当前实例存在多个会话上下文，以下为各上下文独立状态（可用 --context 指定单查）" };
+        return { ok: true, pid: this.pid, ambiguous: true, contextCount: contexts.length, contexts, message: "当前实例存在多个会话上下文，以下为各上下文独立状态（当前有效目录以各 context 的 allowedRoot 为准；可用 --context 指定单查）" };
       }
-      return { ok: true, pid: this.pid, cwd: this.sessionCwd, ambiguous: false, status: this.verifiedStatusFor(target) };
+      return { ok: true, pid: this.pid, ambiguous: false, status: this.verifiedStatusFor(target), message: "当前有效工作空间范围以 status.allowedRoot 与 status.projectScope 为准（不返回进程启动目录或切换前历史路径）" };
     }
 
     if (cmd === "revoke") {
@@ -328,7 +328,7 @@ export class WorkspaceMcpServer {
         pid: this.pid,
         revokedScope: target ?? "all_contexts_in_instance",
         status: target ? this.verifiedStatusFor(target) : undefined,
-        contexts: target ? undefined : this.store.knownContexts().map((ck) => this.store.publicStatus(ck)),
+        contexts: target ? undefined : this.store.knownContexts().map((ck) => this.verifiedStatusFor(ck)),
         message: verified ? "已确认撤销目标范围的授权" : "撤销后复核发现仍存在有效授权，撤销未确认",
       };
     }
@@ -346,10 +346,14 @@ export class WorkspaceMcpServer {
       }
       const targetCk = this.store.resolveControlTargetContext(explicitCtx);
       if (!targetCk) {
+        // Minimal disclosure on ambiguous target: context identifiers only, never unverified grant details (state/allowedRoot/enterpriseRef/workspaceId/initApproval).
+        const contextKeys = this.store.knownContexts();
         return {
           ok: false, approved: false, code: "CONTEXT_REQUIRED", pid: this.pid,
-          contexts: this.store.knownContexts().map((ck) => this.store.publicStatus(ck)),
-          message: "当前实例存在多个会话上下文，请加 --context <contextKey或sessionId> 指定目标会话（可先用 status 查看）",
+          contextCount: contextKeys.length,
+          contextKeys,
+          contexts: contextKeys.map((ck) => ({ contextKey: ck })),
+          message: "当前实例存在多个会话上下文，请加 --context <contextKey或sessionId> 指定目标会话（可先用 status 查看各上下文当前有效状态）",
         };
       }
       // Control entry only selects which native dialog preset to show. Socket fields never directly grant permissions.
@@ -530,7 +534,7 @@ export class WorkspaceMcpServer {
         settled = true;
         try { chmodSync(this.socketPath, 0o600); } catch {}
         writeFileSync(this.metaPath, `${JSON.stringify({
-          pid: this.pid, socketPath: this.socketPath, cwd: this.sessionCwd, startedAt: Date.now(), server: "sfde-workspace-mcp", protocol: 1,
+          pid: this.pid, socketPath: this.socketPath, startedAt: Date.now(), server: "sfde-workspace-mcp", protocol: 1,
         })}\n`, { mode: 0o600 });
         res();
       });
