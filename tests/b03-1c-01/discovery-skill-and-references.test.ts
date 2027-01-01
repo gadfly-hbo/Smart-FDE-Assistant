@@ -81,13 +81,20 @@ test("07A S03 sfde-discovery 通过 Skills 编写规范：名称唯一、十章�
   const fromPackage = validateSkillsInPaths([join(pkgRoot, "skills/sfde-discovery/SKILL.md")], { existingNames: existing, packageRoot: pkgRoot });
   assert.equal(fromPackage.ok, true, JSON.stringify(fromPackage.errors));
   const s03 = readFileSync(join(pkgRoot, "skills/sfde-discovery/SKILL.md"), "utf8");
-  for (const required of ["SKILL_DIR", "PLUGIN_ROOT", "当前工作目录", "PATH", "CAPABILITY_NOT_AVAILABLE", "SCOPE_DENIED", "reference.inspect", "object_find", "不自动包含引用操作"]) {
+  for (const required of ["SKILL_DIR", "PLUGIN_ROOT", "当前工作目录", "PATH", "CAPABILITY_NOT_AVAILABLE", "SCOPE_DENIED", "reference.inspect", "object_find", "不自动包含引用操作", "具体项目", "零查询", "不予交付", "等待确认"]) {
     assert.ok(s03.includes(required), `S03 documents ${required}`);
   }
+  // S02 (B03-1C-02-A-FIX): pre-access denial is zero-query; in-flight revocation may already have
+  // queried but never delivers. The old blanket "revoked (including in flight) never queries" and the
+  // old "without a reliable session one request only" wording must be gone.
+  assert.equal(s03.includes("无可靠会话时仅对同一请求一次有效"), false, "S03 no longer claims a claimable process-key approval");
+  assert.equal(s03.includes("撤权（含在途）一律 `SCOPE_DENIED` 且不查询原端"), false, "S03 distinguishes pre-access denial from in-flight revocation");
   assert.equal(/\/Users\//.test(s03), false, "no author paths in S03");
   assert.equal(/步骤\s*1[\s\S]*步骤\s*10/.test(s03), false, "no fixed ten-step workflow in S03");
-  // S03 must state the current state honestly: three reference ops are declared, not implemented.
+  // S03 must state the current state honestly: check/verify are declared, not implemented (inspect is
+  // implemented since B03-1C-02-A behind a dedicated approval; see tests/b03-1c-02).
   assert.ok(s03.includes("声明未实现"), "S03 says reference ops are declared but not implemented in this batch");
+  assert.ok(s03.includes("reference_inspect") && s03.includes("CAPABILITY_NOT_AVAILABLE"), "S03 documents the implemented-but-closed inspect path");
   // Old skills are untouched and still valid alongside the new one.
   const all = validateSkillsInPaths(
     ["sfde/SKILL.md", "sfde-requirements/SKILL.md", "sfde-workspace/SKILL.md", "sfde-discovery/SKILL.md"].map((f) => join(pkgRoot, "skills", f)),

@@ -1399,6 +1399,39 @@
       ]
     },
     {
+      "source": "tools/src/approval/reference-endpoint.ts",
+      "target": "tools/lib/approval/reference-endpoint.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "cli-tool",
+      "spec": "SFDE-07",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/references/inspect-op.ts",
+      "target": "tools/lib/references/inspect-op.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "reference-tool",
+      "spec": "SFDE-07",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/reference-inspect-input.schema.json",
+      "target": "schemas/v1/reference-inspect-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-07",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
       "source": "tools/src/mcp/tool-adapter.ts",
       "target": "tools/lib/mcp/tool-adapter.mjs",
       "kind": "compiled-typescript",

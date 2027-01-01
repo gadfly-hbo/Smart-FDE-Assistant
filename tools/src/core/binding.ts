@@ -2,6 +2,14 @@ import { randomBytes } from "node:crypto";
 import { makeIssue, ISSUE_CODES } from "./errors.ts";
 import type { OperationDefinition, RequestEnvelope, VerifiedBinding } from "./types.ts";
 
+/**
+ * SFDE-07 T03 (B03-1C-02-A): `reference.inspect` is granted only by an EXACT dedicated action.
+ * Generic "read", workspace read/write actions and the wildcard "*" never cover it; the approval
+ * itself lives in the dedicated reference approval (ApprovalContextStore), not in a binding.
+ */
+export const REFERENCE_INSPECT_ACTION = "reference.inspect";
+const EXACT_ONLY_OPERATIONS = new Set<string>([REFERENCE_INSPECT_ACTION]);
+
 export interface BindingPolicy {
   bindingRef?: string;
   host: string;
@@ -108,7 +116,8 @@ export class HostBindingBroker {
         return { required: operation.requiresBinding, verified: null, denied: true, reason: "host_mismatch" };
       }
       const actions = entry.actions ?? [];
-      if (!actions.includes("*") && !actions.includes(requiredAction)) {
+      const wildcardApplies = actions.includes("*") && !EXACT_ONLY_OPERATIONS.has(operation.name);
+      if (!wildcardApplies && !actions.includes(requiredAction)) {
         this.audit.push({ bindingRef: request.bindingRef!, operation: operation.name, allowed: false, reason: "action_denied" });
         return { required: operation.requiresBinding, verified: null, denied: true, reason: "action_denied" };
       }
@@ -162,6 +171,7 @@ export function bindingHasAction(binding: VerifiedBinding, action: string): bool
 /** Maps C04 operation to the action name expected in a host-controlled binding. */
 export function requiredActionForOperation(operation: OperationDefinition): string {
   const name = operation?.name ?? "";
+  if (name === REFERENCE_INSPECT_ACTION) return REFERENCE_INSPECT_ACTION;
   if (name === "workspace.inspect" || name === "workspace.doctor") return "workspace.read";
   if (name === "workspace.init") return "workspace.write";
   if (name === "workspace.backup") return "workspace.backup";

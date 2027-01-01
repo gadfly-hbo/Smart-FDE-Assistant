@@ -14,6 +14,7 @@ import {
   runHandoffPrepare, runHandoffInspect, runHandoffRestore, runHandoffVerify,
 } from "../relations/ops.ts";
 import { runBuildList, runBuildInspect, runBuildInit, runBuildCheck } from "../build/ops.ts";
+import { runReferenceInspect } from "../references/inspect-op.ts";
 
 type UnimplementedSpec = {
   name: string;
@@ -23,8 +24,9 @@ type UnimplementedSpec = {
   requiresBinding?: boolean;
 };
 
+// SFDE-07 T03: reference.inspect is implemented (B03-1C-02-A) behind a dedicated trusted approval;
+// reference.check and reference.verify remain declared-only (CAPABILITY_NOT_AVAILABLE, not SCOPE_DENIED).
 const UNIMPLEMENTED_OPS: UnimplementedSpec[] = [
-  { name: "reference.inspect", cli: ["reference", "inspect"], ownerSpec: "SFDE-07", summary: "检查单个资源引用与限制", requiresBinding: true },
   { name: "reference.check", cli: ["reference", "check"], ownerSpec: "SFDE-07", summary: "检查多个引用当前是否可定位", requiresBinding: true },
   { name: "reference.verify", cli: ["reference", "verify"], ownerSpec: "SFDE-07", summary: "核验引用版本是否变化", requiresBinding: true },
 ];
@@ -125,6 +127,7 @@ export function createDefaultRegistry(packageRoot: string): OperationRegistry {
     { name: "build.inspect", cli: ["build", "inspect"], ownerSpec: "SFDE-10", summary: "查看模板输入约束与运行要求", schemaFile: "build-inspect-input.schema.json", readOnly: true, idempotent: true, requiresBinding: false, handler: runBuildInspect },
     { name: "build.init", cli: ["build", "init"], ownerSpec: "SFDE-10", summary: "按模板初始化可修改构建目标", schemaFile: "build-init-input.schema.json", readOnly: false, idempotent: false, handler: runBuildInit },
     { name: "build.check", cli: ["build", "check"], ownerSpec: "SFDE-10", summary: "检查构建输入与输出约束", schemaFile: "build-check-input.schema.json", readOnly: true, idempotent: true, handler: runBuildCheck },
+    { name: "reference.inspect", cli: ["reference", "inspect"], ownerSpec: "SFDE-07", summary: "在专项可信批准下核验单条受控引用的当前版本与限制（仅 ref/purpose，不扩权）", schemaFile: "reference-inspect-input.schema.json", readOnly: true, idempotent: true, handler: runReferenceInspect },
   ];
   for (const def of b02Ops) {
     const { schemaFile, ...rest } = def;

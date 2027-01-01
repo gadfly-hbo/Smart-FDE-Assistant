@@ -96,6 +96,12 @@ function formatGrantState(ck: string, s: Record<string, unknown>): string {
   if (initA && typeof initA === "object") {
     text += `\n  - 待执行一次性初始化批准（独立目标，不改变上方持续授权目标）：initApprovalId=${String(initA.initApprovalId)} | 目录 ${String(initA.realRoot)} | 企业 ${String(initA.enterpriseRef)} | 剩余约 ${Math.max(1, Math.ceil(Number(initA.remainingMs ?? 0) / 60000))} 分钟（仅限单次 workspace.init，非持续读写授权）`;
   }
+  const refA = s.referenceApprovals as Array<Record<string, unknown>> | undefined;
+  if (Array.isArray(refA)) {
+    for (const a of refA) {
+      text += `\n  - 有效引用专项批准：${String(a.referenceApprovalId)} | ${String(a.operation)} | 目标「${String(a.targetRef)}」 | 用途「${String(a.purpose)}」 | 企业 ${String(a.enterpriseRef)} | 项目 ${String(a.projectScope)} | 原端 ${String(a.endpointId)} | 剩余约 ${Math.max(1, Math.ceil(Number(a.remainingMs ?? 0) / 60000))} 分钟（本会话，不跨会话继承）`;
+    }
+  }
   return text;
 }
 
@@ -119,7 +125,7 @@ function parseArgs(argv: string[]) {
   const opts: Record<string, string | boolean> = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--pid" || a === "--root" || a === "--enterprise" || a === "--control-dir" || a === "--context" || a === "--preset" || a === "--project") {
+    if (a === "--pid" || a === "--root" || a === "--enterprise" || a === "--control-dir" || a === "--context" || a === "--preset" || a === "--project" || a === "--reference" || a === "--purpose") {
       opts[a.slice(2)] = argv[++i] ?? "";
     } else if (a === "--all") {
       opts.all = true;
@@ -178,6 +184,56 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
   }
 
   if (sub === "revoke") {
+    const referenceKey = typeof opts.reference === "string" ? opts.reference.trim() : "";
+    if (referenceKey) {
+      // SFDE-07: targeted revoke of ONE reference.inspect approval; grants and other approvals stay untouched.
+      if (opts.all) {
+        const msg = "已拒绝：--reference 与 --all 不能同时使用（--all 撤销实例全部授权含专项；--reference 只撤销一条专项批准）。未发送请求。";
+        return emitResult(opts, { ok: false, revoked: false, code: "INVALID_INPUT", message: msg }, msg, false);
+      }
+      let refTargets = instances;
+      if (pidOpt !== null) refTargets = instances.filter((i) => i.pid === pidOpt);
+      if (pidOpt === null && refTargets.length > 1) {
+        // Never broadcast a targeted revoke: the same target ref may exist in another instance.
+        const msg = `检测到多个 MCP 实例（PID：${refTargets.map((t) => t.pid).join(", ")}）。定向撤销必须用 --pid <PID> 指定唯一目标实例，未发送请求（避免跨实例误撤同名目标）。`;
+        return emitResult(opts, { ok: false, revoked: false, code: "PID_REQUIRED", message: msg }, msg, false);
+      }
+      if (pidOpt !== null && refTargets.length === 0 && !pidRunning(pidOpt)) {
+        const msg = `PID ${pidOpt} 进程不存在，其内存中的引用专项批准已随进程终止（无需再撤销）。`;
+        return emitResult(opts, { ok: true, revoked: true, verifiedByProcessExit: true, message: msg }, msg, true);
+      }
+      if (refTargets.length === 0) {
+        // No instance and no verified-exited PID: nothing was sent, nothing was confirmed. JSON, text
+        // and exit code all say the same thing — this is NOT a successful revoke.
+        const msg = "当前未发现运行中的已注册 MCP 实例，未发送撤销请求、未收到任何撤销确认：未执行操作，不能声称已撤销（撤销未成功，退出码非 0）。";
+        return emitResult(opts, { ok: false, revoked: false, allVerified: false, found: false, code: "NO_RUNNING_INSTANCE", results: [], message: msg }, msg, false);
+      }
+      // Distinguish an approval id from a target ref on the wire as well; the server also normalizes
+      // direct callers that pass an id through referenceTarget.
+      const isApprovalId = /^refa_[0-9a-f]{20}$/.test(referenceKey);
+      const refPayload = {
+        cmd: "revoke",
+        ...(isApprovalId ? { referenceApprovalId: referenceKey } : { referenceTarget: referenceKey }),
+        ...(explicitContext ? { context: explicitContext } : {}),
+      };
+      const refResults = await Promise.all(refTargets.map(async (t) => ({ pid: t.pid, result: await sendControlRequest(t.socketPath, refPayload, 10_000) })));
+      const refVerified = (r: Record<string, unknown>) => r.transportOk === true && r.ok === true && r.revoked === true && r.found === true;
+      const refOk = refResults.every((r) => refVerified(r.result));
+      const refLines = refResults.map((r) => refVerified(r.result)
+        ? `[已确认] 实例 PID ${r.pid}：引用专项批准撤销经服务端复核确认生效（范围 ${String(r.result.revokedScope ?? "")}${r.result.canceledPendingConfirmations ? `，取代等待确认 ${String(r.result.canceledPendingConfirmations)} 条` : ""}）；未开始的调用将在访问前拒绝且不查询原端，已进入原端的在途调用不交付结果。工作空间持续授权不变，其他独立引用专项批准不受影响`
+        : `[未确认] 实例 PID ${r.pid}：撤销未经确认 —— ${String(r.result.message ?? "未收到确认结果")}`);
+      // A definitive server refusal that executed nothing (NOT_FOUND / cross-context or same-context
+      // ambiguity / invalid input): the channel is fine, retrying blindly will not help. REVOKE_UNVERIFIED
+      // (something was attempted) keeps the generic "not confirmed" advice below.
+      const NOTHING_EXECUTED = new Set(["REFERENCE_APPROVAL_AMBIGUOUS", "REFERENCE_APPROVAL_NOT_FOUND", "CONTEXT_REQUIRED", "INVALID_INPUT"]);
+      const serverRefused = refResults.length > 0 && refResults.every((r) => r.result.transportOk === true && r.result.ok === false && NOTHING_EXECUTED.has(String(r.result.code ?? "")));
+      refLines.push(refOk
+        ? "目标引用专项批准（含等待确认、已批准、领取及在途执行）已撤销。"
+        : serverRefused
+          ? "服务端已明确拒绝且未执行任何撤销（未找到目标、跨会话歧义或同会话同目标多项独立匹配）：请按上述提示用 --reference <approvalId>（必要时加 --context）精确指定后重试，勿视为已撤销。"
+          : "请勿视为已撤销；待控制通道恢复后重新执行，或核实后结束该 PID 的 MCP 进程。");
+      return emitResult(opts, { ok: refOk, allVerified: refOk, results: refResults.map((r) => ({ pid: r.pid, verified: refVerified(r.result), ...r.result })) }, refLines.join("\n"), refOk);
+    }
     let targets = instances;
     if (pidOpt !== null) targets = instances.filter((i) => i.pid === pidOpt);
     if (pidOpt !== null && targets.length === 0) {
@@ -211,6 +267,56 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
 
   if (sub === "approve" || sub === "switch") {
     const rawPreset = typeof opts.preset === "string" ? opts.preset.trim().toLowerCase().replaceAll("-", "_") : "";
+    const referenceTarget = typeof opts.reference === "string" ? opts.reference.trim() : "";
+    if (referenceTarget || (typeof opts.purpose === "string" && opts.purpose.trim())) {
+      // SFDE-07: dedicated reference.inspect approval. Not a preset; orthogonal to workspace grants.
+      if (sub === "switch") {
+        const msg = "已拒绝：switch 仅用于切换持续工作空间范围，不支持 --reference（未发送请求）。请改用 approve --reference <ref> --purpose <purpose> --project <项目> --enterprise <企业>。";
+        return emitResult(opts, { ok: false, approved: false, code: "INVALID_SWITCH_REFERENCE", message: msg }, msg, false);
+      }
+      const refPurpose = typeof opts.purpose === "string" ? opts.purpose.trim() : "";
+      const refProject = typeof opts.project === "string" ? opts.project.trim() : "";
+      const refEnterprise = typeof opts.enterprise === "string" ? opts.enterprise.trim() : "";
+      if (!referenceTarget || !refPurpose || !refProject || !refEnterprise) {
+        const missing = [!referenceTarget && "--reference", !refPurpose && "--purpose", !refProject && "--project", !refEnterprise && "--enterprise"].filter(Boolean).join(" ");
+        const msg = `已拒绝：引用专项批准须同时指定 --reference <ref> --purpose <purpose> --project <项目范围> --enterprise <企业>（缺少：${missing}）。未发送请求，未改变现有授权。`;
+        return emitResult(opts, { ok: false, approved: false, code: "REFERENCE_SCOPE_REQUIRED", message: msg }, msg, false);
+      }
+      if (rawPreset || (typeof opts.root === "string" && opts.root.trim())) {
+        const msg = "已拒绝：引用专项批准不是工作空间预设、也与目录无关，不接受 --preset 或 --root（未发送请求）。";
+        return emitResult(opts, { ok: false, approved: false, code: "INVALID_INPUT", message: msg }, msg, false);
+      }
+      let refTargets = instances;
+      if (pidOpt !== null) refTargets = instances.filter((i) => i.pid === pidOpt);
+      if (refTargets.length === 0) {
+        const msg = pidOpt !== null
+          ? `未找到 PID ${pidOpt} 对应的已注册 MCP 实例，未发起引用专项批准（未收到成功确认）`
+          : "未找到正在运行的 MCP 会话实例，未发起引用专项批准。请先在目标 Qoder 会话中打开会话后再执行授权命令。";
+        return emitResult(opts, { ok: false, approved: false, message: msg }, msg, false);
+      }
+      if (refTargets.length > 1) {
+        const msg = `检测到多个实例（PID：${refTargets.map((t) => t.pid).join(", ")}）。请用 --pid <PID> 指定目标实例。`;
+        return emitResult(opts, { ok: false, approved: false, message: msg }, msg, false);
+      }
+      const refInstance = refTargets[0];
+      const refPayload: Record<string, unknown> = {
+        cmd: "approve",
+        referenceTarget,
+        purpose: refPurpose,
+        projectScope: refProject,
+        enterpriseHint: refEnterprise,
+        ...(explicitContext ? { context: explicitContext } : {}),
+      };
+      if (!opts.json) process.stdout.write(`即将请求 MCP 服务弹出原生引用专项批准确认框（实例 PID ${refInstance.pid}）。请核对框内主体、企业、项目、原端、目标引用、操作、用途与期限后亲自点击按钮；命令行参数本身不会直接授予权限。\n`);
+      const refRes = await sendControlRequest(refInstance.socketPath, refPayload, 220_000);
+      const refOk = refRes.transportOk === true && refRes.ok === true && refRes.approved === true;
+      const refText = refRes.transportOk !== true
+        ? `授权结果未知（控制通道未返回确认响应）：${String(refRes.message ?? "")}。不能视为已授权，请用 status 查询实际状态。`
+        : refOk
+          ? `引用专项批准成功（context=${String(refRes.contextKey ?? "")}；仅 reference.inspect 对该单一企业、具体项目内的唯一目标与用途，本会话最长 30 分钟，不跨会话继承）。本批准不是持续工作空间授权，不切换也不扩大既有持续读写目标；如该上下文有尚未领取的一次性初始化批准，它已按既有代次规则失效（未执行、未改写）。\n${formatStatusResult(`实例 PID ${refInstance.pid}`, { ok: true, transportOk: true, status: refRes.status })}`
+          : `未建立引用专项批准：${String(refRes.message ?? "已拒绝、取消或被取代")}${refRes.status ? `\n当前目标状态：${formatGrantState(String(refRes.status.contextKey ?? ""), refRes.status as Record<string, unknown>)}` : ""}`;
+      return emitResult(opts, { ...refRes }, refText, refOk);
+    }
     if (sub === "switch" && ["init", "one_time_init", "workspace_init"].includes(rawPreset)) {
       const msg = "已拒绝：初始化是独立的一次性批准，不支持 switch --preset init 切换持续工作范围（未发送请求、未改变现有授权）。请改用 switch --preset history-read / switch --preset write 切换持续工作范围，或改用 approve --preset init 单独批准初始化。";
       return emitResult(opts, { ok: false, approved: false, code: "INVALID_SWITCH_PRESET", message: msg }, msg, false);
@@ -267,6 +373,10 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     "                                      请求弹出原生选目录与分级授权确认框（用户亲自点击后生效；默认 preset=inspect；history-read/write 须 --project，或显式 --project \"*\"；approve --preset init 为一次性初始化批准；switch 不支持 --preset init）",
     "  revoke [--pid <PID>|--all] [--context <key或sessionId>]",
     "                                      撤销授权（不指定 --context 时撤销该实例全部上下文；未复核确认成功绝不报告成功）",
+    "  approve --reference <ref> --purpose <purpose> --project <项目范围> --enterprise <企业> [--pid <PID>] [--context <key或sessionId>]",
+    "                                      SFDE-07 引用专项批准：弹出原生确认框，仅批准 reference.inspect 对该唯一目标与用途（限单一企业、具体项目，不支持 *；须绑定可靠会话，无可靠会话直接拒绝且不留可领取授权；本会话最长 30 分钟，不跨会话）；与工作空间四类预设正交，不接受 --preset/--root，switch 不支持",
+    "  revoke --reference <approvalId或目标ref> [--pid <PID>] [--context <key或sessionId>]",
+    "                                      定向撤销一条引用专项批准或其等待确认（按批准 ID，或目标引用；多上下文同名须指定；多实例须 --pid；同会话同目标多项不同用途不撤销，提示按批准 ID 选择）；覆盖等待确认、已批准、领取及在途；找不到/歧义/未确认/无运行实例不报告成功（退出码非 0）；工作空间持续授权与其他独立引用专项批准不受影响；revoke --all 覆盖专项",
   ].join("\n");
   process.stdout.write(`${usage}\n`);
   return sub === "--help" || sub === "-h" || sub === "help" ? 0 : 2;

@@ -1,6 +1,8 @@
 // B03-1C-01 · SFDE-07A minimal prior for one synthetic reference: reference.inspect only.
 // Engineering-layer proof (L1) in a test stand-in. Host (Qoder), real approval channel and real
-// endpoint behaviour remain NOT_PROVED; production reference.* stay declared-not-implemented.
+// endpoint behaviour remain NOT_PROVED. Since B03-1C-02-A the production reference.inspect is
+// implemented behind a dedicated trusted approval (see tests/b03-1c-02); this file keeps the 07A
+// stand-in properties and the "current state" assertions below were updated to that state.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -293,32 +295,39 @@ function existsInPackage(rel: string): boolean {
   }
 }
 
-test("07A 现行状态：三项 reference.* 仍为声明未实现，CLI 返回 CAPABILITY_NOT_AVAILABLE；既有预设与 MCP 均不含引用操作", (t) => {
+test("07A 现行状态（07B 后）：reference.inspect 已实现但普通 CLI 无绑定一律 SCOPE_DENIED；check/verify 仍声明未实现；预设不含引用操作，MCP 默认关闭不暴露引用工具", (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "sfde-b03-1c-01-cli-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const before = fsSnapshot(cwd);
   const reg = createDefaultRegistry(repoRoot);
   const ops = reg.list();
   assert.equal(ops.length, 32, "C04 still declares 32 operations");
-  assert.equal(ops.filter((o) => o.status === "implemented").length, 29, "still 29 implemented");
-  for (const name of ["reference.inspect", "reference.check", "reference.verify"]) {
+  assert.equal(ops.filter((o) => o.status === "implemented").length, 30, "30 implemented after 07B (reference.inspect)");
+  for (const name of ["reference.check", "reference.verify"]) {
     const op = reg.getByName(name)!;
     assert.equal(op.status, "not_implemented", `${name} not_implemented`);
     assert.equal(op.requiresBinding, true, `${name} requiresBinding`);
   }
-  // Production action mapping is still the generic default; it cannot express operation/target/purpose.
-  assert.equal(requiredActionForOperation(reg.getByName("reference.inspect")!), "read", "production action mapping for reference.* is the default 'read'");
+  const inspect = reg.getByName("reference.inspect")!;
+  assert.equal(inspect.status, "implemented", "reference.inspect implemented (B03-1C-02-A)");
+  assert.equal(inspect.requiresBinding, true, "reference.inspect requiresBinding");
+  assert.equal(inspect.readOnly, true);
+  // Production action mapping is now the dedicated action; the stand-in below uses the same name.
+  assert.equal(requiredActionForOperation(inspect), SYNTHETIC_REQUIRED_ACTION, "production action mapping for reference.inspect is the dedicated action");
+  assert.equal(requiredActionForOperation(reg.getByName("reference.check")!), "read", "check/verify mapping untouched while not implemented");
 
-  // Plain production CLI: unimplemented is reported before any binding question; no path self-grants.
+  // Plain production CLI: implemented but no trusted binding -> SCOPE_DENIED (no path self-grants); check stays CAPABILITY_NOT_AVAILABLE.
   const plain = runSfdeJson(qoderCliEntry, "reference", "inspect", makeRequest("cli-1", { ref: TARGET.entryRef, purpose: TARGET.purpose }), { cwd });
   assert.equal(plain.exitCode, 3, "production CLI exit 3");
   assert.equal(plain.parsed.status, "blocked");
-  assert.equal(plain.parsed.issues[0].code, "CAPABILITY_NOT_AVAILABLE", "current state is not-implemented, not a permission claim");
+  assert.equal(plain.parsed.issues[0].code, "SCOPE_DENIED", "implemented operation without trusted binding fails closed");
   assert.equal(plain.parsed.data, null);
   const forgedTop = runSfdeJson(qoderCliEntry, "reference", "inspect", makeRequest("cli-2", { ref: TARGET.entryRef, purpose: TARGET.purpose }, { bindingRef: "forged-by-user" }), { cwd });
-  assert.equal(forgedTop.parsed.issues[0].code, "CAPABILITY_NOT_AVAILABLE", "user-supplied top-level bindingRef does not turn into authority");
+  assert.equal(forgedTop.parsed.issues[0].code, "SCOPE_DENIED", "user-supplied top-level bindingRef does not turn into authority");
   const forgedInput = runSfdeJson(qoderCliEntry, "reference", "inspect", makeRequest("cli-3", { ref: TARGET.entryRef, purpose: TARGET.purpose, bindingRef: "forged-by-user" }), { cwd });
   assert.equal(forgedInput.parsed.issues[0].code, "INVALID_INPUT", "bindingRef inside input is rejected at envelope parse");
+  const check = runSfdeJson(qoderCliEntry, "reference", "check", makeRequest("cli-4", { references: [] }), { cwd });
+  assert.equal(check.parsed.issues[0].code, "CAPABILITY_NOT_AVAILABLE", "reference.check still declared-not-implemented, not a permission claim");
   assert.equal(fsSnapshot(cwd), before, "production CLI calls wrote nothing to their working directory");
 
   // Existing presets do not expand: no reference.* operation and no bare "read" action in any preset.
@@ -327,9 +336,12 @@ test("07A 现行状态：三项 reference.* 仍为声明未实现，CLI 返回 C
     assert.equal(spec.actions.includes("read"), false, `preset ${name} has no bare read action`);
     assert.equal(spec.actions.includes(SYNTHETIC_REQUIRED_ACTION), false, `preset ${name} has no reference.inspect action`);
   }
-  assert.equal(MCP_OPERATION_SPECS.length, 12, "12 MCP operations unchanged");
-  assert.equal(MCP_OPERATION_SPECS.some((s) => s.mcpName.startsWith("reference_")), false, "no reference_* MCP tool");
-  assert.equal(findMcpOperationSpec("reference_inspect"), undefined);
+  assert.equal(MCP_OPERATION_SPECS.filter((s) => s.category !== "reference_inspect").length, 12, "12 workspace MCP operations unchanged");
+  assert.deepEqual(MCP_OPERATION_SPECS.filter((s) => s.mcpName.startsWith("reference_")).map((s) => [s.mcpName, s.category, s.requiredAction]), [["reference_inspect", "reference_inspect", SYNTHETIC_REQUIRED_ACTION]], "exactly one reference_* MCP tool with the dedicated action");
+  assert.equal(findMcpOperationSpec("reference_inspect")?.category, "reference_inspect");
+  for (const [name, spec] of Object.entries(GRANT_PRESET_SPECS)) {
+    assert.equal(spec.approvedOperations.includes("reference.inspect"), false, `preset ${name} never carries reference.inspect`);
+  }
   assert.equal(readFileSync(join(repoRoot, "distribution/allowlist.json"), "utf8").includes("b03-1c-01"), false, "stand-in never ships");
   assert.equal(existsInPackage("tests/b03-1c-01"), false, "stand-in never reaches the package");
 });

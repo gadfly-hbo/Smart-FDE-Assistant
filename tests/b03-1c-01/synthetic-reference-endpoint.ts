@@ -7,8 +7,10 @@
 //   - tools/src/core/binding.ts         HostBindingBroker addBinding / expire / revoke / createOperationResolver
 //   - tools/src/core/contract.ts        runCliRequest: envelope parse -> schema -> status -> binding -> handler
 // What it does NOT prove: real Qoder host binding, real MCP approval, real endpoint state, business
-// applicability, and that production requiredActionForOperation(reference.*) expresses any of this
-// (it still resolves to the default "read"; the per-operation action is supplied by the test layer).
+// applicability. Historical note (07A): at the time production requiredActionForOperation(reference.*)
+// resolved to the default "read", so the per-operation action was supplied by the test layer. Since
+// B03-1C-02-A the production mapping is the dedicated "reference.inspect" action and the production
+// handler/MCP path is exercised in tests/b03-1c-02; this stand-in keeps the 07A properties only.
 //
 // Approval model (SFDE-07 07A "最小先验" / 补充约定第四节第 1 条). One trusted approval is the
 // conjunction of two test-side facts that a request can only reference, never self-report:

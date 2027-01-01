@@ -78,10 +78,19 @@ test("C04 input cannot override bindingRef and unknown operations fail cleanly",
   assertEqual(unknown.parsed.status, "blocked", "unknown op blocked");
   assertEqual(unknown.parsed.issues[0].code, "INVALID_INPUT", "unknown op INVALID_INPUT");
 
-  const unimplemented = runSfdeJson(codexCliEntry, "reference", "inspect", makeRequest("r-3", {}));
+  // B03-1C-02-A: reference.inspect is implemented (fails closed without binding, see below); check stays declared-only.
+  const unimplemented = runSfdeJson(codexCliEntry, "reference", "check", makeRequest("r-3", { references: [] }));
   assertEqual(unimplemented.exitCode, 3, "not implemented op exit 3");
   assertEqual(unimplemented.parsed.status, "blocked", "not implemented blocked");
   assertEqual(unimplemented.parsed.issues[0].code, "CAPABILITY_NOT_AVAILABLE", "declares missing capability");
+  const inspectNoBinding = runSfdeJson(codexCliEntry, "reference", "inspect", makeRequest("r-3b", { ref: "synth-ref", purpose: "verify-reuse" }));
+  assertEqual(inspectNoBinding.exitCode, 3, "implemented reference.inspect without trusted binding exit 3");
+  assertEqual(inspectNoBinding.parsed.issues[0].code, "SCOPE_DENIED", "reference.inspect fails closed: no binding, no dedicated approval, nothing looked up");
+  assertEqual(inspectNoBinding.parsed.data, null, "no data on denial");
+  const inspectBadInput = runSfdeJson(codexCliEntry, "reference", "inspect", makeRequest("r-3c", { ref: "synth-ref" }));
+  assertEqual(inspectBadInput.parsed.issues[0].code, "INVALID_INPUT", "purpose is required (ref/purpose only)");
+  const inspectAuthority = runSfdeJson(codexCliEntry, "reference", "inspect", makeRequest("r-3d", { ref: "synth-ref", purpose: "p", enterpriseRef: "ent", actions: ["reference.inspect"] }));
+  assertEqual(inspectAuthority.parsed.issues[0].code, "INVALID_INPUT", "authority fields in input rejected by the schema");
 
   // SFDE-B02: workspace inspect is now implemented; without trusted host binding it fails closed SCOPE_DENIED.
   const noBinding = runSfdeJson(codexCliEntry, "workspace", "inspect", makeRequest("r-4", {}));

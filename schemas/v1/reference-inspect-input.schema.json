@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sfde/v1/reference-inspect-input.schema.json",
+  "title": "reference inspect input",
+  "description": "SFDE-07 T03 reference.inspect: the request carries only the stable reference and the purpose. Subject, enterprise, project, endpoint, operation, validity and the dedicated approval come exclusively from the trusted host context; authority fields are rejected here.",
+  "type": "object",
+  "required": [
+    "ref",
+    "purpose"
+  ],
+  "properties": {
+    "ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "purpose": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    }
+  },
+  "additionalProperties": false
+}

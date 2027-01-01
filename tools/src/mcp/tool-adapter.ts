@@ -1,13 +1,20 @@
-import { HostBindingBroker, requiredActionForOperation } from "../core/binding.ts";
+import { HostBindingBroker, REFERENCE_INSPECT_ACTION, requiredActionForOperation } from "../core/binding.ts";
 import { runCliRequest } from "../core/contract.ts";
 import { validateSchema } from "../core/json-schema.ts";
 import { existsSync, lstatSync } from "node:fs";
 import { WorkspaceIssueError, WORKSPACE_LAYOUT_VERSION, WORKSPACE_SCHEMA_VERSION, loadSqlite } from "../workspace/runtime.ts";
 import { runWithCommitBoundary } from "../workspace/store.ts";
 import { identityBindingMatches, readIdentityBinding } from "../approval/native-dialog.ts";
-import { GRANT_PRESET_SPECS, type ApprovalContextStore, type ContextGrant } from "../approval/context.ts";
+import {
+  GRANT_PRESET_SPECS,
+  REFERENCE_INSPECT_OPERATION,
+  type ApprovalContextStore,
+  type ContextGrant,
+  type ReferenceApproval,
+} from "../approval/context.ts";
+import { ReferenceEndpointRegistry } from "../approval/reference-endpoint.ts";
 
-export type McpOperationCategory = "inspect" | "history_read" | "daily_write" | "one_time_init";
+export type McpOperationCategory = "inspect" | "history_read" | "daily_write" | "one_time_init" | "reference_inspect";
 
 export interface McpOperationSpec {
   mcpName: string;
@@ -181,6 +188,20 @@ export const MCP_OPERATION_SPECS: readonly McpOperationSpec[] = [
     takesProjectScope: false,
     defaultPresetHint: "init",
   },
+  {
+    mcpName: "reference_inspect",
+    title: "核验一条受控引用（专项单独批准）",
+    description:
+      "在用户本机单独批准的 reference.inspect 专项授权下，核验一条受控引用当前的维护方、版本与限制（仅返回 entryRef、owner、version、limitations；版本未知明确标出）。输入仅 ref 与 purpose；主体、企业、项目、原端、目标、操作、用途与期限全部由可信侧批准确定，参数不携带也不能自授任何权限字段。该批准与工作空间四类预设正交：仅检查、历史查阅、日常写入、一次性初始化以及通用 read 或通配动作都不包含它。专项批准限单一企业、具体项目（不支持 * 全部项目）和明确用途，且必须绑定可靠会话；无可靠会话、未批准、错目标、错用途、过期或范围无效时在访问前拒绝（SCOPE_DENIED，零查询）。撤销（含在途撤权）后未开始的调用在访问前拒绝、零查询；已进入原端的在途调用可能已查询，但结果不予交付。只有已获准目标确实缺失才报 REFERENCE_MISSING。运行时没有可信受控原端时能力关闭，本工具不开放（CAPABILITY_NOT_AVAILABLE）。不产生任何业务写入；批准最长本会话 30 分钟，不跨会话继承。",
+    c04Operation: REFERENCE_INSPECT_OPERATION,
+    cli: ["reference", "inspect"],
+    category: "reference_inspect",
+    requiredAction: REFERENCE_INSPECT_ACTION,
+    supportsSessionGrant: false,
+    perTimeApproval: true,
+    takesProjectScope: false,
+    defaultPresetHint: "reference",
+  },
 ] as const;
 
 const SPEC_BY_NAME = new Map<string, McpOperationSpec>(MCP_OPERATION_SPECS.map((s) => [s.mcpName, s]));
@@ -188,6 +209,9 @@ const SPEC_BY_NAME = new Map<string, McpOperationSpec>(MCP_OPERATION_SPECS.map((
 export function findMcpOperationSpec(mcpName: unknown): McpOperationSpec | undefined {
   return typeof mcpName === "string" ? SPEC_BY_NAME.get(mcpName) : undefined;
 }
+
+/** Tool names that exist only while the controlled reference capability is open (SFDE-07). */
+export const REFERENCE_CAPABILITY_TOOLS: ReadonlySet<string> = new Set(["reference_inspect"]);
 
 function deepClone<T>(v: T): T {
   return JSON.parse(JSON.stringify(v)) as T;
@@ -207,9 +231,14 @@ export const WORKSPACE_INSPECT_TOOL = {
   },
 };
 
-/** Single source of truth for MCP tool list: derives schemas from C04 OperationRegistry and overlays envelope-level write controls. */
-export function buildMcpToolDefinitions(registry: any): Array<Record<string, unknown>> {
-  return MCP_OPERATION_SPECS.map((spec) => {
+/**
+ * Single source of truth for MCP tool list: derives schemas from C04 OperationRegistry and overlays
+ * envelope-level write controls. The reference tool is listed only while the controlled capability is
+ * open (`includeReference`); by default the capability is closed and the list stays the 12 workspace tools.
+ */
+export function buildMcpToolDefinitions(registry: any, opts: { includeReference?: boolean } = {}): Array<Record<string, unknown>> {
+  const includeReference = opts.includeReference === true;
+  return MCP_OPERATION_SPECS.filter((spec) => includeReference || !REFERENCE_CAPABILITY_TOOLS.has(spec.mcpName)).map((spec) => {
     const c04Def = typeof registry.getByCli === "function" ? registry.getByCli(spec.cli[0], spec.cli[1]) : undefined;
     let schema: Record<string, any> = c04Def?.inputSchema ? deepClone(c04Def.inputSchema) : { type: "object", properties: {} };
     if (spec.mcpName === "workspace_inspect") {
@@ -238,7 +267,7 @@ export function buildMcpToolDefinitions(registry: any): Array<Record<string, unk
         },
       };
     }
-    const readOnly = spec.category === "inspect" || spec.category === "history_read";
+    const readOnly = spec.category === "inspect" || spec.category === "history_read" || spec.category === "reference_inspect";
     return {
       name: spec.mcpName,
       title: spec.title,
@@ -267,7 +296,7 @@ export const INSPECT_SCOPE_NOTE =
 export const DENIED_AUTH_NOTE = "本次调用未获有效授权（未授予所请求业务操作权限或授权已失效），访问已拒绝。";
 
 export function blockedEnvelope(
-  code: "SCOPE_DENIED" | "INVALID_INPUT",
+  code: "SCOPE_DENIED" | "INVALID_INPUT" | "CAPABILITY_NOT_AVAILABLE",
   message: string,
   operation = "workspace.inspect",
   exitCode = 3,
@@ -443,6 +472,132 @@ async function runOneC04(opts: {
       : await invoke();
     return { response: out.response as unknown as Record<string, unknown>, exitCode: out.exitCode };
   } finally {
+    broker.revoke(bindingRef);
+  }
+}
+
+/**
+ * SFDE-07 (B03-1C-02-A): the reference_inspect MCP path. It never consults workspace grants or presets.
+ * Order: capability open -> dedicated approval of THIS context naming exactly this target and purpose
+ * (no cross-session fallback) -> atomic claim -> validity before access -> C04 reference.inspect with
+ * an exact-action binding and the approval in the trusted host context -> validity re-checked before
+ * delivery; a result that outlives its approval is discarded. A reliable session is mandatory (R02):
+ * a process-key context is refused before lookup and no process-key approval can be claimed.
+ */
+export async function runAuthorizedReferenceInspect(opts: {
+  contextKey: string;
+  store: ApprovalContextStore;
+  registry: any;
+  packageRoot: string;
+  endpoints: ReferenceEndpointRegistry;
+  args: Record<string, unknown>;
+}): Promise<McpTextToolResult> {
+  const { contextKey, store, endpoints } = opts;
+  const operation = REFERENCE_INSPECT_OPERATION;
+  const denied = (message: string) =>
+    wrapMcpEnvelope(blockedEnvelope("SCOPE_DENIED", message, operation), 3, true, operation, null);
+
+  const capability = endpoints.current;
+  if (!capability) {
+    return wrapMcpEnvelope(
+      blockedEnvelope("CAPABILITY_NOT_AVAILABLE", "受控引用核验能力当前未开放：运行时没有可信受控原端，reference_inspect 未开放且未查询任何资源；既有工作空间授权与数据不受影响。", operation),
+      3,
+      true,
+      operation,
+      null,
+    );
+  }
+  if (!contextKey.startsWith("sid:")) {
+    return denied(
+      "无可靠会话：无法把本次核验唯一对应到用户批准的原请求，已拒绝且未查询原端；引用专项批准只绑定可靠会话，不留下可由后续同参调用领取的授权。",
+    );
+  }
+
+  const ref = opts.args.ref;
+  const purpose = opts.args.purpose;
+  const approval: ReferenceApproval | null =
+    typeof ref === "string" && typeof purpose === "string" ? store.findActiveReferenceApproval(contextKey, ref, purpose) : null;
+  if (!approval) {
+    return denied(
+      "当前会话没有覆盖该目标引用与用途的 reference.inspect 专项批准，未查询原端。请用户在本机运行 mcp-control approve --reference <ref> --purpose <purpose> --project <具体项目> --enterprise <企业> 并在原生确认框亲自核对；专项批准限单一企业、具体项目且须绑定可靠会话，工作空间预设、通用 read 与通配动作均不包含该批准。",
+    );
+  }
+  if (!approval.sessionBound || approval.projectScope === "*" || approval.enterpriseRef === "*" || !approval.projectScope || !approval.enterpriseRef) {
+    return denied("该专项批准不是可靠会话下的单企业、具体项目批准，已拒绝核验（未查询原端）。");
+  }
+  if (approval.endpointId !== capability.provider.providerId || approval.capabilityGeneration !== capability.generation) {
+    return denied("该专项批准对应的受控原端已关闭或重开，旧批准失效且不自动恢复，需重新批准。");
+  }
+
+  const claim = store.claimReferenceApproval(approval.referenceApprovalId);
+  if (!claim) return denied("该专项批准已失效、已消费或已撤销，未查询原端。");
+  const broker = new HostBindingBroker({ hostKind: "qoder" });
+  const bindingRef = broker.addBinding({
+    host: "qoder",
+    sessionId: contextKey,
+    projectScope: approval.projectScope,
+    allowedRoots: [],
+    actions: [REFERENCE_INSPECT_ACTION],
+    expiresAt: Math.min(approval.expiresAt, Date.now() + 60_000),
+    enterpriseRef: approval.enterpriseRef,
+  });
+  const stillCurrent = (): boolean => {
+    const cur = endpoints.current;
+    return store.isReferenceExecutionValid(claim.executionId)
+      && Boolean(cur && cur.generation === capability.generation && cur.provider === capability.provider);
+  };
+  try {
+    // Validity immediately before entering C04 execution.
+    if (!stillCurrent()) {
+      return denied("访问前专项批准已失效、撤销或过期，或受控原端能力已变化，本次未查询原端。");
+    }
+    const out = await runCliRequest({
+      registry: opts.registry,
+      argv: ["reference", "inspect"],
+      rawInput: JSON.stringify({
+        contractVersion: 1,
+        requestId: `mcp-reference-inspect-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        bindingRef,
+        input: { ref, purpose },
+      }),
+      packageRoot: opts.packageRoot,
+      bindingResolver: broker.createOperationResolver(requiredActionForOperation),
+      hostContext: { reference: { approval: claim.token, provider: capability.provider, capabilityGeneration: capability.generation, endpoints } },
+    });
+    // Validity re-checked before delivery: in-flight revocation, expiry or capability change discards the result.
+    if (!stillCurrent()) {
+      return denied("核验期间专项批准已失效、撤销或过期，或受控原端能力已变化，本次结果不予交付，需重新批准后再核验。");
+    }
+    const isOk = out.response.status === "ok";
+    const firstCode = Array.isArray(out.response.issues) && out.response.issues[0] ? String((out.response.issues[0] as { code?: string }).code ?? "") : "";
+    // A SCOPE_DENIED result from C04 is delivered like any other denial: no approval details are attached.
+    const approvalAuth = firstCode === "SCOPE_DENIED" ? {} : {
+      referenceApproval: {
+        referenceApprovalId: approval.referenceApprovalId,
+        targetRef: approval.targetRef,
+        purpose: approval.purpose,
+        enterpriseRef: approval.enterpriseRef,
+        projectScope: approval.projectScope,
+        endpointId: approval.endpointId,
+        sessionBound: approval.sessionBound,
+        singleUse: !approval.sessionBound,
+      },
+      executedWithPermission: true,
+    };
+    return wrapMcpEnvelope(
+      out.response,
+      out.exitCode,
+      !isOk,
+      operation,
+      REFERENCE_INSPECT_ACTION,
+      {
+        ...approvalAuth,
+        requiredAction: REFERENCE_INSPECT_ACTION,
+        c04Operation: operation,
+      },
+    );
+  } finally {
+    store.releaseReferenceExecution(claim.executionId);
     broker.revoke(bindingRef);
   }
 }
@@ -644,6 +799,8 @@ export async function runAuthorizedMcpOperation(opts: {
   store: ApprovalContextStore;
   registry: any;
   packageRoot: string;
+  /** Controlled original-end capability; absent = closed (reference tool reports CAPABILITY_NOT_AVAILABLE). */
+  referenceEndpoints?: ReferenceEndpointRegistry;
 }): Promise<McpTextToolResult> {
   const spec = findMcpOperationSpec(opts.mcpName);
   if (!spec) {
@@ -666,12 +823,25 @@ export async function runAuthorizedMcpOperation(opts: {
     return denialEnvelope(store, contextKey, spec.c04Operation, `工具参数禁止携带身份、目录绑定或权限控制字段（${forbidden}）；企业、目录与项目边界只能由可信原生批准过程确定。`);
   }
 
-  const tools = buildMcpToolDefinitions(opts.registry);
+  // Schema lookup for validation only; exposure of the reference tool is decided by tools/list (capability open).
+  const tools = buildMcpToolDefinitions(opts.registry, { includeReference: true });
   const toolDef = tools.find((t) => t.name === spec.mcpName)!;
   const schemaRes = validateSchema(toolDef.inputSchema as Record<string, unknown>, args);
   if (!schemaRes.valid) {
     const summary = schemaRes.errors.slice(0, 5).map((e) => `${e.path}(${e.keyword})`).join(", ");
     return wrapMcpEnvelope(blockedEnvelope("INVALID_INPUT", `参数不符合工具 Schema：${summary}`, spec.c04Operation), 3, true, spec.c04Operation, null);
+  }
+
+  // SFDE-07: the dedicated reference path never consults workspace grants or presets (orthogonal approval).
+  if (spec.category === "reference_inspect") {
+    return runAuthorizedReferenceInspect({
+      contextKey,
+      store,
+      registry: opts.registry,
+      packageRoot: opts.packageRoot,
+      endpoints: opts.referenceEndpoints ?? new ReferenceEndpointRegistry(),
+      args,
+    });
   }
 
   if (spec.category === "one_time_init") {

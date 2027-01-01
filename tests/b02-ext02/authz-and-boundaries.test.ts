@@ -115,7 +115,8 @@ test("EXT-02 工具清单/Schema/打包声明：恰好 12 项业务工具、未�
   const revTool = tools.find((x: any) => x.name === "revision_record");
   assert.ok(revTool.inputSchema.required.includes("expectedRevision"));
 
-  // A07: unopened C04 ops and generic dispatcher names cannot be invoked via MCP.
+  // A07: unopened C04 ops and generic dispatcher names cannot be invoked via MCP. reference_inspect with
+  // an empty object fails the schema first (INVALID_INPUT), exactly like any other malformed call.
   for (const bad of ["workspace_backup", "workspace_restore", "workspace_migrate", "workspace_doctor", "handoff_prepare", "handoff_inspect", "handoff_restore", "handoff_verify", "build_init", "build_check", "reference_inspect", "run_c04", "execute_sql", "shell_exec"]) {
     const r = await server.handleMessage({ jsonrpc: "2.0", id: "x", method: "tools/call", params: { name: bad, arguments: {} } });
     const body = parseBody(r);
@@ -123,7 +124,16 @@ test("EXT-02 工具清单/Schema/打包声明：恰好 12 项业务工具、未�
     assert.equal(body.exitCode, 3);
     assert.equal(body.data, null);
     assert.equal(r.result.isError, true);
+    assert.equal(body.issues[0].code, "INVALID_INPUT", `${bad}: not an open MCP tool`);
   }
+  // B03-1C-02-A: reference_inspect is declared but the controlled capability is closed by default, so it
+  // is not exposed and a well-formed call reports CAPABILITY_NOT_AVAILABLE (not a permission claim).
+  assert.equal(names.includes("reference_inspect"), false, "closed capability: reference tool not listed");
+  const closedRef = parseBody(await server.handleMessage({ jsonrpc: "2.0", id: "ref-closed", method: "tools/call", params: { name: "reference_inspect", arguments: { ref: "synth-ref-001", purpose: "verify-reuse" } } }));
+  assert.equal(closedRef.status, "blocked");
+  assert.equal(closedRef.exitCode, 3);
+  assert.equal(closedRef.data, null);
+  assert.equal(closedRef.issues[0].code, "CAPABILITY_NOT_AVAILABLE", "closed capability, not SCOPE_DENIED: no approval question is reached");
   server.stop();
 
   // Ordinary CLI still refuses enterprise ops without host trusted binding.
