@@ -15,15 +15,23 @@
 
 离线阅读时，将三份 HTML 下载到同一目录，用浏览器打开即可搜索、跳转和打印。要跟随手册中的方法论原文链接，请一并保留同目录的 Markdown 定稿。
 
-[第三批定稿及两版历史稿](#b03) · [工程设计与 12 份 Spec](#engineering) · [版本与专题索引](#archive) · [产品定位与设计原则](#plugin) · [独立立项决策回顾](#decision)
+[B03-1A 验收与首次委托复盘](docs/engineering/b03/SFDE-B03-1A-验收归档与首次委托复盘.md) · [第三批定稿及两版历史稿](#b03) · [工程设计与 12 份 Spec](#engineering) · [版本与专题索引](#archive) · [产品定位与设计原则](#plugin) · [独立立项决策回顾](#decision)
 
 <a id="b03"></a>
 
 ## 第三批工程文档与 Spec · SFDE-B03
 
-**第三批 4 份设计文档和 6 份 Spec 已确认定稿，工程开发尚未启动。** 本批把 DDA、DKA、DOA 和 AO 的实践提炼为可迁移的专业方法。Agent 从用户要完成的动作出发，查找已有成果，按需补齐数据、知识、本体或计算能力，再把可复算的成果交给下一位 FDE。
+**B03-1A 已通过工程验收，B03-1B 和 B03-1C 尚未启动。** 在 `feat/sfde-b03` 分支，可以从“订单两行看起来一样，要删掉吗”查到 [R04 合成教学片段](references/fragments/r04-resend-vs-independent.md)，再按需展开[实践归纳与五行复算例](references/practice/r04-continuation.md#r04-append-only)，追到两份 V2.0 定稿。S04 在 Qoder 中的自然发现与八组专题完整分发留待后续验收。
 
-**开发准备已确认。** 独立分支 `feat/sfde-b03` 整合第二批最终工程成果、第三批设计与 [《SFDE-B03 开发执行与验收补充约定》](docs/engineering/b03/SFDE-B03-开发执行与验收补充约定.md)。可查阅[基线定位](docs/engineering/b03/SFDE-B03-开发执行与验收补充约定.md#baseline)、[首项任务](docs/engineering/b03/SFDE-B03-开发执行与验收补充约定.md#pilot)、[工程依赖](docs/engineering/b03/SFDE-B03-开发执行与验收补充约定.md#plan)和[验收对应表](docs/engineering/b03/SFDE-B03-开发执行与验收补充约定.md#acceptance)。开发获准后，由 PMA 直接委托 Codex CLI。真实宿主验收仍只测 Qoder。
+| 查阅目的 | 入口 |
+| --- | --- |
+| 核对工程提交、验收范围与保留风险 | [B03-1A 验收归档](docs/engineering/b03/SFDE-B03-1A-验收归档与首次委托复盘.md) |
+| 独立检出工程基线、运行专项和包内查询 | [检出与复验命令](docs/engineering/b03/SFDE-B03-1A-验收归档与首次委托复盘.md#checkout) |
+| 了解 PMA 直接委托 Codex CLI 的结果 | [首次委托复盘](docs/engineering/b03/SFDE-B03-1A-验收归档与首次委托复盘.md#pilot) · [协作规则](AGENTS.md) |
+
+第三批 4 份设计文档和 6 份 Spec 已确认定稿。本批把 DDA、DKA、DOA 和 AO 的实践提炼为可迁移的专业方法。Agent 从用户要完成的动作出发，查找已有成果，按需补齐数据、知识、本体或计算能力，再把可复算的成果交给下一位 FDE。
+
+分支沿用第二批最终工程成果和[《SFDE-B03 开发执行与验收补充约定》](docs/engineering/b03/SFDE-B03-开发执行与验收补充约定.md)。可查阅[开发准备基线](docs/engineering/b03/SFDE-B03-开发执行与验收补充约定.md#baseline)、[首项任务](docs/engineering/b03/SFDE-B03-开发执行与验收补充约定.md#pilot)、[工程依赖](docs/engineering/b03/SFDE-B03-开发执行与验收补充约定.md#plan)和[验收对应表](docs/engineering/b03/SFDE-B03-开发执行与验收补充约定.md#acceptance)。各定稿中的进度描述保留成稿时状态。真实宿主验收仍只测 Qoder。
 
 首次阅读建议先看[同一需求的三种处理方式](docs/engineering/b03/final/02-Skills专业能力设计.md#routes)，再跟着[每周退回件数示例](docs/engineering/b03/final/03-专业参考资料与代表性示例.md#data-lab)走一遍数据核对、口径裁决、机器检查和计算复用。审阅验收时，重点看[场景 C 如何验证 Agent 自主建设](docs/engineering/b03/final/04-验收方案与能力追溯.md#case-c-boundary)。
 
@@ -42,7 +50,7 @@
 
 第三批沿用[原工程设计与 12 份 Spec](#engineering)。本批对照[契约差异](docs/engineering/b03/final/01-第三批总体开发方案.md#delta)和上表定稿查阅，早期稿件供追溯。开发、真实宿主验收与发布分别按 [AGENTS.md](AGENTS.md) 和具体授权执行。
 
-## 当前交付 · SFDE-B02 第二批
+## 第二批最终交付 · SFDE-B02
 
 **2027-01-01，第二批正式通过验收。** [最终验收归档](docs/engineering/b02/SFDE-B02-验收归档.md)汇总五项 Spec、Qoder 真实行为、独立留出、最终候选及剩余风险。以会员来源分析为例，Agent 可以先判断旧表口径和可复用成果，获准后找回上次任务、登记修订，再追溯受影响的报告。
 
