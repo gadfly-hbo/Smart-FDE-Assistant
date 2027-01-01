@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "revision": "V2.0定稿",
-  "description": "S-FDE Assistant 专业参考专题索引。所有条目指向随包分发的两份 V2.0 定稿或标记来源的派生教学片段；合成教学口径不得作为企业默认规则。",
+  "description": "S-FDE Assistant 专业参考专题索引。所有条目指向随包分发的两份 V2.0 定稿、独立修订的实践来源或标记来源的派生教学片段；合成教学口径不得作为企业默认规则。",
   "topics": [
     {
       "topicId": "topic-requirements",
@@ -121,6 +121,104 @@
       "excludes": [
         "现成已验结果足够时不要新建资产项目",
         "企业身份与归属定义回原端核实"
+      ]
+    },
+    {
+      "topicId": "topic-r04-continuation",
+      "title": "R04 粒度、重发与接续：同额不等于重复",
+      "skillRef": "S04",
+      "aliases": [
+        "两行一样",
+        "两行相同",
+        "看起来一样",
+        "算重复吗",
+        "重复事件",
+        "同一事件重发",
+        "重发",
+        "同额",
+        "补包",
+        "月包",
+        "补包和月包重叠",
+        "增量补录",
+        "整段替代",
+        "接续日",
+        "数量对账",
+        "删掉吗",
+        "合并吗"
+      ],
+      "primarySource": {
+        "sourceId": "sfde-b03-practice-v1",
+        "revision": "B03-R04-2027.01",
+        "file": "sources/sfde-b03-practice-v1.md",
+        "anchor": "r04-independent-vs-resend",
+        "title": "同额独立事件与同一事件重发"
+      },
+      "sections": [
+        {
+          "sourceId": "sfde-b03-practice-v1",
+          "revision": "B03-R04-2027.01",
+          "file": "sources/sfde-b03-practice-v1.md",
+          "anchor": "r04-independent-vs-resend",
+          "title": "同额独立事件与同一事件重发"
+        },
+        {
+          "sourceId": "sfde-b03-practice-v1",
+          "revision": "B03-R04-2027.01",
+          "file": "sources/sfde-b03-practice-v1.md",
+          "anchor": "r04-replace-vs-append",
+          "title": "接续日三种性质：已核整段替代、已核增量、性质未核"
+        },
+        {
+          "sourceId": "sfde-b03-practice-v1",
+          "revision": "B03-R04-2027.01",
+          "file": "sources/sfde-b03-practice-v1.md",
+          "anchor": "r04-enterprise-boundary",
+          "title": "不能照搬的企业规则"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "s02",
+          "title": "从已有结果查到可靠的事实粒度"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "followup",
+          "title": "认来源、认月份、认身份、认粒度"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "granularity",
+          "title": "会员来源表要留到什么粒度"
+        },
+        {
+          "sourceId": "fde-methodology-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/fde-methodology-v2.md",
+          "anchor": "part-3",
+          "title": "领域资产需求推导与建设"
+        }
+      ],
+      "fragmentIds": [
+        "frag-r04-resend-vs-independent"
+      ],
+      "applicability": "先区分同额独立事件与同一事件重发：同额不等于重复，经核同号同版同内容的重发只计一次；接续时先核新批性质，已核整段替代可剔除重叠，已核增量不得整日替换、按事件对齐或暂停冲突区间，性质未核时不推断为增量，停止受影响区间并保留上一已验版本；同版冲突先隔离。企业默认去重键、来源优先级与生效版本回当次授权原端核实。",
+      "counterexamples": [
+        "仅因两行金额相同就删除其中一行",
+        "把增量补包当作完整替代，整日覆盖后丢失旧批事实",
+        "同号同版出现不同内容时随手保留最后一行",
+        "把合成事件号、件数或日期当成企业默认规则"
+      ],
+      "teachingScope": "mixed",
+      "externalAuthorityRequired": false,
+      "excludes": [
+        "企业默认去重键、来源优先级与生效版本回当次授权原端核实",
+        "本片段不决定企业规则，也不替代原端数据"
       ]
     },
     {
@@ -1236,7 +1334,9 @@
         "原始规则来源",
         "归店规则",
         "依据在哪里",
-        "这家企业按什么口径归店"
+        "这家企业按什么口径归店",
+        "企业正式规则",
+        "正式规则"
       ],
       "primarySource": {
         "sourceId": "sfde-handbook-v2",

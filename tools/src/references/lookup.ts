@@ -59,6 +59,7 @@ export interface FragmentManifest {
 
 export interface SourceManifestEntry {
   sourceId: string;
+  kind?: "authoritative-document" | "practice-synthesis";
   title: string;
   revision: string;
   originalPath: string;

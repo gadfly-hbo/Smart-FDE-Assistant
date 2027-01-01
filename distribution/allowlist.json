@@ -135,6 +135,17 @@
       ]
     },
     {
+      "source": "references/fragments/r04-resend-vs-independent.md",
+      "target": "references/fragments/r04-resend-vs-independent.md",
+      "kind": "static-copy",
+      "purpose": "derived-reference-fragment",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
       "source": "references/fragments/rejection-four-checks.md",
       "target": "references/fragments/rejection-four-checks.md",
       "kind": "static-copy",
@@ -1447,6 +1458,17 @@
       "source": "docs/SFDE专属工作手册-V2.0定稿-从用户需求到智能应用交付.md",
       "kind": "generated-source-doc",
       "purpose": "authoritative-reference",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "target": "references/sources/sfde-b03-practice-v1.md",
+      "source": "references/practice/r04-continuation.md",
+      "kind": "generated-practice-source",
+      "purpose": "practice-reference",
       "spec": "SFDE-02",
       "profiles": [
         "minimal",

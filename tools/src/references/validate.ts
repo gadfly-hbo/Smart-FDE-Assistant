@@ -82,6 +82,26 @@ function listTextFiles(root: string, exts = new Set([".md", ".json", ".txt", ".c
   return out.sort();
 }
 
+// Practice synthesis declares its current revision in the page header (before the
+// first section) as `修订 \`X\``. The revision-history table further down is
+// historical text and is deliberately not inspected.
+function declaredRevisions(text: string): string[] {
+  const out: string[] = [];
+  const re = /修订 `([^`]+)`/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) out.push(m[1]);
+  return out;
+}
+
+function headerRegion(text: string): string {
+  const idx = text.search(/\n## /);
+  return idx < 0 ? text : text.slice(0, idx);
+}
+
+function isPracticeSource(src: SourceManifest["sources"][number] | undefined): boolean {
+  return src?.kind === "practice-synthesis";
+}
+
 export function validateReferences(opts: ReferenceValidationOptions): ReferenceValidationResult {
   const errors: ReferenceValidationIssue[] = [];
   const warnings: ReferenceValidationIssue[] = [];
@@ -175,6 +195,17 @@ export function validateReferences(opts: ReferenceValidationOptions): ReferenceV
       for (const id of src.anchorIds) {
         if (!anchors.has(id)) {
           addError("BROKEN_ANCHOR", `${src.sourceId}#${id}`, `来源清单声明的锚点 ${id} 在分发文件中不存在`);
+        }
+      }
+      if (isPracticeSource(src)) {
+        const declared = declaredRevisions(headerRegion(text));
+        if (declared.length === 0) {
+          addError("PRACTICE_REVISION_UNDECLARED", src.sourceId, "实践来源页头未声明当前修订（需写明 修订 `X` 且与来源清单一致）");
+        }
+        for (const rev of declared) {
+          if (rev !== src.revision) {
+            addError("PRACTICE_REVISION_MISMATCH", src.sourceId, `实践来源页头显示修订 ${rev}，与来源清单 ${src.revision} 不一致`);
+          }
         }
       }
     } catch (err) {
@@ -331,6 +362,37 @@ export function validateReferences(opts: ReferenceValidationOptions): ReferenceV
       const anchors = extractAnchors(text);
       if (!anchors.has(frag.anchor)) {
         addError("BROKEN_ANCHOR", `${frag.fragmentId}#${frag.anchor}`, `片段文件缺少声明锚点 ${frag.anchor}`);
+      }
+      // The fragment must point back at a real anchor of the source it was derived from.
+      if (frag.originalAnchor) {
+        const sourceAnchorSet = sourceAnchors.get(frag.sourceId);
+        if (sourceAnchorSet && !sourceAnchorSet.has(frag.originalAnchor)) {
+          addError(
+            "FRAGMENT_ORIGINAL_ANCHOR_MISSING",
+            `${frag.fragmentId}#${frag.originalAnchor}`,
+            `片段 originalAnchor ${frag.originalAnchor} 在来源 ${frag.sourceId} 中不存在`,
+          );
+        }
+      } else if (isPracticeSource(src)) {
+        addError("FRAGMENT_ORIGINAL_ANCHOR_MISSING", frag.fragmentId, `实践来源的片段缺少 originalAnchor（应指向 ${frag.sourceId} 中的稳定锚点）`);
+      }
+      if (isPracticeSource(src)) {
+        if (frag.teachingScope !== "synthetic-teaching" && frag.teachingScope !== "mixed") {
+          addError(
+            "FRAGMENT_TEACHING_SCOPE_INVALID",
+            frag.fragmentId,
+            `实践来源的合成片段必须声明 synthetic-teaching 或 mixed，实际为 ${frag.teachingScope || "（缺失）"}`,
+          );
+        }
+        const declared = declaredRevisions(text);
+        if (declared.length === 0) {
+          addError("FRAGMENT_REVISION_UNDECLARED", frag.fragmentId, "实践来源的片段正文未声明当前修订（需写明 修订 `X` 且与片段清单一致）");
+        }
+        for (const rev of declared) {
+          if (rev !== frag.revision) {
+            addError("FRAGMENT_REVISION_MISMATCH", frag.fragmentId, `片段正文显示修订 ${rev}，与片段清单 ${frag.revision} 不一致`);
+          }
+        }
       }
     }
   }

@@ -7,6 +7,7 @@ import { safeEnsureDir, safeWriteFile } from "./safe-fs.mjs";
 export const DOCS = {
   methodology: {
     sourceId: "fde-methodology-v2",
+    kind: "authoritative-document",
     title: "FDE 方法论 V2.0 定稿：需求驱动的领域资产建设与智能应用交付",
     revision: "V2.0定稿",
     repoRel: "docs/FDE方法论-V2.0定稿-需求驱动的领域资产建设与智能应用交付.md",
@@ -14,12 +15,29 @@ export const DOCS = {
   },
   handbook: {
     sourceId: "sfde-handbook-v2",
+    kind: "authoritative-document",
     title: "SFDE 专属工作手册 V2.0 定稿：从用户需求到智能应用交付",
     revision: "V2.0定稿",
     repoRel: "docs/SFDE专属工作手册-V2.0定稿-从用户需求到智能应用交付.md",
     distName: "sfde-handbook-v2.md",
   },
 };
+
+// B03-1A: independently revised practice synthesis. It is not part of either
+// authoritative document and must never be published under their revisions.
+// kind travels into the distributed source manifest so package checks can tell
+// practice synthesis apart from the two authoritative documents.
+export const PRACTICE_SOURCES = [
+  {
+    sourceId: "sfde-b03-practice-v1",
+    kind: "practice-synthesis",
+    title: "SFDE B03 实践归纳 R04：粒度、重发与接续替代",
+    revision: "B03-R04-2027.01",
+    repoRel: "references/practice/r04-continuation.md",
+    refsRel: "practice/r04-continuation.md",
+    distName: "sfde-b03-practice-v1.md",
+  },
+];
 
 export function extractAnchors(markdown) {
   const ids = [];
@@ -73,7 +91,16 @@ export function transformDocLinks(markdown, currentSource, docsState) {
     const targetDoc = distributedNames.get(resolvedRel);
     if (targetDoc) {
       rewrittenInternalLinks += 1;
-      if (anchorPart && !/^L\d+$/.test(anchorPart) && docsState.anchorsByRepoRel.get(resolvedRel)?.has(anchorPart)) {
+      const anchorExists = docsState.anchorsByRepoRel.get(resolvedRel)?.has(anchorPart ?? "") === true;
+      if (currentSource.kind === "practice-synthesis" && anchorPart && !anchorExists) {
+        // Practice synthesis is authored in-repo: an explicit anchor that does not
+        // exist is an authoring error, not a migration case. Never downgrade it to
+        // a whole-document link (that path stays reserved for the two documents).
+        throw new Error(
+          `PRACTICE_LINK_ANCHOR_MISSING: ${currentSource.repoRel} 链接 ${target} 的锚点在 ${targetDoc.repoRel} 中不存在，请改为存在的稳定锚点`,
+        );
+      }
+      if (anchorPart && anchorExists) {
         return `[${text}](${targetDoc.distName}#${anchorPart})`;
       }
       // Included cross-doc without valid anchor (or line anchor) stays an internal package link.
@@ -195,6 +222,43 @@ export function buildReferences(options) {
     }
   }
 
+  // Practice sources are allowlisted generated entries. Read them only after the
+  // references root has been validated, using the same custom-source rules.
+  const practiceItems = [];
+  for (const meta of PRACTICE_SOURCES) {
+    if (
+      meta.sourceId === DOCS.methodology.sourceId ||
+      meta.sourceId === DOCS.handbook.sourceId ||
+      meta.revision === DOCS.methodology.revision ||
+      meta.revision === DOCS.handbook.revision
+    ) {
+      throw new Error(`PRACTICE_REVISION_COLLISION: ${meta.sourceId}`);
+    }
+    const override = options.practiceDocs?.[meta.sourceId];
+    let file;
+    let custom = false;
+    if (override) {
+      file = override;
+      custom = true;
+    } else if (usingDefaultRefs) {
+      file = join(repoRoot, meta.repoRel);
+    } else {
+      file = join(refsReal, ...meta.refsRel.split("/"));
+    }
+    if (!existsSync(file)) throw new Error(`practice source missing: ${meta.sourceId}`);
+    let text;
+    if (!custom && usingDefaultRefs) {
+      text = readAllowedSource(repoRoot, meta.repoRel).toString("utf8");
+    } else {
+      const st = lstatSync(file);
+      if (st.isSymbolicLink() || !st.isFile()) throw new Error(`SYMLINK_SOURCE_NOT_ALLOWED: ${meta.sourceId}`);
+      text = readFileSync(file, "utf8");
+    }
+    originalTexts.set(meta.sourceId, text);
+    anchorsByRepoRel.set(meta.repoRel, new Set(extractAnchors(text)));
+    practiceItems.push({ meta, file, custom });
+  }
+
   const outAbs = resolve(outDir);
   const repoAbs = resolve(repoRoot);
   const outInRepo = outAbs === repoAbs || (!relative(repoAbs, outAbs).startsWith("..") && !relative(repoAbs, outAbs).startsWith("/"));
@@ -210,7 +274,7 @@ export function buildReferences(options) {
   const docsState = { repoRoot, anchorsByRepoRel };
   const sourceEntries = [];
   const distributedTexts = new Map();
-  for (const item of sourcesDocs) {
+  for (const item of [...sourcesDocs, ...practiceItems]) {
     const originalText = originalTexts.get(item.meta.sourceId);
     const originalSha256 = sha256Hex(originalText);
     const transformed = transformDocLinks(originalText, item.meta, docsState);
@@ -220,6 +284,7 @@ export function buildReferences(options) {
     const anchorIds = extractAnchors(transformed.text);
     sourceEntries.push({
       sourceId: item.meta.sourceId,
+      kind: item.meta.kind,
       title: item.meta.title,
       revision: item.meta.revision,
       originalPath: item.meta.repoRel,

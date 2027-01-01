@@ -15,6 +15,7 @@ import {
   loadFixtureJson,
   makeRequest,
   makeTempDir,
+  qoderPkgRoot,
   readJson,
   repoRoot,
   runSfdeRaw,
@@ -361,4 +362,332 @@ test("SFDE-02 source provenance excludes author paths from distributed docs and 
   assert(originalText.includes("/Users/"), "original repo doc remains unmodified with original links");
   const outTopics = readJson(join(refsRoot, "navigation/topics.json"));
   assert(outTopics.builtFrom["fde-methodology-v2"].originalSha256 === sha256Hex(originalText), "builtFrom pins original document digest");
+});
+
+test("B03-02-T01 R04 sample distinguishes independent events from resend and links practice source to both V2.0 documents", () => {
+  const res = lookup("订单两行看起来一样，要删掉吗", "topic");
+  assertEqual(res.matched, true, "same-amount query matched");
+  const topic = res.matchedTopics[0];
+  assertEqual(topic.topicId, "topic-r04-continuation", "routes to R04 continuation topic");
+  assertEqual(topic.teachingScope, "mixed", "topic mixes general method and synthetic teaching");
+  assertEqual(topic.primarySource.sourceId, "sfde-b03-practice-v1", "practice source is primary");
+  assertEqual(topic.primarySource.revision, "B03-R04-2027.01", "practice revision is independent");
+  assert(topic.sections.some((s) => s.sourceId === "sfde-handbook-v2" && s.anchor === "s02"), "handbook s02 section linked");
+  assert(topic.sections.some((s) => s.sourceId === "sfde-handbook-v2" && s.anchor === "followup"), "handbook identity check section linked");
+  assert(topic.sections.some((s) => s.sourceId === "sfde-handbook-v2" && s.anchor === "granularity"), "handbook granularity section linked");
+  assert(topic.sections.some((s) => s.sourceId === "fde-methodology-v2" && s.anchor === "part-3"), "methodology part-3 section linked");
+  const frag = topic.fragments.find((f) => f.fragmentId === "frag-r04-resend-vs-independent");
+  assert(frag, "R04 synthetic fragment attached");
+  assertEqual(frag!.sourceId, "sfde-b03-practice-v1", "fragment source is the practice source");
+  assertEqual(frag!.revision, "B03-R04-2027.01", "fragment revision follows practice revision");
+  assertEqual(frag!.teachingScope, "synthetic-teaching", "fragment labeled synthetic teaching");
+  const fragText = frag!.content ?? "";
+  assert(fragText.includes("独立事件") && fragText.includes("重发"), "fragment distinguishes independent events from resend");
+  assert(fragText.includes("整段替代") && fragText.includes("增量"), "fragment covers replace versus append");
+  const excerptText = (topic.sourceExcerpts ?? []).map((s) => s.text).join("\n");
+  assert(excerptText.includes("整段替代") && excerptText.includes("增量补录"), "practice excerpt carries opposite handling");
+  assert(excerptText.includes("停止"), "practice excerpt carries stop conditions");
+  assert(excerptText.includes("不能照搬的企业规则"), "practice excerpt carries enterprise boundary");
+  const ids = res.sources.map((s) => s.sourceId).sort();
+  assert(
+    ids.includes("fde-methodology-v2") && ids.includes("sfde-handbook-v2") && ids.includes("sfde-b03-practice-v1"),
+    "practice and both authoritative sources returned",
+  );
+  assertEqual(res.sources.find((s) => s.sourceId === "sfde-b03-practice-v1")!.revision, "B03-R04-2027.01", "practice revision in sources");
+  assert(res.sources.filter((s) => s.sourceId !== "sfde-b03-practice-v1").every((s) => s.revision === "V2.0定稿"), "old sources keep V2.0定稿");
+  assert(res.limitations.some((l) => l.includes("合成教学")), "limitations flag synthetic teaching");
+  const practiceText = readFileSync(join(refsRoot, "sources/sfde-b03-practice-v1.md"), "utf8");
+  assert(practiceText.includes("实践归纳") && practiceText.includes("合成教学示例"), "practice source labeled as practice synthesis and synthetic teaching");
+
+  const old = lookup("缺月", "topic");
+  assertEqual(old.matchedTopics[0].topicId, "topic-four-stores", "old query still routes to four-stores");
+  assertEqual(old.sources.every((s) => s.revision === "V2.0定稿"), true, "old query sources keep old revision");
+});
+
+test("B03-02-T02 core answers the simple same-amount question; topic depth separates replace from append; enterprise rule returns to original authority", () => {
+  const core = lookup("订单两行看起来一样，要删掉吗", "core");
+  assertEqual(core.matchedTopics[0].topicId, "topic-r04-continuation", "core routes to R04");
+  assert(core.matchedTopics[0].applicability.includes("同额") && core.matchedTopics[0].applicability.includes("重发"), "core applicability carries judgment");
+  assertEqual(core.fullDocumentsLoaded, false, "core does not load full documents");
+  assert(core.matchedTopics[0].fragments.every((f) => typeof f.content !== "string"), "core does not load fragment content");
+
+  const topic = lookup("补包和月包重叠", "topic");
+  assertEqual(topic.matchedTopics[0].topicId, "topic-r04-continuation", "overlap query routes to R04");
+  const text = [
+    ...topic.matchedTopics[0].fragments.map((f) => f.content ?? ""),
+    ...(topic.matchedTopics[0].sourceExcerpts ?? []).map((s) => s.text),
+  ].join("\n");
+  assert(text.includes("整段替代") && text.includes("增量补录"), "topic depth distinguishes replace from append");
+  assert(text.includes("停止") || text.includes("暂停"), "topic depth states stop position");
+
+  const enterprise = lookup("企业正式规则", "core");
+  assertEqual(enterprise.matchedTopics[0].topicId, "topic-external-authority", "enterprise rule routes to external authority");
+  assert(enterprise.limitations.some((l) => l.includes("外部未核") || l.includes("回原端核实")), "enterprise rule marked unverified");
+  assert(!enterprise.matchedTopics.some((t) => t.topicId === "topic-r04-continuation"), "practice topic does not answer enterprise rule");
+
+  const definition = lookup("净增的定义", "core");
+  assertEqual(definition.matchedTopics[0].topicId, "topic-four-stores", "existing definition query keeps old route");
+  assert(definition.matchedTopics[0].applicability.includes("净增"), "existing definition answer available at core");
+});
+
+test("B03-02-T03 stale practice revision and digest are detected and recover; broken link and synthetic forbidden marker block", async () => {
+  const { checkPackage } = await import("../../scripts/check-package.mjs");
+
+  const staleDir = copyPackage("sfde-r04-stale-");
+  const manifestPath = join(staleDir, "references/sources/manifest.json");
+  const originalManifest = readFileSync(manifestPath, "utf8");
+  const manifest = JSON.parse(originalManifest);
+  const practice = manifest.sources.find((s: any) => s.sourceId === "sfde-b03-practice-v1");
+  assert(practice, "practice source present in package manifest");
+  practice.revision = "B03-R04-2027.02";
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  const stale = validateReferences({ packageRoot: staleDir });
+  assertEqual(stale.ok, false, "changed practice revision blocks validation");
+  const staleErr = stale.errors.find(
+    (e) => e.code === "STALE_INDEX" && (e.scope.includes("topic-r04-continuation") || e.scope.includes("frag-r04-resend-vs-independent")),
+  );
+  assert(staleErr, "stale error names affected topic or fragment");
+  writeFileSync(manifestPath, originalManifest);
+  assertEqual(validateReferences({ packageRoot: staleDir }).ok, true, "restoring revision recovers validation");
+
+  const digestDir = copyPackage("sfde-r04-digest-");
+  const practicePath = join(digestDir, "references/sources/sfde-b03-practice-v1.md");
+  const practiceText = readFileSync(practicePath, "utf8");
+  writeFileSync(practicePath, `${practiceText}\n<!-- synthetic digest drift -->\n`);
+  const drift = validateReferences({ packageRoot: digestDir });
+  assertEqual(drift.ok, false, "changed practice content digest blocks validation");
+  assert(drift.errors.some((e) => e.code === "STALE_SOURCE_DIGEST" && e.scope === "sfde-b03-practice-v1"), "digest error names practice source");
+  writeFileSync(practicePath, practiceText);
+  assertEqual(validateReferences({ packageRoot: digestDir }).ok, true, "restoring content recovers validation");
+
+  const linkDir = copyPackage("sfde-r04-link-");
+  const fragPath = join(linkDir, "references/fragments/r04-resend-vs-independent.md");
+  writeFileSync(fragPath, `${readFileSync(fragPath, "utf8")}\n[断链](missing-r04.md)\n`);
+  const broken = validateReferences({ packageRoot: linkDir });
+  assertEqual(broken.ok, false, "broken link in R04 fragment blocks");
+  assert(
+    broken.errors.some((e) => e.code === "BROKEN_INTERNAL_LINK" && e.scope === "references/fragments/r04-resend-vs-independent.md"),
+    "broken link names R04 fragment",
+  );
+
+  const pollutionDir = copyPackage("sfde-r04-pollution-");
+  const pollutedPath = join(pollutionDir, "references/sources/sfde-b03-practice-v1.md");
+  writeFileSync(pollutedPath, `${readFileSync(pollutedPath, "utf8")}\nPRIVATE_REVIEW_ANSWER_MARKER_SYNTH_R04\n`);
+  const polluted = validateReferences({ packageRoot: pollutionDir, extraForbiddenMarkers: ["PRIVATE_REVIEW_ANSWER_MARKER_SYNTH_R04"] });
+  assertEqual(polluted.ok, false, "synthetic forbidden marker blocks");
+  assert(polluted.errors.some((e) => e.code === "POLLUTION_PRIVATE_MARKER"), "pollution marker reported");
+  const pollutedPkg = checkPackage(pollutionDir, { repoRoot, extraForbiddenMarkers: ["PRIVATE_REVIEW_ANSWER_MARKER_SYNTH_R04"] });
+  assertEqual(pollutedPkg.ok, false, "polluted package blocked");
+});
+
+test("B03-02 package-outside lookup works from a copied Qoder package without the source tree", () => {
+  const copiedRoot = makeTempDir("sfde-r04-outside-");
+  const pkgCopy = join(copiedRoot, "plugin", "sfde-assistant");
+  cpSync(qoderPkgRoot, pkgCopy, { recursive: true });
+  const outsideCwd = makeTempDir("sfde-r04-cwd-");
+  const res = runSfdeRaw(join(pkgCopy, "tools/reference-cli.mjs"), ["lookup", "--query", "订单两行看起来一样，要删掉吗", "--depth", "topic", "--json"], { cwd: outsideCwd });
+  assertEqual(res.exitCode, 0, "package-outside lookup exits 0");
+  const topic = res.parsed.matchedTopics[0];
+  assertEqual(topic.topicId, "topic-r04-continuation", "package-outside routes to R04");
+  assert(topic.fragments.some((f: any) => f.fragmentId === "frag-r04-resend-vs-independent"), "package-outside returns R04 fragment");
+  assertEqual(
+    res.parsed.sources.map((s: any) => s.sourceId).sort().join(","),
+    "fde-methodology-v2,sfde-b03-practice-v1,sfde-handbook-v2",
+    "package-outside returns practice source and both documents",
+  );
+  const old = runSfdeRaw(join(pkgCopy, "tools/reference-cli.mjs"), ["lookup", "--query", "缺月", "--depth", "core", "--json"], { cwd: outsideCwd });
+  assertEqual(old.parsed.matchedTopics[0].topicId, "topic-four-stores", "old query still works outside source tree");
+});
+
+function tableRows(text: string, firstCell: "主表" | "补录" | "更正"): string[][] {
+  return text
+    .split("\n")
+    .filter((l) => l.startsWith(`| ${firstCell} |`))
+    .map((l) => l.split("|").slice(1, -1).map((c) => c.trim()));
+}
+
+test("B03-02-FIX-R01 practice page separates three natures and recomputes rows, events and pieces from its own input table", () => {
+  const page = readFileSync(join(refsRoot, "sources/sfde-b03-practice-v1.md"), "utf8");
+  const fragText = readFileSync(join(refsRoot, "fragments/r04-resend-vs-independent.md"), "utf8");
+
+  // Three natures: verified replace, verified append, unverified nature must not be inferred as append.
+  for (const nature of ["已核整段替代", "已核增量", "性质未核"]) {
+    assert(page.includes(`| ${nature} |`), `page lists nature ${nature} as its own table row`);
+    assert(fragText.includes(`| ${nature} |`), `fragment lists nature ${nature} as its own table row`);
+  }
+  const appendRow = page.split("\n").find((l) => l.startsWith("| 已核增量 |")) ?? "";
+  assert(!appendRow.includes("无法承诺"), "verified append no longer inferred from inability to promise completeness");
+  const unverifiedRow = page.split("\n").find((l) => l.startsWith("| 性质未核 |")) ?? "";
+  assert(unverifiedRow.includes("不等于增量") && unverifiedRow.includes("停止受影响区间") && unverifiedRow.includes("上一已验版"), "unverified nature stops affected interval and keeps last verified version");
+
+  // Row example is listed on its own and only counts rows.
+  const rowLine = page.split("\n").find((l) => l.includes("月包 8 行") && l.includes("补包 6 行")) ?? "";
+  assert(rowLine.includes("重叠 3 行") && rowLine.includes("隔离 1 行") && rowLine.includes("= 可用 10 行"), "row arithmetic 8+6-3-1=10 on one line");
+  assert(!rowLine.includes("件") && !rowLine.includes("事件"), "row example does not mix pieces or events");
+  assert(fragText.includes("月包 8 行 + 补包 6 行 − 重叠 3 行 − 隔离 1 行 = 可用 10 行"), "fragment carries the same row arithmetic");
+  assert(page.includes("不能把一例的行数当成另一例的事件数或件数"), "page forbids reading one example's rows as another's events");
+
+  // Independent 5-row append example: input, source conditions and mapping are all present.
+  const input = [...tableRows(page, "主表"), ...tableRows(page, "补录")];
+  assertEqual(input.length, 5, "five input rows");
+  assert(page.includes("**来源条件（已核）**") && page.includes("补录为增量") && page.includes("事件号在系统内唯一，修订递增"), "source conditions listed");
+  const mappingRow = page.split("\n").find((l) => l.startsWith("| 来源系统、事件号、修订 → 事件版本 |")) ?? "";
+  assert(mappingRow.includes("同版异值隔离冲突事件"), "field mapping keeps same-version conflict signal");
+
+  // Recompute from the page's own table: cols = 包, 行号, 事件号, 修订, 归还点码, 签收日, 验收日, 件数
+  type Row = { pkg: string; line: string; id: string; rev: string; store: string; sign: string; accept: string; pieces: number };
+  const rows: Row[] = input.map((c) => ({ pkg: c[0], line: c[1], id: c[2], rev: c[3], store: c[4], sign: c[5], accept: c[6], pieces: Number(c[7]) }));
+  const byEvent = new Map<string, Row[]>();
+  for (const r of rows) byEvent.set(r.id, [...(byEvent.get(r.id) ?? []), r]);
+  let resends = 0;
+  const effective = new Map<string, Row>();
+  for (const [id, group] of byEvent) {
+    const distinct = new Set(group.map((r) => `${r.rev}|${r.store}|${r.sign}|${r.accept}|${r.pieces}`));
+    assertEqual(distinct.size, 1, `baseline rows of ${id} agree (no same-version conflict in baseline)`);
+    resends += group.length - 1;
+    effective.set(id, group[0]);
+  }
+  assertEqual(resends, 1, "b resent once");
+  assertEqual(effective.size, 4, "four effective events");
+  const total = [...effective.values()].reduce((s, r) => s + r.pieces, 0);
+  assertEqual(total, 9, "nine pieces in total");
+  const storeA = [...effective.values()].filter((r) => r.store === "01").reduce((s, r) => s + r.pieces, 0);
+  const unmatched = [...effective.values()].filter((r) => r.store !== "01");
+  assertEqual(storeA, 8, "sign-off week store A = 8 pieces");
+  assertEqual(unmatched.length, 1, "one unmatched event");
+  assertEqual(unmatched.reduce((s, r) => s + r.pieces, 0), 1, "one unmatched piece");
+  assertEqual(unmatched[0].id, "d", "d is the unmatched event");
+  assertEqual(unmatched[0].accept, "未验收", "d is not accepted yet");
+  for (const needle of ["有效事件 4 个", "2 + 3 + 3 + 1 = 9 件", "2 + 3 + 3 = 8 件", "未匹配 1 件"]) {
+    assert(page.includes(needle), `page states ${needle}`);
+  }
+  const dLine = page.split("\n").find((l) => l.includes("未验收") && l.includes("未匹配") && l.includes("两件事")) ?? "";
+  assert(dLine, "page separates not-accepted from unmatched");
+  assert(fragText.includes("4 个事件") && fragText.includes("共 9 件") && fragText.includes("= 8 件") && fragText.includes("= 1 件") && fragText.includes("是两件事"), "fragment carries recomputed counts");
+
+  // c: original record (supplement row 2, revision 1, 3 pieces) vs. source-confirmed correction
+  // (own package and row, revision 2). The same-version resend in step 2 is a conflict, not the correction.
+  const cBase = effective.get("c")!;
+  assertEqual(cBase.pkg, "补录", "c original record comes from the supplement package");
+  assertEqual(cBase.line, "2", "c original record is supplement row 2");
+  assertEqual(cBase.rev, "1", "c original record is revision 1");
+  assertEqual(cBase.pieces, 3, "c original record carries 3 pieces");
+  const fixRows = tableRows(page, "更正");
+  assertEqual(fixRows.length, 1, "exactly one correction row, listed apart from the five input rows");
+  const [fixPkg, fixLine, fixId, fixRev, fixStore, fixSign, fixAccept, fixPieces] = fixRows[0];
+  const cFix = { pkg: fixPkg, line: fixLine, id: fixId, rev: fixRev, store: fixStore, sign: fixSign, accept: fixAccept, pieces: Number(fixPieces) };
+  assertEqual(cFix.id, cBase.id, "correction targets the same event c");
+  assertEqual([cFix.store, cFix.sign, cFix.accept].join("/"), [cBase.store, cBase.sign, cBase.accept].join("/"), "correction changes only revision and pieces");
+  assert(cFix.rev !== cBase.rev, "correction carries a new revision, not the same-version resend");
+  assert(cFix.pkg !== cBase.pkg || cFix.line !== cBase.line, "correction has its own input location");
+  const storeA2 = storeA - cBase.pieces + cFix.pieces;
+  const total2 = total - cBase.pieces + cFix.pieces;
+  assertEqual(storeA2, 9, "store A after confirmed correction = 9");
+  assertEqual(total2, 10, "total after confirmed correction = 10");
+  assert(page.includes("同号同修订异值") && page.includes("隔离冲突事件") && page.includes("保留上次已交付版"), "same-version conflict isolated, last delivered kept");
+  assert(page.includes(`签收周甲店由 ${storeA} 件变成 ${storeA2} 件，总计由 ${total} 件变成 ${total2} 件`), "page states corrected totals matching recomputation");
+  const baseChain = `原包“${cBase.pkg}”行号 ${cBase.line} → 来源系统、事件号 ${cBase.id}、修订 ${cBase.rev}、${cBase.pieces} 件`;
+  const fixChain = `更正包“${cFix.pkg}”行号 ${cFix.line} → 来源系统、事件号 ${cFix.id}、修订 ${cFix.rev}、${cFix.pieces} 件`;
+  assert(page.includes(baseChain) && page.includes(fixChain), "original and correction records each trace to their own location and event version");
+  assert(!page.includes(`包名“${cBase.pkg}”、行号 ${cBase.line} → 来源系统、事件号 ${cBase.id}、修订 ${cFix.rev}`), "original row must not be attributed to the correction revision");
+  assert(fragText.includes("甲店 9 件、总计 10 件"), "fragment states corrected totals");
+
+  // Fragment stays short for on-demand reference; page keeps revision history text.
+  assert(fragText.split("\n").length <= 40, "fragment remains a short excerpt");
+  assert(page.includes("| `B03-R04-2027.01` |") && page.includes("| 当前 |"), "revision history row kept");
+});
+
+test("B03-02-FIX-R02 practice scope/originalAnchor/revision and practice link anchors are blocked before distribution and recover", () => {
+  const fragId = "frag-r04-resend-vs-independent";
+  const expectBlocked = (res: { ok: boolean; errors: Array<{ code: string; scope: string }> }, code: string, scopePart: string, label: string) => {
+    assertEqual(res.ok, false, `${label} blocked`);
+    assert(res.errors.some((e) => e.code === code && e.scope.includes(scopePart)), `${label} reports ${code} (got ${res.errors.map((e) => e.code).join(",")})`);
+  };
+  const readAgain = (dir: string, label: string) => {
+    const res = lookupReference({ refsRoot: join(dir, "references"), query: "订单两行看起来一样，要删掉吗", depth: "topic" });
+    assertEqual(res.matchedTopics[0].topicId, "topic-r04-continuation", `${label}: restored package still routes R04`);
+    assert(res.matchedTopics[0].fragments.some((f) => f.fragmentId === fragId && typeof f.content === "string"), `${label}: restored package still loads fragment`);
+  };
+
+  // Manifest-only variations on a package copy: scope removed / general-method, originalAnchor removed / dangling.
+  for (const [label, mutate, code] of [
+    ["teachingScope deleted", (f: any) => { delete f.teachingScope; }, "FRAGMENT_TEACHING_SCOPE_INVALID"],
+    ["teachingScope general-method", (f: any) => { f.teachingScope = "general-method"; }, "FRAGMENT_TEACHING_SCOPE_INVALID"],
+    ["originalAnchor deleted", (f: any) => { delete f.originalAnchor; }, "FRAGMENT_ORIGINAL_ANCHOR_MISSING"],
+    ["originalAnchor dangling", (f: any) => { f.originalAnchor = "r04-no-such-anchor"; }, "FRAGMENT_ORIGINAL_ANCHOR_MISSING"],
+  ] as const) {
+    const dir = copyPackage("sfde-r04-fix-manifest-");
+    const mp = join(dir, "references/fragments/manifest.json");
+    const original = readFileSync(mp, "utf8");
+    const m = JSON.parse(original);
+    mutate(m.fragments.find((f: any) => f.fragmentId === fragId));
+    writeFileSync(mp, `${JSON.stringify(m, null, 2)}\n`);
+    expectBlocked(validateReferences({ packageRoot: dir }), code, fragId, label);
+    writeFileSync(mp, original);
+    assertEqual(validateReferences({ packageRoot: dir }).ok, true, `${label}: restored validates`);
+    readAgain(dir, label);
+  }
+
+  // Fragment body shows a revision different from the manifest (digest resynced to isolate the text).
+  {
+    const dir = copyPackage("sfde-r04-fix-fragrev-");
+    const fp = join(dir, "references/fragments/r04-resend-vs-independent.md");
+    const mp = join(dir, "references/fragments/manifest.json");
+    const text0 = readFileSync(fp, "utf8");
+    const manifest0 = readFileSync(mp, "utf8");
+    const next = text0.replace("（修订 `B03-R04-2027.01`）", "（修订 `B03-R04-2027.02`）");
+    assert(next !== text0, "fragment declares its revision in the body");
+    writeFileSync(fp, next);
+    const m = JSON.parse(manifest0);
+    m.fragments.find((f: any) => f.fragmentId === fragId).contentSha256 = sha256Hex(next);
+    writeFileSync(mp, `${JSON.stringify(m, null, 2)}\n`);
+    expectBlocked(validateReferences({ packageRoot: dir }), "FRAGMENT_REVISION_MISMATCH", fragId, "fragment body revision");
+    writeFileSync(fp, text0);
+    writeFileSync(mp, manifest0);
+    assertEqual(validateReferences({ packageRoot: dir }).ok, true, "fragment body revision restored");
+    readAgain(dir, "fragment body revision restored");
+  }
+
+  // Build-time: practice page pointing at a non-existing handbook anchor is no longer downgraded.
+  const practiceSrc = join(repoRoot, "references/practice/r04-continuation.md");
+  const practiceText = readFileSync(practiceSrc, "utf8");
+  const buildInto = (practiceFile: string, prefix: string) => {
+    const outDir = join(makeTempDir(`${prefix}-refs-`), "references");
+    buildReferences({ repoRoot, practiceDocs: { "sfde-b03-practice-v1": practiceFile }, outDir });
+    const pkg = copyPackage(`${prefix}-pkg-`);
+    renameSync(join(pkg, "references"), join(pkg, "references.old"));
+    cpSync(outDir, join(pkg, "references"), { recursive: true });
+    return pkg;
+  };
+  {
+    const bad = join(makeTempDir("sfde-r04-fix-s3-"), "r04-continuation.md");
+    const badText = practiceText.replace("md#followup)", "md#folllowup)");
+    assert(badText !== practiceText, "practice page links handbook #followup with an explicit anchor");
+    writeFileSync(bad, badText);
+    let thrown = "";
+    try {
+      buildReferences({ repoRoot, practiceDocs: { "sfde-b03-practice-v1": bad }, outDir: join(makeTempDir("sfde-r04-fix-s3-out-"), "references") });
+    } catch (e) {
+      thrown = String((e as Error).message);
+    }
+    assert(thrown.includes("PRACTICE_LINK_ANCHOR_MISSING") && thrown.includes("#folllowup"), `broken practice anchor blocks build (got: ${thrown})`);
+    const good = join(makeTempDir("sfde-r04-fix-s3-good-"), "r04-continuation.md");
+    writeFileSync(good, practiceText);
+    const pkg = buildInto(good, "sfde-r04-fix-s3-restored");
+    const res = validateReferences({ packageRoot: pkg });
+    assertEqual(res.ok, true, `restored practice anchor validates: ${JSON.stringify(res.errors)}`);
+    const dist = readFileSync(join(pkg, "references/sources/sfde-b03-practice-v1.md"), "utf8");
+    assert(dist.includes("sfde-handbook-v2.md#followup"), "restored practice link keeps the #followup anchor");
+    const lk = lookupReference({ refsRoot: join(pkg, "references"), query: "补包和月包重叠", depth: "topic" });
+    assert(lk.matchedTopics[0].sourceExcerpts?.some((s) => s.anchor === "followup") ?? false, "restored package resolves handbook #followup excerpt");
+  }
+  // Practice page header shows a revision different from the manifest revision.
+  {
+    const bad = join(makeTempDir("sfde-r04-fix-s4a-"), "r04-continuation.md");
+    const badText = practiceText.replace("修订 `B03-R04-2027.01` ｜ 本页各节锚点可单独引用", "修订 `B03-R04-2027.02` ｜ 本页各节锚点可单独引用");
+    assert(badText !== practiceText, "practice page header declares its revision");
+    writeFileSync(bad, badText);
+    const pkg = buildInto(bad, "sfde-r04-fix-s4a");
+    expectBlocked(validateReferences({ packageRoot: pkg }), "PRACTICE_REVISION_MISMATCH", "sfde-b03-practice-v1", "practice header revision");
+  }
 });

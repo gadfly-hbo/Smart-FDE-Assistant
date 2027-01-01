@@ -258,6 +258,32 @@
         "sfde-dev-test"
       ],
       "summary": "离线自检五项分项报告；公开自检样例与测试载体边界。"
+    },
+    {
+      "fragmentId": "frag-r04-resend-vs-independent",
+      "file": "r04-resend-vs-independent.md",
+      "anchor": "r04-resend-vs-independent",
+      "title": "R04 合成教学：同额不等于重复，重发不等于新事件",
+      "sourceId": "sfde-b03-practice-v1",
+      "revision": "B03-R04-2027.01",
+      "section": "R04 实践归纳：粒度、重发与接续替代",
+      "originalAnchor": "r04-independent-vs-resend",
+      "teachingScope": "synthetic-teaching",
+      "keywords": [
+        "重发",
+        "同一事件重发",
+        "重复事件",
+        "同额",
+        "两行一样",
+        "补包",
+        "月包",
+        "增量补录",
+        "整段替代",
+        "接续日",
+        "数量对账",
+        "删掉吗"
+      ],
+      "summary": "同额独立事件保留两行，经核重发只计一次；接续日分已核整段替代、已核增量、性质未核三种处理，性质未核不推断为增量并停止受影响区间；同版冲突先隔离，确认修订后按更正视图复算。"
     }
   ]
 }

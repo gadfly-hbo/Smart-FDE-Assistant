@@ -14,6 +14,7 @@
         "required": ["sourceId", "title", "revision", "originalPath", "originalSha256", "distributedPath", "distributedSha256", "anchorIds", "linkTransform"],
         "properties": {
           "sourceId": { "type": "string", "minLength": 1 },
+          "kind": { "enum": ["authoritative-document", "practice-synthesis"] },
           "title": { "type": "string", "minLength": 1 },
           "revision": { "type": "string", "minLength": 1 },
           "originalPath": { "type": "string", "minLength": 1 },

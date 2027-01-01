@@ -59,6 +59,7 @@ export function checkPackage(packageDir, opts = {}) {
   const authoritativeSources = [
     { sourceId: "fde-methodology-v2", file: join(root, "docs", "FDE方法论-V2.0定稿-需求驱动的领域资产建设与智能应用交付.md") },
     { sourceId: "sfde-handbook-v2", file: join(root, "docs", "SFDE专属工作手册-V2.0定稿-从用户需求到智能应用交付.md") },
+    { sourceId: "sfde-b03-practice-v1", file: join(root, "references", "practice", "r04-continuation.md") },
   ].filter((s) => existsSync(s.file));
   if (!opts.skipReferences) {
     refs = validateReferences({
@@ -69,9 +70,9 @@ export function checkPackage(packageDir, opts = {}) {
     });
     for (const e of refs.errors) errors.push({ code: e.code, scope: e.scope, message: e.message });
     for (const w of refs.warnings) warnings.push({ code: w.code, scope: w.scope, message: w.message });
-    if (authoritativeSources.length !== 2) {
+    if (authoritativeSources.length !== 3) {
       authoritativeOk = false;
-      warnings.push({ code: "AUTHORITATIVE_SOURCE_UNAVAILABLE", scope: "docs", message: "仓库权威定稿不全，跳过原件新鲜度对照" });
+      warnings.push({ code: "AUTHORITATIVE_SOURCE_UNAVAILABLE", scope: "docs", message: "仓库权威定稿或实践来源不全，跳过原件新鲜度对照" });
     }
   }
   if (!opts.skipSkills) {
