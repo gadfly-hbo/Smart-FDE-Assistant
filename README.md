@@ -15,7 +15,32 @@
 
 离线阅读时，将三份 HTML 下载到同一目录，用浏览器打开即可搜索、跳转和打印。要跟随手册中的方法论原文链接，请一并保留同目录的 Markdown 定稿。
 
-[工程设计与 12 份 Spec](#engineering) · [版本与专题索引](#archive) · [产品定位与设计原则](#plugin) · [独立立项决策回顾](#decision)
+[第三批定稿及两版历史稿](#b03) · [工程设计与 12 份 Spec](#engineering) · [版本与专题索引](#archive) · [产品定位与设计原则](#plugin) · [独立立项决策回顾](#decision)
+
+<a id="b03"></a>
+
+## 第三批工程文档与 Spec · SFDE-B03
+
+**第三批 4 份设计文档和 6 份 Spec 已确认定稿，工程开发尚未启动。** 本批把 DDA、DKA、DOA 和 AO 的实践提炼为可迁移的专业方法。Agent 从用户要完成的动作出发，查找已有成果，按需补齐数据、知识、本体或计算能力，再把可复算的成果交给下一位 FDE。
+
+**开发准备已确认。** 独立分支 `feat/sfde-b03` 整合第二批最终工程成果、第三批设计与 [《SFDE-B03 开发执行与验收补充约定》](docs/engineering/b03/SFDE-B03-开发执行与验收补充约定.md)。可查阅[基线定位](docs/engineering/b03/SFDE-B03-开发执行与验收补充约定.md#baseline)、[首项任务](docs/engineering/b03/SFDE-B03-开发执行与验收补充约定.md#pilot)、[工程依赖](docs/engineering/b03/SFDE-B03-开发执行与验收补充约定.md#plan)和[验收对应表](docs/engineering/b03/SFDE-B03-开发执行与验收补充约定.md#acceptance)。开发获准后，由 PMA 直接委托 Codex CLI。真实宿主验收仍只测 Qoder。
+
+首次阅读建议先看[同一需求的三种处理方式](docs/engineering/b03/final/02-Skills专业能力设计.md#routes)，再跟着[每周退回件数示例](docs/engineering/b03/final/03-专业参考资料与代表性示例.md#data-lab)走一遍数据核对、口径裁决、机器检查和计算复用。审阅验收时，重点看[场景 C 如何验证 Agent 自主建设](docs/engineering/b03/final/04-验收方案与能力追溯.md#case-c-boundary)。
+
+| 定稿 | 查阅重点 | 第二稿 | 第一稿 |
+| --- | --- | --- | --- |
+| [01 第三批总体开发方案](docs/engineering/b03/final/01-第三批总体开发方案.md) | 开发顺序、依赖与公共契约差异 | [第二稿](docs/engineering/b03/draft-2/01-第三批总体开发方案.md) | [第一稿](docs/engineering/b03/draft-1/01-第三批总体开发方案.md) |
+| [02 Skills 专业能力设计](docs/engineering/b03/final/02-Skills专业能力设计.md) | 24 项专业方法、5 项跨专业实践与历史出处 | [第二稿](docs/engineering/b03/draft-2/02-Skills专业能力设计.md) | [第一稿](docs/engineering/b03/draft-1/02-Skills专业能力设计.md) |
+| [03 专业参考资料与代表性示例](docs/engineering/b03/final/03-专业参考资料与代表性示例.md) | 八组专题、跨店去重与连续操作示范 | [第二稿](docs/engineering/b03/draft-2/03-专业参考资料与代表性示例.md) | [第一稿](docs/engineering/b03/draft-1/03-专业参考资料与代表性示例.md) |
+| [04 验收方案与能力追溯](docs/engineering/b03/final/04-验收方案与能力追溯.md) | 工程验证、Qoder 行为验收与独立迁移 | [第二稿](docs/engineering/b03/draft-2/04-验收方案与能力追溯.md) | [第一稿](docs/engineering/b03/draft-1/04-验收方案与能力追溯.md) |
+| [SFDE-02 专业参考资料增量](specs/b03/final/SFDE-02-专业参考资料增量.md) | 专业资料来源、按需加载与分发 | [第二稿](specs/b03/draft-2/SFDE-02-专业参考资料增量.md) | [第一稿](specs/b03/draft-1/SFDE-02-专业参考资料增量.md) |
+| [SFDE-06 产品需求推导增量](specs/b03/final/SFDE-06-产品需求推导增量.md) | S02 从用户动作推导工程需求 | [第二稿](specs/b03/draft-2/SFDE-06-产品需求推导增量.md) | [第一稿](specs/b03/draft-1/SFDE-06-产品需求推导增量.md) |
+| [SFDE-07 资源发现与引用核验](specs/b03/final/SFDE-07-资源发现与引用核验.md) | S03 发现已有资源并核实引用 | [第二稿](specs/b03/draft-2/SFDE-07-资源发现与引用核验.md) | [第一稿](specs/b03/draft-1/SFDE-07-资源发现与引用核验.md) |
+| [SFDE-08 领域资产规划与建设](specs/b03/final/SFDE-08-领域资产规划与建设.md) | S04 规划与建设数据、知识和本体资产 | [第二稿](specs/b03/draft-2/SFDE-08-领域资产规划与建设.md) | [第一稿](specs/b03/draft-1/SFDE-08-领域资产规划与建设.md) |
+| [SFDE-09 计算能力设计建设与复用](specs/b03/final/SFDE-09-计算能力设计建设与复用.md) | S05 核实计算等价性与跨产品复用 | [第二稿](specs/b03/draft-2/SFDE-09-计算能力设计建设与复用.md) | [第一稿](specs/b03/draft-1/SFDE-09-计算能力设计建设与复用.md) |
+| [SFDE-12A 综合规划增量](specs/b03/final/SFDE-12A-综合规划增量.md) | S01 调整范围、分工与接续 | [第二稿](specs/b03/draft-2/SFDE-12A-综合规划增量.md) | [第一稿](specs/b03/draft-1/SFDE-12A-综合规划增量.md) |
+
+第三批沿用[原工程设计与 12 份 Spec](#engineering)。本批对照[契约差异](docs/engineering/b03/final/01-第三批总体开发方案.md#delta)和上表定稿查阅，早期稿件供追溯。开发、真实宿主验收与发布分别按 [AGENTS.md](AGENTS.md) 和具体授权执行。
 
 ## 当前交付 · SFDE-B02 第二批
 
@@ -76,7 +101,7 @@ DAPM 协调相关仓盘点、联合验证和交付，各仓负责专业建设、
 
 ## 工程设计与 12 份 Spec
 
-**当前工程依据为第二稿（r2）。** 文档保留审阅时的状态标注。首次阅读可从总体方案开头的六项修订导航进入。查具体任务时，先核对[开发依赖与集成前置](docs/engineering/r2/03-Spec总览与开发依赖.md#deps)，再按下表打开对应 Spec。
+**公共工程基线为第二稿（r2）。** 第三批另见[已确认的 B03 定稿](#b03)。文档保留审阅时的状态标注。首次阅读可从总体方案开头的六项修订导航进入。查具体任务时，先核对[开发依赖与集成前置](docs/engineering/r2/03-Spec总览与开发依赖.md#deps)，再按下表打开对应 Spec。
 
 | 工程文档 | 第二稿重点 | 初稿对照 |
 | --- | --- | --- |
