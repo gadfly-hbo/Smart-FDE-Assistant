@@ -15,19 +15,22 @@
 
 离线阅读时，将三份 HTML 下载到同一目录，用浏览器打开即可搜索、跳转和打印。要跟随手册中的方法论原文链接，请一并保留同目录的 Markdown 定稿。
 
-[B03-1A 验收与首次委托复盘](docs/engineering/b03/SFDE-B03-1A-验收归档与首次委托复盘.md) · [第三批定稿及两版历史稿](#b03) · [工程设计与 12 份 Spec](#engineering) · [版本与专题索引](#archive) · [产品定位与设计原则](#plugin) · [独立立项决策回顾](#decision)
+[B03-1B 与 1C-01 验收及并行委托复盘](docs/engineering/b03/SFDE-B03-1B-1C-01-验收归档与并行委托复盘.md) · [第三批定稿及两版历史稿](#b03) · [工程设计与 12 份 Spec](#engineering) · [版本与专题索引](#archive) · [产品定位与设计原则](#plugin) · [独立立项决策回顾](#decision)
 
 <a id="b03"></a>
 
 ## 第三批工程文档与 Spec · SFDE-B03
 
-**B03-1A 已通过工程验收，B03-1B 和 B03-1C 尚未启动。** 在 `feat/sfde-b03` 分支，可以从“订单两行看起来一样，要删掉吗”查到 [R04 合成教学片段](references/fragments/r04-resend-vs-independent.md)，再按需展开[实践归纳与五行复算例](references/practice/r04-continuation.md#r04-append-only)，追到两份 V2.0 定稿。S04 在 Qoder 中的自然发现与八组专题完整分发留待后续验收。
+**B03-1A、B03-1B 和 B03-1C-01 已通过离线工程验收。** 当前统一基线位于 `feat/sfde-b03`。B03-1C-02（07B）尚未启动。07A 只验证了单条合成引用的批准与核验路径，生产 `reference.*` 操作未开放。真实 Qoder 行为和八组专题完整分发仍待验收。
 
 | 查阅目的 | 入口 |
 | --- | --- |
-| 核对工程提交、验收范围与保留风险 | [B03-1A 验收归档](docs/engineering/b03/SFDE-B03-1A-验收归档与首次委托复盘.md) |
-| 独立检出工程基线、运行专项和包内查询 | [检出与复验命令](docs/engineering/b03/SFDE-B03-1A-验收归档与首次委托复盘.md#checkout) |
-| 了解 PMA 直接委托 Codex CLI 的结果 | [首次委托复盘](docs/engineering/b03/SFDE-B03-1A-验收归档与首次委托复盘.md#pilot) · [协作规则](AGENTS.md) |
+| 从用户要完成的动作推导需求与验收例 | [S02 需求推导](skills/sfde-requirements/SKILL.md) · [R01 从动作反推工程需求](references/practice/r01-action-to-requirement.md) |
+| 旧报告中的查询改名了，如何确认还能复用 | [S03 资源发现](skills/sfde-discovery/SKILL.md) · [R02 同名工具只加载内置例](references/fragments/r02-same-name-built-in-sample.md) |
+| 范围变化后，哪些结果可以交接 | [S01 综合规划](skills/sfde/SKILL.md) · [R08 交付、接续与责任](references/practice/r08-delivery-handoff.md) |
+| 核对已验收组合、独立检出和复验 | [两项工程归档](docs/engineering/b03/SFDE-B03-1B-1C-01-验收归档与并行委托复盘.md) · [检出与复验命令](docs/engineering/b03/SFDE-B03-1B-1C-01-验收归档与并行委托复盘.md#checkout) · [授权边界](docs/engineering/b03/SFDE-B03-1B-1C-01-验收归档与并行委托复盘.md#limits) |
+| 查阅 Codex CLI 委托经验 | [并行委托复盘](docs/engineering/b03/SFDE-B03-1B-1C-01-验收归档与并行委托复盘.md#parallel) · [协作规则](AGENTS.md) · [B03-1A 验收与首次委托复盘](docs/engineering/b03/SFDE-B03-1A-验收归档与首次委托复盘.md) |
+| 回看首项样片，判断两行订单能否去重 | [R04 合成片段](references/fragments/r04-resend-vs-independent.md) · [实践归纳与五行复算例](references/practice/r04-continuation.md#r04-append-only) |
 
 第三批 4 份设计文档和 6 份 Spec 已确认定稿。本批把 DDA、DKA、DOA 和 AO 的实践提炼为可迁移的专业方法。Agent 从用户要完成的动作出发，查找已有成果，按需补齐数据、知识、本体或计算能力，再把可复算的成果交给下一位 FDE。
 
