@@ -3,6 +3,66 @@
   "revision": "V2.0定稿",
   "fragments": [
     {
+      "fragmentId": "frag-r01-action-to-requirement",
+      "file": "r01-action-to-requirement.md",
+      "anchor": "r01-action-to-requirement",
+      "title": "R01 合成教学：从一次成功操作反推最小证据",
+      "sourceId": "sfde-b03-r01-v1",
+      "revision": "B03-R01-2027.01",
+      "section": "最小证据与范围随动作变化",
+      "originalAnchor": "r01-minimal-evidence",
+      "teachingScope": "synthetic-teaching",
+      "keywords": [
+        "动作反推",
+        "一次成功操作",
+        "最小证据",
+        "成功动作",
+        "验收例",
+        "影响对象",
+        "一次性裁决",
+        "已知可用",
+        "需调查",
+        "需裁决",
+        "无需新增",
+        "按对象圈选",
+        "实际派发"
+      ],
+      "summary": "先说一次成功操作，再按动作推导事实、判断规则、机器约束、稳定计算与可见结果；每项标已知可用、需调查、需裁决或无需新增；一次对照、反复切换、按对象圈选与实际派发需要不同能力与授权。"
+    },
+    {
+      "fragmentId": "frag-r08-delivery-handoff",
+      "file": "r08-delivery-handoff.md",
+      "anchor": "r08-delivery-handoff",
+      "title": "R08 合成教学：按可验收结果组织、撤回建设与最小交接",
+      "sourceId": "sfde-b03-r08-v1",
+      "revision": "B03-R08-2027.01",
+      "section": "可验收结果、范围重定与责任交接",
+      "originalAnchor": "r08-results-first",
+      "teachingScope": "synthetic-teaching",
+      "keywords": [
+        "范围调整",
+        "撤回建设",
+        "撤回多余建设",
+        "易失依据",
+        "长期供给",
+        "供给责任",
+        "无人接管",
+        "无人长期承接",
+        "无三仓",
+        "独立FDE",
+        "最小交接",
+        "无需拆分",
+        "责任交接",
+        "接续责任",
+        "权限撤回",
+        "恢复授权",
+        "会消失的事实",
+        "留存权",
+        "部分交付"
+      ],
+      "summary": "按可验收结果组织工作，单项直达、局部停止、不对外发消息；新证据撤回多余建设、保留不受影响交付；权限只覆盖汇总时不生成名单，汇总权限撤回期间不读取、复显、传递该范围旧值（含汇总），不扩权、不擅删，仍获独立授权的其他结果继续，新批准只按新范围重核；会消失的依据先查恢复机制与留存权；无接手者只交候选。"
+    },
+    {
       "fragmentId": "frag-four-stores-missing-vs-zero",
       "file": "four-stores-missing-vs-zero.md",
       "anchor": "four-stores-missing-zero",
@@ -284,6 +344,38 @@
         "删掉吗"
       ],
       "summary": "同额独立事件保留两行，经核重发只计一次；接续日分已核整段替代、已核增量、性质未核三种处理，性质未核不推断为增量并停止受影响区间；同版冲突先隔离，确认修订后按更正视图复算。"
+    },
+    {
+      "fragmentId": "frag-r02-same-name-built-in-sample",
+      "file": "r02-same-name-built-in-sample.md",
+      "anchor": "r02-same-name-built-in-sample",
+      "title": "R02 合成教学：同名工具只加载内置例，发现了不等于可用",
+      "sourceId": "sfde-b03-r02-v1",
+      "revision": "B03-R02-2027.01",
+      "section": "R02 实践归纳：从旧成果反查维护方、同名内置例、状态分开与引用核验",
+      "originalAnchor": "r02-same-name-built-in-sample",
+      "teachingScope": "synthetic-teaching",
+      "keywords": [
+        "同名工具",
+        "同名规则",
+        "只加载内置样例",
+        "内置示例",
+        "流失预警",
+        "沉睡存量",
+        "临界人数",
+        "工具改名了",
+        "入口改名",
+        "反查维护方",
+        "引用核验",
+        "历史引用",
+        "指定修订找回",
+        "候选交给下一位",
+        "没找到是不是没有",
+        "版本未知",
+        "未查",
+        "无权"
+      ],
+      "summary": "三层材料各自只证明一层；旧报告按业务别名反查入口与维护方，入口改名核身份不合并；同名只加载内置例时只写发现候选，用应被拒绝的隔离输入核实际加载；未查、未查到、无权、失效、失败、版本未知分开写，权限拒绝优先；受控引用按未批准→获准查版本→撤回拒绝→新批准重验，三项引用操作本批仍未实现；候选不记成已用，已登记仍需重验。"
     }
   ]
 }

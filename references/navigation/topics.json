@@ -4,6 +4,213 @@
   "description": "S-FDE Assistant 专业参考专题索引。所有条目指向随包分发的两份 V2.0 定稿、独立修订的实践来源或标记来源的派生教学片段；合成教学口径不得作为企业默认规则。",
   "topics": [
     {
+      "topicId": "topic-r01-action-to-requirement",
+      "title": "R01 从用户动作反推工程需求",
+      "skillRef": "S02",
+      "aliases": [
+        "动作反推",
+        "从动作反推需求",
+        "一次成功操作",
+        "最小证据",
+        "成功动作",
+        "验收例",
+        "影响对象",
+        "一次性裁决",
+        "已知可用",
+        "需调查",
+        "需裁决",
+        "无需新增",
+        "按对象圈选",
+        "实际派发",
+        "查旧结果",
+        "范围变化"
+      ],
+      "primarySource": {
+        "sourceId": "sfde-b03-r01-v1",
+        "revision": "B03-R01-2027.01",
+        "file": "sources/sfde-b03-r01-v1.md",
+        "anchor": "r01-minimal-evidence",
+        "title": "从动作反推最小证据"
+      },
+      "sections": [
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "s01",
+          "title": "把一句话变成第一项可验收的交付"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "brief",
+          "title": "在原需求上补四行"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "gap",
+          "title": "只有分月汇总时怎样答复"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "request",
+          "title": "一次提交最小供给需求"
+        },
+        {
+          "sourceId": "fde-methodology-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/fde-methodology-v2.md",
+          "anchor": "part-2",
+          "title": "需求理解与产品能力设计"
+        }
+      ],
+      "fragmentIds": [
+        "frag-r01-action-to-requirement"
+      ],
+      "applicability": "先让使用者说出或演示一次成功操作，再按动作推导事实、判断规则、机器约束、稳定计算和可见结果；每项标已知可用、需调查、需裁决或无需新增；用一个对象区分事实、实现、假设与决定，只把影响结论或范围的问题收成一次性裁决；一次对照、反复切换、按对象圈选与实际派发分别需要不同产品能力与授权。",
+      "counterexamples": [
+        "用户已能演示一次成功操作，仍要求先填完整需求表或先建四类资产清单",
+        "拿到一个对象就能区分的两种解释，却把全部口径问题一次抛给用户，或在用户已裁决后重复追问",
+        "把旧程序的行为、已确认业务规则和当前假设混为一谈，或按旧实现直接指定考核归属",
+        "只查定义、一次对照、反复切换、要求导出但仅准汇总时给出同一种建设方案，或恢复授权后仍按旧范围重核"
+      ],
+      "teachingScope": "mixed",
+      "externalAuthorityRequired": false,
+      "excludes": [
+        "单纯查阅一条定义或现成说明，直接用包内参考入口结束",
+        "需求、对象、口径与输出条件已明确时直接执行或转交，不重复追问",
+        "S02 不直接实施应用、批准业务动作或强行登记工作空间"
+      ]
+    },
+    {
+      "topicId": "topic-r08-delivery-handoff",
+      "title": "R08 交付、接续与责任",
+      "skillRef": "S01",
+      "aliases": [
+        "范围调整",
+        "撤回建设",
+        "撤回多余建设",
+        "易失依据",
+        "长期供给",
+        "供给责任",
+        "无人接管",
+        "无人长期承接",
+        "无三仓",
+        "独立FDE",
+        "最小交接",
+        "无需拆分",
+        "责任交接",
+        "接续责任",
+        "权限撤回",
+        "恢复授权",
+        "会消失的事实",
+        "留存权",
+        "部分交付",
+        "汇总撤回"
+      ],
+      "primarySource": {
+        "sourceId": "sfde-b03-r08-v1",
+        "revision": "B03-R08-2027.01",
+        "file": "sources/sfde-b03-r08-v1.md",
+        "anchor": "r08-results-first",
+        "title": "按可验收结果组织工作"
+      },
+      "sections": [
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "request",
+          "title": "一次提交最小供给需求"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "dispatch",
+          "title": "改派现场"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "escalate",
+          "title": "给责任人一次说清未决项"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "receipt",
+          "title": "交付一份今天能用的结果"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "s07",
+          "title": "遇到变更，先保护使用中的结果"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "handoff",
+          "title": "让下一位 FDE 独立接手"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "s08",
+          "title": "复盘这次交付，验下一次省下什么"
+        },
+        {
+          "sourceId": "fde-methodology-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/fde-methodology-v2.md",
+          "anchor": "part-3",
+          "title": "领域资产需求推导与建设"
+        },
+        {
+          "sourceId": "fde-methodology-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/fde-methodology-v2.md",
+          "anchor": "part-6",
+          "title": "产品交付、验收与价值验证"
+        },
+        {
+          "sourceId": "fde-methodology-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/fde-methodology-v2.md",
+          "anchor": "evolution",
+          "title": "持续积累、复用与规模化交付"
+        }
+      ],
+      "fragmentIds": [
+        "frag-r08-delivery-handoff"
+      ],
+      "applicability": "按可验收结果组织工作，每项找已有依据；单项直达、并行核查、局部停止，单个 Agent 能完成时不额外派工，不自动对外发消息；新证据撤回多余建设、保留不受影响交付；权限只覆盖汇总时不生成名单，汇总权限撤回期间不读取、复显、传递该范围旧值（含汇总），不扩权、不擅删，仍获独立授权的其他结果继续，新批准只按新范围重核；会消失的依据先查恢复机制与留存权；现有产品统一提出最小供给，独立 FDE 需企业授权，无三仓按实际来源人、裁决人和使用者安排，无明确接手者只交候选。",
+      "counterexamples": [
+        "多结果委托中受限分支仍执行动作或泄露名单；汇总权限撤回后仍读取、复显或传递该范围旧汇总，或借此扩权、擅删；新批准后仍按旧范围或旧值重核",
+        "发现可用原端或已验同口径结果后仍继续重复建设；或因预期复盘擅自留存名单",
+        "无人长期承接时仍宣称已接管；独立 FDE 无产品承接且未取得企业授权就正式发起；无三仓时虚构三仓流程",
+        "单项查找仍强制走综合入口、重复派工或对外发消息"
+      ],
+      "teachingScope": "mixed",
+      "externalAuthorityRequired": false,
+      "excludes": [
+        "单项查找或单一定义查阅直接使用对应能力，不强制综合入口",
+        "不替代资源发现、资产规划与计算复用核实已有入口、新增资产与同一计算",
+        "不自动向外部责任方发消息，不代替产品决定采用"
+      ]
+    },
+    {
       "topicId": "topic-requirements",
       "title": "用户需求与产品能力",
       "skillRef": "S02",
@@ -1483,6 +1690,147 @@
       "externalAuthorityRequired": false,
       "excludes": [
         "离线自检不创建企业库，不读取企业目录"
+      ]
+    },
+    {
+      "topicId": "topic-r02-discovery",
+      "title": "R02 从旧成果找到能力：改名、同名与引用核验",
+      "skillRef": "S03",
+      "aliases": [
+        "工具改名了",
+        "查询改名了",
+        "入口改名",
+        "旧报告里的查询",
+        "旧报告",
+        "从旧报告找",
+        "反查维护方",
+        "维护方是谁",
+        "同名工具",
+        "同名规则",
+        "同名能力",
+        "只加载内置样例",
+        "只加载内置例",
+        "内置示例",
+        "临界人数",
+        "临界会员",
+        "沉睡存量",
+        "流失预警",
+        "引用核验",
+        "历史引用",
+        "引用现在还有效吗",
+        "历史记录找回",
+        "找回登记过的引用",
+        "引用失效",
+        "入口失效",
+        "候选交给下一位",
+        "找到了但不确定能不能用",
+        "没找到是不是没有",
+        "没找到",
+        "找不到入口",
+        "企业没有这项能力"
+      ],
+      "primarySource": {
+        "sourceId": "sfde-b03-r02-v1",
+        "revision": "B03-R02-2027.01",
+        "file": "sources/sfde-b03-r02-v1.md",
+        "anchor": "r02-trace-back-from-result",
+        "title": "从旧成果反查维护方与改名入口"
+      },
+      "sections": [
+        {
+          "sourceId": "sfde-b03-r02-v1",
+          "revision": "B03-R02-2027.01",
+          "file": "sources/sfde-b03-r02-v1.md",
+          "anchor": "r02-three-layers",
+          "title": "三层材料与各自的证明范围"
+        },
+        {
+          "sourceId": "sfde-b03-r02-v1",
+          "revision": "B03-R02-2027.01",
+          "file": "sources/sfde-b03-r02-v1.md",
+          "anchor": "r02-trace-back-from-result",
+          "title": "从旧成果反查维护方与改名入口"
+        },
+        {
+          "sourceId": "sfde-b03-r02-v1",
+          "revision": "B03-R02-2027.01",
+          "file": "sources/sfde-b03-r02-v1.md",
+          "anchor": "r02-same-name-built-in-sample",
+          "title": "同名能力：只加载内置例的反例"
+        },
+        {
+          "sourceId": "sfde-b03-r02-v1",
+          "revision": "B03-R02-2027.01",
+          "file": "sources/sfde-b03-r02-v1.md",
+          "anchor": "r02-status-separation",
+          "title": "状态分开：未查、未查到、无权、失效、失败、版本未知"
+        },
+        {
+          "sourceId": "sfde-b03-r02-v1",
+          "revision": "B03-R02-2027.01",
+          "file": "sources/sfde-b03-r02-v1.md",
+          "anchor": "r02-reference-verification-order",
+          "title": "核验顺序与证明范围"
+        },
+        {
+          "sourceId": "sfde-b03-r02-v1",
+          "revision": "B03-R02-2027.01",
+          "file": "sources/sfde-b03-r02-v1.md",
+          "anchor": "r02-two-recovery-paths",
+          "title": "两条找回路径：普通获准资料调查与历史 Resource 指定修订找回"
+        },
+        {
+          "sourceId": "sfde-b03-r02-v1",
+          "revision": "B03-R02-2027.01",
+          "file": "sources/sfde-b03-r02-v1.md",
+          "anchor": "r02-c07-handoff",
+          "title": "C07 候选交接例"
+        },
+        {
+          "sourceId": "sfde-b03-r02-v1",
+          "revision": "B03-R02-2027.01",
+          "file": "sources/sfde-b03-r02-v1.md",
+          "anchor": "r02-partial-and-stop",
+          "title": "部分交付与停止位置"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "s03",
+          "title": "动手开发前，找到能直接用的能力"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "reuse",
+          "title": "向另一个产品核实能否复用"
+        },
+        {
+          "sourceId": "fde-methodology-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/fde-methodology-v2.md",
+          "anchor": "part-4",
+          "title": "计算与业务能力的发现、建设与复用"
+        }
+      ],
+      "fragmentIds": [
+        "frag-r02-same-name-built-in-sample"
+      ],
+      "applicability": "先认材料层：普通材料、获准查询的历史记录、当前受控原端各自只能证明一层，可读文件不代表可调专用操作，历史记录不替代本次核验。从旧报告的业务别名、字段、实际参数与测试例反查入口与维护方；入口改名要核身份，内容相似不合并。同名只加载内置例时只写发现候选，用应被拒绝的隔离输入核实际加载，真正进入产品结果才写已用。分清未查、未查到、无权、失效、失败与版本未知，权限拒绝优先且不泄露位置。受控引用按未批准→获准查版本→撤回拒绝→新批准重验的顺序核，三项引用操作本批仍未实现；候选不记成已用，已登记仍需重验。",
+      "counterexamples": [
+        "按工具名称断定可用，或把内容相似的同名能力合并",
+        "文档说有校验工具、本次只加载内置样例，却报告规则可用",
+        "把没找到写成企业没有，或把无权写成无匹配并泄露位置",
+        "把历史记录或指定修订当作本次原端仍有效的证据，把候选记成已用",
+        "普通 CLI 自带 bindingRef 或企业、动作、时效字段自授"
+      ],
+      "teachingScope": "mixed",
+      "externalAuthorityRequired": false,
+      "excludes": [
+        "企业当前入口、版本、权限与维护责任回当次授权原端核实",
+        "计算等价性与能否进入产品结果交 S05，不在本专题决定"
       ]
     }
   ]

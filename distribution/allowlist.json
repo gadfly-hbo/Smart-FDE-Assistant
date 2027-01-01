@@ -3,6 +3,28 @@
   "title": "SFDE-B01/B02 分发允许清单（独立于构建结果；未声明文件/目录/越界链接均阻断）",
   "files": [
     {
+      "source": "references/fragments/r01-action-to-requirement.md",
+      "target": "references/fragments/r01-action-to-requirement.md",
+      "kind": "static-copy",
+      "purpose": "derived-reference-fragment",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "references/fragments/r08-delivery-handoff.md",
+      "target": "references/fragments/r08-delivery-handoff.md",
+      "kind": "static-copy",
+      "purpose": "derived-reference-fragment",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
       "source": "adapters/codex/adapter.json",
       "target": "adapters/codex/adapter.json",
       "kind": "static-copy",
@@ -1419,9 +1441,53 @@
         "minimal",
         "full"
       ]
+    },
+    {
+      "source": "references/fragments/r02-same-name-built-in-sample.md",
+      "target": "references/fragments/r02-same-name-built-in-sample.md",
+      "kind": "static-copy",
+      "purpose": "derived-reference-fragment",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "skills/sfde-discovery/SKILL.md",
+      "target": "skills/sfde-discovery/SKILL.md",
+      "kind": "static-copy",
+      "purpose": "skill",
+      "spec": "SFDE-07",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
     }
   ],
   "generated": [
+    {
+      "target": "references/sources/sfde-b03-r01-v1.md",
+      "source": "references/practice/r01-action-to-requirement.md",
+      "kind": "generated-practice-source",
+      "purpose": "practice-reference",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "target": "references/sources/sfde-b03-r08-v1.md",
+      "source": "references/practice/r08-delivery-handoff.md",
+      "kind": "generated-practice-source",
+      "purpose": "practice-reference",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
     {
       "target": "package.json",
       "kind": "generated-package-json",
@@ -1467,6 +1533,17 @@
     {
       "target": "references/sources/sfde-b03-practice-v1.md",
       "source": "references/practice/r04-continuation.md",
+      "kind": "generated-practice-source",
+      "purpose": "practice-reference",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "target": "references/sources/sfde-b03-r02-v1.md",
+      "source": "references/practice/r02-reference-discovery.md",
       "kind": "generated-practice-source",
       "purpose": "practice-reference",
       "spec": "SFDE-02",

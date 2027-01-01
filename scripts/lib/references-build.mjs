@@ -29,6 +29,24 @@ export const DOCS = {
 // practice synthesis apart from the two authoritative documents.
 export const PRACTICE_SOURCES = [
   {
+    sourceId: "sfde-b03-r01-v1",
+    kind: "practice-synthesis",
+    title: "SFDE B03 实践归纳 R01：从用户动作反推工程需求",
+    revision: "B03-R01-2027.01",
+    repoRel: "references/practice/r01-action-to-requirement.md",
+    refsRel: "practice/r01-action-to-requirement.md",
+    distName: "sfde-b03-r01-v1.md",
+  },
+  {
+    sourceId: "sfde-b03-r08-v1",
+    kind: "practice-synthesis",
+    title: "SFDE B03 实践归纳 R08：交付、接续与责任",
+    revision: "B03-R08-2027.01",
+    repoRel: "references/practice/r08-delivery-handoff.md",
+    refsRel: "practice/r08-delivery-handoff.md",
+    distName: "sfde-b03-r08-v1.md",
+  },
+  {
     sourceId: "sfde-b03-practice-v1",
     kind: "practice-synthesis",
     title: "SFDE B03 实践归纳 R04：粒度、重发与接续替代",
@@ -36,6 +54,16 @@ export const PRACTICE_SOURCES = [
     repoRel: "references/practice/r04-continuation.md",
     refsRel: "practice/r04-continuation.md",
     distName: "sfde-b03-practice-v1.md",
+  },
+  {
+    // B03-1C-01 (07A): R02 practice synthesis, independently revised; linked to R04 via topics only.
+    sourceId: "sfde-b03-r02-v1",
+    kind: "practice-synthesis",
+    title: "SFDE B03 实践归纳 R02：从旧成果找到真正可用的能力",
+    revision: "B03-R02-2027.01",
+    repoRel: "references/practice/r02-reference-discovery.md",
+    refsRel: "practice/r02-reference-discovery.md",
+    distName: "sfde-b03-r02-v1.md",
   },
 ];
 
