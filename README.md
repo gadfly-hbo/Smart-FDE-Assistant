@@ -15,20 +15,23 @@
 
 离线阅读时，将三份 HTML 下载到同一目录，用浏览器打开即可搜索、跳转和打印。要跟随手册中的方法论原文链接，请一并保留同目录的 Markdown 定稿。
 
-[B03-1B 与 1C-01 验收及并行委托复盘](docs/engineering/b03/SFDE-B03-1B-1C-01-验收归档与并行委托复盘.md) · [第三批定稿及两版历史稿](#b03) · [工程设计与 12 份 Spec](#engineering) · [版本与专题索引](#archive) · [产品定位与设计原则](#plugin) · [独立立项决策回顾](#decision)
+[B03-1C-02-A 验收与授权边界](docs/engineering/b03/SFDE-B03-1C-02-A-验收归档与授权边界.md) · [第三批定稿及两版历史稿](#b03) · [工程设计与 12 份 Spec](#engineering) · [版本与专题索引](#archive) · [产品定位与设计原则](#plugin) · [独立立项决策回顾](#decision)
 
 <a id="b03"></a>
 
 ## 第三批工程文档与 Spec · SFDE-B03
 
-**B03-1A、B03-1B 和 B03-1C-01 已通过离线工程验收。** 当前统一基线位于 `feat/sfde-b03`。B03-1C-02（07B）尚未启动。07A 只验证了单条合成引用的批准与核验路径，生产 `reference.*` 操作未开放。真实 Qoder 行为和八组专题完整分发仍待验收。
+**B03-1C-02-A（07B 的单条引用核验）已通过离线工程验收。** 当前统一基线位于 `feat/sfde-b03`，包含已验收的 1A、1B 和 1C-01。统一 CLI 已实现 32 项声明中的 30 项。新增的 `reference.inspect` 仅在可信专项批准范围内查询一条引用的维护方、版本与限制。工作空间读写授权不包含这项能力。
+
+受控原端默认关闭，MCP 仍提供原有 12 项工作空间工具。接入受控原端后才增加 `reference_inspect`。本阶段使用合成原端，跨项目并行批准不在通过范围内。B1、B2 和本批真实 Qoder 行为验收均未启动，完整 SFDE-07 与八组专题完整分发仍待验收。
 
 | 查阅目的 | 入口 |
 | --- | --- |
 | 从用户要完成的动作推导需求与验收例 | [S02 需求推导](skills/sfde-requirements/SKILL.md) · [R01 从动作反推工程需求](references/practice/r01-action-to-requirement.md) |
 | 旧报告中的查询改名了，如何确认还能复用 | [S03 资源发现](skills/sfde-discovery/SKILL.md) · [R02 同名工具只加载内置例](references/fragments/r02-same-name-built-in-sample.md) |
 | 范围变化后，哪些结果可以交接 | [S01 综合规划](skills/sfde/SKILL.md) · [R08 交付、接续与责任](references/practice/r08-delivery-handoff.md) |
-| 核对已验收组合、独立检出和复验 | [两项工程归档](docs/engineering/b03/SFDE-B03-1B-1C-01-验收归档与并行委托复盘.md) · [检出与复验命令](docs/engineering/b03/SFDE-B03-1B-1C-01-验收归档与并行委托复盘.md#checkout) · [授权边界](docs/engineering/b03/SFDE-B03-1B-1C-01-验收归档与并行委托复盘.md#limits) |
+| 独立检出 A 阶段基线，核对批准、撤权与回退 | [验收归档](docs/engineering/b03/SFDE-B03-1C-02-A-验收归档与授权边界.md) · [检出与复验命令](docs/engineering/b03/SFDE-B03-1C-02-A-验收归档与授权边界.md#checkout) · [授权边界与跨项目限制](docs/engineering/b03/SFDE-B03-1C-02-A-验收归档与授权边界.md#limits) |
+| 回看 1B 和 1C-01 的组合验收 | [需求推导与 07A 工程归档](docs/engineering/b03/SFDE-B03-1B-1C-01-验收归档与并行委托复盘.md) |
 | 查阅 Codex CLI 委托经验 | [并行委托复盘](docs/engineering/b03/SFDE-B03-1B-1C-01-验收归档与并行委托复盘.md#parallel) · [协作规则](AGENTS.md) · [B03-1A 验收与首次委托复盘](docs/engineering/b03/SFDE-B03-1A-验收归档与首次委托复盘.md) |
 | 回看首项样片，判断两行订单能否去重 | [R04 合成片段](references/fragments/r04-resend-vs-independent.md) · [实践归纳与五行复算例](references/practice/r04-continuation.md#r04-append-only) |
 
@@ -77,7 +80,7 @@ Qoder 插件通过 MCP 提供 12 项本机工作空间工具，包括 6 项只�
 
 ## 第二批离线工程交付 · SFDE-B02-A
 
-**第二批离线工程阶段已通过验收。** 本阶段交付企业工作空间、工程成果追溯与跨环境交接、需求设计、最小对比展示和综合入口。统一 CLI 已实现 32 项声明中的 29 项。包版本沿用 `0.1.0`，本次按 Git 分支交付。
+**第二批离线工程阶段已通过验收。** 本阶段交付企业工作空间、工程成果追溯与跨环境交接、需求设计、最小对比展示和综合入口。第二批交付时统一 CLI 已实现 32 项声明中的 29 项。包版本沿用 `0.1.0`，本次按 Git 分支交付。
 
 - [第二批离线验收归档](docs/engineering/b02/SFDE-B02-A-验收归档.md)列出五个 Spec 的交付范围、冻结候选、验证结果、已知限制和复现方法。
 - [开发与验收规则](AGENTS.md#后续开发与验收规则)说明如何按风险安排验证、复用已有证据并收敛返修。
