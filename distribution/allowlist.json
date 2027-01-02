@@ -1432,6 +1432,50 @@
       ]
     },
     {
+      "source": "schemas/v1/reference-check-input.schema.json",
+      "target": "schemas/v1/reference-check-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-07",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "schemas/v1/reference-verify-input.schema.json",
+      "target": "schemas/v1/reference-verify-input.schema.json",
+      "kind": "static-copy",
+      "purpose": "machine-schema",
+      "spec": "SFDE-07",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/references/authorize.ts",
+      "target": "tools/lib/references/authorize.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "reference-tool",
+      "spec": "SFDE-07",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "tools/src/references/batch-op.ts",
+      "target": "tools/lib/references/batch-op.mjs",
+      "kind": "compiled-typescript",
+      "purpose": "reference-tool",
+      "spec": "SFDE-07",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
       "source": "tools/src/mcp/tool-adapter.ts",
       "target": "tools/lib/mcp/tool-adapter.mjs",
       "kind": "compiled-typescript",

@@ -66,9 +66,15 @@ test("SFDE-B02 registry declarations and frozen B02 candidate identity remain se
   assert.equal(ops.length, 32, "32 declared C04 operations");
   const implemented = ops.filter((o) => o.status === "implemented");
   const unimplemented = ops.filter((o) => o.status !== "implemented");
-  // B03-1C-02-A: reference.inspect is implemented behind a dedicated trusted approval; check/verify stay declared-only.
-  assert.equal(implemented.length, 30, "30 implemented operations after B03-1C-02-A");
-  assert.deepEqual(unimplemented.map((o) => o.name).sort(), ["reference.check", "reference.verify"], "only T03 check/verify remain unimplemented");
+  // B03-1C-02-A: reference.inspect implemented behind a dedicated trusted approval.
+  // B03-1C-02-B1: reference.check / reference.verify join it (same approval model, own exact actions); nothing remains declared-only.
+  assert.equal(implemented.length, 32, "32 implemented operations after B03-1C-02-B1");
+  assert.deepEqual(unimplemented.map((o) => o.name).sort(), [], "no C04 operation remains unimplemented after B1");
+  for (const name of ["reference.inspect", "reference.check", "reference.verify"]) {
+    const op = reg.getByName(name)!;
+    assert.equal(op.status, "implemented", `${name} implemented`);
+    assert.equal(op.requiresBinding, true, `${name} requiresBinding`);
+  }
   const noBinding = new Set(["plugin.doctor", "verify.schema", "verify.dataset", "verify.compare", "verify.regression", "build.list", "build.inspect"]);
   for (const op of implemented) {
     assert.equal(op.requiresBinding, !noBinding.has(op.name), `${op.name} requiresBinding declaration matches C04 binding boundary`);

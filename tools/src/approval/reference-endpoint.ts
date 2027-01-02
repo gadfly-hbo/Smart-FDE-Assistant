@@ -1,11 +1,11 @@
 /**
- * SFDE-07 (B03-1C-02-A) · controlled original-end adapter for reference.inspect.
+ * SFDE-07 (B03-1C-02-A / B1) · controlled original-end adapter for the three reference.* operations.
  *
  * Trust boundary (C04 / SFDE-07 最小访问路径): a ControlledReferenceProvider may only be registered
  * programmatically by trusted host-side code through ReferenceEndpointRegistry.open(). Plain JSON,
  * environment variables, files, sockets, inherited descriptors, command-line arguments, MCP
  * arguments and model output can never construct or register a provider. While no provider is open
- * the capability is CLOSED: the MCP reference tool is not exposed, the C04 operation reports
+ * the capability is CLOSED: the MCP reference tools are not exposed, the C04 operation reports
  * CAPABILITY_NOT_AVAILABLE after the approval checks, and existing reference approvals are invalid.
  *
  * Synthetic providers are test material and never ship with the package.
@@ -22,7 +22,7 @@ export interface ControlledReferenceEntry {
 }
 
 export interface ControlledReferenceLookup {
-  /** The one approved target; the provider must not resolve or enumerate anything else. */
+  /** The one approved target of this single lookup; the provider must not resolve or enumerate anything else. */
   entryRef: string;
   enterpriseRef: string;
   projectScope: string;
@@ -33,7 +33,7 @@ export interface ControlledReferenceLookup {
 export interface ControlledReferenceProvider {
   /** Stable identity shown in the approval dialog and bound into the approval record. */
   readonly providerId: string;
-  /** Read-only lookup of ONE approved reference at the original end. Must never produce business side effects. */
+  /** Read-only lookup of ONE approved reference at the original end (used by inspect, check and verify per item). Must never produce business side effects. */
   inspect(lookup: ControlledReferenceLookup): Promise<ControlledReferenceEntry | null> | ControlledReferenceEntry | null;
 }
 

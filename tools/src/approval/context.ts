@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { lstatSync } from "node:fs";
+import { REFERENCE_CHECK_ACTION, REFERENCE_INSPECT_ACTION, REFERENCE_VERIFY_ACTION, REFERENCE_OPERATIONS, type ReferenceOperation } from "../core/binding.ts";
 
 export const WORKSPACE_READ_ACTION = "workspace.read";
 export const WORKSPACE_WRITE_ACTION = "workspace.write";
@@ -193,19 +194,34 @@ export interface CommitGrantFields {
 }
 
 /* ---------------------------------------------------------------------------------------------
- * SFDE-07 (B03-1C-02-A) · reference.inspect dedicated trusted approval
+ * SFDE-07 (B03-1C-02-A / B1) · reference.* dedicated trusted approval
  *
  * Orthogonal to the four workspace presets: no preset, workspace grant, generic "read" or wildcard
  * action ever produces or widens a reference approval. One approval = one subject (contextKey),
- * ONE enterprise, ONE concrete project, controlled endpoint, ONE stable target ref, the specific
- * operation `reference.inspect`, ONE purpose and an expiry capped at the session default (30 min).
+ * ONE enterprise, ONE concrete project, controlled endpoint, ONE purpose, an expiry capped at the
+ * session default (30 min), and — since B1 — ONE explicitly listed finite set of stable target refs
+ * plus ONE explicit subset of the three T03 operations (default: `reference.inspect` only, the
+ * B03-1C-02-A single-target form). Within that scope a request may verify any subset; a request
+ * that needs more (another target, another operation, another purpose) is refused and needs a new
+ * approval. Two approvals are never stitched together to serve one request.
+ * B1-FIX R02: ONE session (context) holds ONE enterprise/project reference scope at a time. While
+ * any approval of the context is active, an approval request for another enterprise or project is
+ * refused before any dialog or epoch change; the user must revoke the existing approvals explicitly
+ * and approve again. Nothing is ever selected across scopes: execution picks only among the
+ * approvals of the context's single scope (fail closed if there were several), a renewal replaces
+ * only an approval of the identical scope and logical key, and a revoked scope is never restored.
  * It is never inherited across sessions (no process fallback). A reliable session is mandatory:
  * process + target + purpose cannot prove that a later call is the user's original request, so a
  * process-key approval is refused and nothing is left that a later same-parameter call could claim.
  * ---------------------------------------------------------------------------------------------
  */
 
-export const REFERENCE_INSPECT_OPERATION = "reference.inspect";
+export const REFERENCE_INSPECT_OPERATION: typeof REFERENCE_INSPECT_ACTION = REFERENCE_INSPECT_ACTION;
+/** B1: the two batch operations of T03; each is its own operation and its own exact action. */
+export const REFERENCE_CHECK_OPERATION: typeof REFERENCE_CHECK_ACTION = REFERENCE_CHECK_ACTION;
+export const REFERENCE_VERIFY_OPERATION: typeof REFERENCE_VERIFY_ACTION = REFERENCE_VERIFY_ACTION;
+/** Upper bound of explicitly listed targets in ONE approval (and in ONE batch request): the user must be able to read the whole scope in the confirmation. */
+export const REFERENCE_TARGET_LIMIT = 32;
 /** Hard ceiling for a reference.inspect approval inside one session. */
 export const DEFAULT_REFERENCE_APPROVAL_TTL_MS = 30 * 60 * 1000;
 /** Approval ids are generated only by this module; the pattern lets the control entry distinguish an id from a target ref. */
@@ -215,12 +231,12 @@ export function isReferenceApprovalId(value: unknown): value is string {
   return typeof value === "string" && REFERENCE_APPROVAL_ID_PATTERN.test(value);
 }
 
-export type ReferenceApprovalScopeField = "targetRef" | "purpose" | "projectScope" | "enterpriseRef";
+export type ReferenceApprovalScopeField = "targetRef" | "purpose" | "projectScope" | "enterpriseRef" | "operations";
 
 export interface ReferenceApprovalScopeError {
   field: ReferenceApprovalScopeField;
-  /** missing = absent/blank; wildcard = present but not one concrete enterprise/project/request. */
-  kind: "missing" | "wildcard";
+  /** missing = absent/blank; wildcard = present but not one concrete enterprise/project/request; invalid = duplicated/oversized/unknown set entry. */
+  kind: "missing" | "wildcard" | "invalid";
   code: string;
   message: string;
 }
@@ -241,26 +257,101 @@ function isConcreteScopeToken(value: unknown): value is string {
   return v.length > 0 && v.length <= 256 && !v.includes("*") && !hasControlChars(v);
 }
 
+/** Set equality of two string lists (order-insensitive), used for the logical scope of an approval. */
+export function sameStringSet(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  const sa = [...a].sort();
+  const sb = [...b].sort();
+  return sa.every((v, i) => v === sb[i]);
+}
+
+/** Canonical logical-scope key of one approval: context + purpose + target set + operation subset. */
+export function referenceApprovalScopeKey(a: { contextKey: string; purpose: string; targetRefs: readonly string[]; operations: readonly string[] }): string {
+  return JSON.stringify([a.contextKey, a.purpose, [...a.targetRefs].sort(), [...a.operations].sort()]);
+}
+
+export type ReferenceTargetsNormalization =
+  | { ok: true; targets: string[] }
+  | { ok: false; field: "targetRef"; kind: "missing" | "wildcard" | "invalid"; code: string; message: string };
+
+/**
+ * B1: the explicit finite target set of one approval (or of one batch request). Accepts the A form
+ * (one string) or a list. Rejects empty/blank, `*` or any `*`-bearing entry, control characters,
+ * non-strings, duplicates (an ambiguous scope) and more than REFERENCE_TARGET_LIMIT entries. Order
+ * is preserved as given (it is what the user saw); duplicates are compared after trimming.
+ */
+export function normalizeReferenceTargets(raw: unknown): ReferenceTargetsNormalization {
+  const list: unknown[] = Array.isArray(raw) ? raw : [raw];
+  const missing = (message: string): ReferenceTargetsNormalization => ({ ok: false, field: "targetRef", kind: "missing", code: "REFERENCE_REQUIRED", message });
+  const wildcard = (message: string): ReferenceTargetsNormalization => ({ ok: false, field: "targetRef", kind: "wildcard", code: "REFERENCE_REQUIRED", message });
+  if (list.length === 0) return missing("引用专项批准须列出至少一条明确的目标引用（--reference <ref>，可重复），不能为空");
+  const out: string[] = [];
+  for (const item of list) {
+    if (typeof item === "string" && item.trim() === "*") {
+      return wildcard("引用专项批准须逐条列出明确的目标引用（--reference <ref>），不能为空或 *");
+    }
+    if (!isConcreteScopeToken(item)) {
+      return missing("引用专项批准须逐条列出明确的目标引用（--reference <ref>，可重复，每条 1～256 个可见字符），不能为空、* 或含控制字符");
+    }
+    const v = item.trim();
+    if (out.includes(v)) {
+      return { ok: false, field: "targetRef", kind: "invalid", code: "REFERENCE_SCOPE_INVALID", message: "引用专项批准的目标列表含重复项，范围模糊；未发起确认，未改变现有授权" };
+    }
+    out.push(v);
+  }
+  if (out.length > REFERENCE_TARGET_LIMIT) {
+    return { ok: false, field: "targetRef", kind: "invalid", code: "REFERENCE_SCOPE_INVALID", message: `单次引用专项批准最多显式列出 ${REFERENCE_TARGET_LIMIT} 条目标引用，以便在确认框内完整核对；未发起确认，未改变现有授权` };
+  }
+  return { ok: true, targets: out };
+}
+
+export type ReferenceOperationsNormalization =
+  | { ok: true; operations: ReferenceOperation[] }
+  | { ok: false; field: "operations"; kind: "missing" | "wildcard" | "invalid"; code: string; message: string };
+
+/**
+ * B1: the explicit operation subset of one approval. Absent = `reference.inspect` only (the A
+ * single-target form). Accepts full names (`reference.check`) or short aliases (`inspect`,
+ * `check`, `verify`); rejects unknown names, duplicates and empty lists. Result is in canonical
+ * T03 order and never contains anything but the three reference operations.
+ */
+export function normalizeReferenceOperations(raw: unknown): ReferenceOperationsNormalization {
+  if (raw === undefined || raw === null) return { ok: true, operations: [REFERENCE_INSPECT_ACTION] };
+  const list: unknown[] = Array.isArray(raw) ? raw : [raw];
+  const bad = (message: string): ReferenceOperationsNormalization => ({ ok: false, field: "operations", kind: "invalid", code: "REFERENCE_SCOPE_INVALID", message });
+  if (list.length === 0) return bad("引用专项批准须至少选择一项操作（--op inspect|check|verify），不能为空");
+  const out = new Set<ReferenceOperation>();
+  for (const item of list) {
+    const name = typeof item === "string" ? item.trim().toLowerCase() : "";
+    const full = REFERENCE_OPERATIONS.find((op) => op === name || op.slice("reference.".length) === name);
+    if (!full) return bad(`引用专项批准只接受 inspect / check / verify 三项操作（收到：${typeof item === "string" ? item.trim().slice(0, 32) : typeof item}）；未发起确认，未改变现有授权`);
+    out.add(full);
+  }
+  return { ok: true, operations: REFERENCE_OPERATIONS.filter((op) => out.has(op)) };
+}
+
 /**
  * R02 (B03-1C-02-A-FIX): a reference approval is limited to ONE enterprise, ONE concrete project and
  * ONE explicit request. `*` (all projects / any enterprise), blank scopes and control characters are
  * refused before any dialog or epoch change. Workspace presets are not affected: they keep their own
  * explicit-all semantics.
+ *
+ * B1: the target may be one ref (A form, `targetRef`) or an explicit finite list (`targetRefs`), and
+ * the operation subset may be given (`operations`, default inspect only). An empty, duplicated,
+ * oversized or wildcard set is refused before any dialog exactly like a wildcard project.
  */
 export function validateReferenceApprovalScope(fields: {
-  targetRef: unknown;
+  targetRef?: unknown;
+  targetRefs?: unknown;
+  operations?: unknown;
   purpose: unknown;
   projectScope: unknown;
   enterpriseRef: unknown;
 }): ReferenceApprovalScopeError | null {
-  if (!isConcreteScopeToken(fields.targetRef)) {
-    return {
-      field: "targetRef",
-      kind: typeof fields.targetRef === "string" && fields.targetRef.trim() === "*" ? "wildcard" : "missing",
-      code: "REFERENCE_REQUIRED",
-      message: "引用专项批准须指定一条明确的目标引用（--reference <ref>，不能为空或 *）",
-    };
-  }
+  const targets = normalizeReferenceTargets(fields.targetRefs !== undefined ? fields.targetRefs : fields.targetRef);
+  if (!targets.ok) return { field: targets.field, kind: targets.kind, code: targets.code, message: targets.message };
+  const operations = normalizeReferenceOperations(fields.operations);
+  if (!operations.ok) return { field: operations.field, kind: operations.kind, code: operations.code, message: operations.message };
   if (!isExplicitRequestToken(fields.purpose)) {
     return {
       field: "purpose",
@@ -315,9 +406,14 @@ export interface ReferenceApproval {
   host: string;
   enterpriseRef: string;
   projectScope: string;
-  operation: typeof REFERENCE_INSPECT_OPERATION;
-  /** The ONE stable target reference this approval covers. */
+  /** Display/status alias: `operations[0]` in canonical T03 order. The authoritative field is `operations`. */
+  operation: ReferenceOperation;
+  /** B1: the explicit subset of the three T03 operations this approval covers (canonical order, never empty). */
+  operations: ReferenceOperation[];
+  /** Display/status alias: `targetRefs[0]`. The authoritative field is `targetRefs`. */
   targetRef: string;
+  /** B1: the explicit finite set of stable target references this approval covers (non-empty, unique, ≤ REFERENCE_TARGET_LIMIT). */
+  targetRefs: string[];
   purpose: string;
   /** Controlled endpoint (provider) identity shown to the user at approval time. */
   endpointId: string;
@@ -335,7 +431,12 @@ export interface CommitReferenceApprovalFields {
   host: string;
   enterpriseRef: string;
   projectScope: string;
-  targetRef: string;
+  /** A form: one target. Ignored when `targetRefs` is given. */
+  targetRef?: string;
+  /** B1 form: the explicit finite target set. */
+  targetRefs?: string[];
+  /** B1: operation subset; absent = `reference.inspect` only. */
+  operations?: ReferenceOperation[];
   purpose: string;
   endpointId: string;
   capabilityGeneration: number;
@@ -351,8 +452,10 @@ export interface ReferenceExecutionClaim {
 
 export interface PublicReferenceApprovalStatus {
   referenceApprovalId: string;
-  operation: typeof REFERENCE_INSPECT_OPERATION;
+  operation: ReferenceOperation;
+  operations: ReferenceOperation[];
   targetRef: string;
+  targetRefs: string[];
   purpose: string;
   enterpriseRef: string;
   projectScope: string;
@@ -368,6 +471,8 @@ export interface ReferenceApprovalLocation {
   referenceApprovalId: string;
   contextKey: string;
   targetRef: string;
+  targetRefs: string[];
+  operations: ReferenceOperation[];
   purpose: string;
   sessionBound: boolean;
   /** Still in the approval pool (approved but not claimed). */
@@ -604,7 +709,7 @@ export class ApprovalContextStore {
     this.activeInitExecutions.delete(initApprovalId);
   }
 
-  /* ---- reference.inspect dedicated approvals (SFDE-07 · B03-1C-02-A) ---- */
+  /* ---- reference.* dedicated approvals (SFDE-07 · B03-1C-02-A / B1) ---- */
 
   private liveReferenceApproval(referenceApprovalId: string): ReferenceApproval | null {
     const t = this.referenceApprovals.get(referenceApprovalId) ?? null;
@@ -614,16 +719,28 @@ export class ApprovalContextStore {
 
   /**
    * Epoch-checked commit of ONE user-approved reference.inspect approval. A new approval for the same
-   * (context, target, purpose) replaces the previous one; nothing else is touched. The TTL is capped
+   * full scope — (context, enterprise, project, purpose, canonical target set, canonical operation
+   * subset) — replaces the previous one (A: same context + target + purpose + inspect). An approval
+   * of another enterprise/project (B1-FIX R02: never coexists in one context, never touched here) or
+   * with a different target set or operation subset is independent and is never touched. The TTL is capped
    * at the session ceiling and never inherited across contexts. R02: a reliable session and a concrete
    * single-enterprise/single-project/explicit-request scope are mandatory; anything else returns null
-   * and leaves no approval that a later same-parameter call could claim.
+   * and leaves no approval that a later same-parameter call could claim. B1-FIX R02: a commit that
+   * would create a SECOND enterprise/project scope in the context returns null as well (fail closed).
    */
   commitUserApprovedReference(contextKey: string, expectedEpoch: number, fields: CommitReferenceApprovalFields): ReferenceApproval | null {
     if (!contextKey.startsWith("sid:")) return null;
     if (!this.isRequestCurrent(contextKey, expectedEpoch)) return null;
     if (validateReferenceApprovalScope(fields)) return null;
+    const targets = normalizeReferenceTargets(fields.targetRefs !== undefined ? fields.targetRefs : fields.targetRef);
+    const ops = normalizeReferenceOperations(fields.operations);
+    if (!targets.ok || !ops.ok) return null;
     const now = this.nowFn();
+    // B1-FIX R02 fail-closed backstop (the control entry refuses this before any dialog): never a
+    // second enterprise/project scope in one context, whatever the target set, purpose or subset.
+    for (const a of this.referenceApprovals.values()) {
+      if (a.contextKey === contextKey && !a.consumed && a.expiresAt > now && (a.enterpriseRef !== fields.enterpriseRef || a.projectScope !== fields.projectScope)) return null;
+    }
     const token: ReferenceApproval = {
       referenceApprovalId: `refa_${randomBytes(10).toString("hex")}`,
       contextKey,
@@ -631,8 +748,10 @@ export class ApprovalContextStore {
       host: fields.host,
       enterpriseRef: fields.enterpriseRef,
       projectScope: fields.projectScope,
-      operation: REFERENCE_INSPECT_OPERATION,
-      targetRef: fields.targetRef,
+      operations: [...ops.operations],
+      operation: ops.operations[0],
+      targetRefs: [...targets.targets],
+      targetRef: targets.targets[0],
       purpose: fields.purpose,
       endpointId: fields.endpointId,
       capabilityGeneration: fields.capabilityGeneration,
@@ -644,7 +763,8 @@ export class ApprovalContextStore {
       source: "macos_native_dialog",
     };
     for (const [id, a] of this.referenceApprovals) {
-      if (a.contextKey === contextKey && a.operation === REFERENCE_INSPECT_OPERATION && a.targetRef === fields.targetRef && a.purpose === fields.purpose) {
+      // Replacement is by FULL scope: another enterprise/project is never revoked here (B1-FIX R02).
+      if (a.contextKey === contextKey && a.enterpriseRef === fields.enterpriseRef && a.projectScope === fields.projectScope && a.purpose === fields.purpose && sameStringSet(a.targetRefs, targets.targets) && sameStringSet(a.operations, ops.operations)) {
         this.referenceApprovals.delete(id);
         this.revokeReferenceExecutionsFor((e) => e.token.referenceApprovalId === id);
       }
@@ -676,7 +796,53 @@ export class ApprovalContextStore {
 
   /** The one active approval of this context that names exactly this target and purpose. */
   findActiveReferenceApproval(contextKey: string, targetRef: string, purpose: string): ReferenceApproval | null {
-    return this.listActiveReferenceApprovals(contextKey).find((t) => t.targetRef === targetRef && t.purpose === purpose) ?? null;
+    return this.listActiveReferenceApprovals(contextKey).find((t) => t.targetRefs.includes(targetRef) && t.purpose === purpose) ?? null;
+  }
+
+  /**
+   * B1-FIX R02: the enterprise/project scopes of the ACTIVE reference approvals of this context, each
+   * with its approval ids. By construction there is at most one; more than one is an invalid state the
+   * caller must refuse. Used before any approval dialog: a request for a scope other than the single
+   * existing one is refused with the ids the user has to revoke explicitly first.
+   */
+  listActiveReferenceScopes(contextKey: string): Array<{ enterpriseRef: string; projectScope: string; approvalIds: string[] }> {
+    const out = new Map<string, { enterpriseRef: string; projectScope: string; approvalIds: string[] }>();
+    for (const t of this.listActiveReferenceApprovals(contextKey)) {
+      const key = JSON.stringify([t.enterpriseRef, t.projectScope]);
+      const s = out.get(key) ?? { enterpriseRef: t.enterpriseRef, projectScope: t.projectScope, approvalIds: [] };
+      s.approvalIds.push(t.referenceApprovalId);
+      out.set(key, s);
+    }
+    return [...out.values()].sort((a, b) => a.enterpriseRef.localeCompare(b.enterpriseRef) || a.projectScope.localeCompare(b.projectScope));
+  }
+
+  /**
+   * B1: select the ONE approval that may serve a request of `operation` over exactly `refs` in this
+   * context. One approval must cover the whole request (every ref AND the operation); approvals are
+   * never stitched together. `purpose` undefined = the request did not name one: then all covering
+   * approvals must agree on the purpose, otherwise the request is ambiguous and refused. Among several
+   * covering approvals of the same purpose the tightest one (fewest targets, then fewest operations)
+   * is used, then the most recently approved, then by id — deterministic and never wider than what the
+   * user approved. B1-FIX R02: selection is by FULL scope — it never switches to another enterprise/
+   * project; if the covering approvals of the context span more than one scope (an invalid state) the
+   * request is refused (`scope_conflict`) instead of picking one.
+   */
+  findActiveReferenceApprovalsCovering(
+    contextKey: string,
+    operation: ReferenceOperation,
+    refs: readonly string[],
+    purpose?: string,
+  ): { kind: "none" } | { kind: "ambiguous"; purposes: string[] } | { kind: "scope_conflict" } | { kind: "ok"; approval: ReferenceApproval } {
+    const wanted = [...new Set(refs)];
+    const covering = this.listActiveReferenceApprovals(contextKey).filter(
+      (t) => t.operations.includes(operation) && wanted.every((r) => t.targetRefs.includes(r)) && (purpose === undefined || t.purpose === purpose),
+    );
+    if (covering.length === 0) return { kind: "none" };
+    if (new Set(covering.map((t) => JSON.stringify([t.enterpriseRef, t.projectScope]))).size > 1) return { kind: "scope_conflict" };
+    const purposes = [...new Set(covering.map((t) => t.purpose))].sort();
+    if (purposes.length > 1) return { kind: "ambiguous", purposes };
+    covering.sort((a, b) => a.targetRefs.length - b.targetRefs.length || a.operations.length - b.operations.length || b.approvedAt - a.approvedAt || a.referenceApprovalId.localeCompare(b.referenceApprovalId));
+    return { kind: "ok", approval: covering[0] };
   }
 
   findActiveReferenceApprovalById(referenceApprovalId: string): ReferenceApproval | null {
@@ -737,7 +903,7 @@ export class ApprovalContextStore {
     const out = new Map<string, ReferenceApprovalLocation>();
     const matches = (a: ReferenceApproval): boolean =>
       (!locator.referenceApprovalId || a.referenceApprovalId === locator.referenceApprovalId)
-      && (!locator.targetRef || a.targetRef === locator.targetRef)
+      && (!locator.targetRef || a.targetRefs.includes(locator.targetRef))
       && (!locator.contextKey || a.contextKey === locator.contextKey);
     for (const a of this.referenceApprovals.values()) {
       if (a.consumed || a.expiresAt <= now || !matches(a)) continue;
@@ -745,6 +911,8 @@ export class ApprovalContextStore {
         referenceApprovalId: a.referenceApprovalId,
         contextKey: a.contextKey,
         targetRef: a.targetRef,
+        targetRefs: [...a.targetRefs],
+        operations: [...a.operations],
         purpose: a.purpose,
         sessionBound: a.sessionBound,
         pooled: true,
@@ -763,6 +931,8 @@ export class ApprovalContextStore {
           referenceApprovalId: e.token.referenceApprovalId,
           contextKey: e.token.contextKey,
           targetRef: e.token.targetRef,
+          targetRefs: [...e.token.targetRefs],
+          operations: [...e.token.operations],
           purpose: e.token.purpose,
           sessionBound: e.token.sessionBound,
           pooled: false,
@@ -976,7 +1146,9 @@ export class ApprovalContextStore {
     const referenceApprovals: PublicReferenceApprovalStatus[] = this.listActiveReferenceApprovals(contextKey).map((t) => ({
       referenceApprovalId: t.referenceApprovalId,
       operation: t.operation,
+      operations: [...t.operations],
       targetRef: t.targetRef,
+      targetRefs: [...t.targetRefs],
       purpose: t.purpose,
       enterpriseRef: t.enterpriseRef,
       projectScope: t.projectScope,

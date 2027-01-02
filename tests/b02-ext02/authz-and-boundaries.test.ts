@@ -126,14 +126,23 @@ test("EXT-02 工具清单/Schema/打包声明：恰好 12 项业务工具、未�
     assert.equal(r.result.isError, true);
     assert.equal(body.issues[0].code, "INVALID_INPUT", `${bad}: not an open MCP tool`);
   }
-  // B03-1C-02-A: reference_inspect is declared but the controlled capability is closed by default, so it
-  // is not exposed and a well-formed call reports CAPABILITY_NOT_AVAILABLE (not a permission claim).
-  assert.equal(names.includes("reference_inspect"), false, "closed capability: reference tool not listed");
+  // B03-1C-02-A/B1: the three reference_* tools are declared but the controlled capability is closed by
+  // default, so none is exposed and a well-formed call reports CAPABILITY_NOT_AVAILABLE (not a permission claim).
+  for (const refTool of ["reference_inspect", "reference_check", "reference_verify"]) {
+    assert.equal(names.includes(refTool), false, `closed capability: ${refTool} not listed`);
+  }
   const closedRef = parseBody(await server.handleMessage({ jsonrpc: "2.0", id: "ref-closed", method: "tools/call", params: { name: "reference_inspect", arguments: { ref: "synth-ref-001", purpose: "verify-reuse" } } }));
   assert.equal(closedRef.status, "blocked");
   assert.equal(closedRef.exitCode, 3);
   assert.equal(closedRef.data, null);
   assert.equal(closedRef.issues[0].code, "CAPABILITY_NOT_AVAILABLE", "closed capability, not SCOPE_DENIED: no approval question is reached");
+  for (const [refTool, args] of [["reference_check", { references: [{ ref: "synth-ref-001" }] }], ["reference_verify", { references: [{ ref: "synth-ref-001", expectedVersion: "v1" }] }]] as const) {
+    const closedBatch = parseBody(await server.handleMessage({ jsonrpc: "2.0", id: `ref-closed-${refTool}`, method: "tools/call", params: { name: refTool, arguments: args } }));
+    assert.equal(closedBatch.status, "blocked");
+    assert.equal(closedBatch.exitCode, 3);
+    assert.equal(closedBatch.data, null);
+    assert.equal(closedBatch.issues[0].code, "CAPABILITY_NOT_AVAILABLE", `${refTool}: closed capability, not SCOPE_DENIED`);
+  }
   server.stop();
 
   // Ordinary CLI still refuses enterprise ops without host trusted binding.

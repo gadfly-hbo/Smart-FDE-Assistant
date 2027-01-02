@@ -78,11 +78,20 @@ test("C04 input cannot override bindingRef and unknown operations fail cleanly",
   assertEqual(unknown.parsed.status, "blocked", "unknown op blocked");
   assertEqual(unknown.parsed.issues[0].code, "INVALID_INPUT", "unknown op INVALID_INPUT");
 
-  // B03-1C-02-A: reference.inspect is implemented (fails closed without binding, see below); check stays declared-only.
-  const unimplemented = runSfdeJson(codexCliEntry, "reference", "check", makeRequest("r-3", { references: [] }));
-  assertEqual(unimplemented.exitCode, 3, "not implemented op exit 3");
-  assertEqual(unimplemented.parsed.status, "blocked", "not implemented blocked");
-  assertEqual(unimplemented.parsed.issues[0].code, "CAPABILITY_NOT_AVAILABLE", "declares missing capability");
+  // B03-1C-02-B1: all three reference.* operations are implemented behind the dedicated trusted approval
+  // (no C04 operation remains declared-only). Without a trusted binding each fails closed SCOPE_DENIED —
+  // never reported as a missing capability or as permission for an unimplemented operation.
+  for (const [action, input] of [["check", { references: [{ ref: "synth-ref" }] }], ["verify", { references: [{ ref: "synth-ref", expectedVersion: "v1" }] }]] as const) {
+    const noBinding = runSfdeJson(codexCliEntry, "reference", action, makeRequest(`r-3-${action}`, input));
+    assertEqual(noBinding.exitCode, 3, `${action} without trusted binding exit 3`);
+    assertEqual(noBinding.parsed.status, "blocked", `${action} blocked`);
+    assertEqual(noBinding.parsed.issues[0].code, "SCOPE_DENIED", `${action} fails closed: no binding, no dedicated approval`);
+    assertEqual(noBinding.parsed.data, null, `${action} no data on denial`);
+    const badShape = runSfdeJson(codexCliEntry, "reference", action, makeRequest(`r-3-${action}-bad`, { references: [] }));
+    assertEqual(badShape.parsed.issues[0].code, "INVALID_INPUT", `${action} empty references refused by the schema`);
+    const authority = runSfdeJson(codexCliEntry, "reference", action, makeRequest(`r-3-${action}-auth`, { references: [{ ref: "synth-ref", enterpriseRef: "ent" }], operations: ["reference.check"] }));
+    assertEqual(authority.parsed.issues[0].code, "INVALID_INPUT", `${action} authority fields in input rejected by the schema`);
+  }
   const inspectNoBinding = runSfdeJson(codexCliEntry, "reference", "inspect", makeRequest("r-3b", { ref: "synth-ref", purpose: "verify-reuse" }));
   assertEqual(inspectNoBinding.exitCode, 3, "implemented reference.inspect without trusted binding exit 3");
   assertEqual(inspectNoBinding.parsed.issues[0].code, "SCOPE_DENIED", "reference.inspect fails closed: no binding, no dedicated approval, nothing looked up");

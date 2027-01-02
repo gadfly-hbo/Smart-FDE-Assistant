@@ -99,7 +99,10 @@ function formatGrantState(ck: string, s: Record<string, unknown>): string {
   const refA = s.referenceApprovals as Array<Record<string, unknown>> | undefined;
   if (Array.isArray(refA)) {
     for (const a of refA) {
-      text += `\n  - 有效引用专项批准：${String(a.referenceApprovalId)} | ${String(a.operation)} | 目标「${String(a.targetRef)}」 | 用途「${String(a.purpose)}」 | 企业 ${String(a.enterpriseRef)} | 项目 ${String(a.projectScope)} | 原端 ${String(a.endpointId)} | 剩余约 ${Math.max(1, Math.ceil(Number(a.remainingMs ?? 0) / 60000))} 分钟（本会话，不跨会话继承）`;
+      const ops = Array.isArray(a.operations) ? a.operations.map(String).join("/") : String(a.operation);
+      const targets = Array.isArray(a.targetRefs) && a.targetRefs.length > 0 ? a.targetRefs.map(String) : [String(a.targetRef)];
+      const targetText = targets.length > 1 ? `${targets.length} 条目标（${targets.join("、")}）` : `「${targets[0]}」`;
+      text += `\n  - 有效引用专项批准：${String(a.referenceApprovalId)} | ${ops} | 目标 ${targetText} | 用途「${String(a.purpose)}」 | 企业 ${String(a.enterpriseRef)} | 项目 ${String(a.projectScope)} | 原端 ${String(a.endpointId)} | 剩余约 ${Math.max(1, Math.ceil(Number(a.remainingMs ?? 0) / 60000))} 分钟（本会话，不跨会话继承）`;
     }
   }
   return text;
@@ -120,13 +123,23 @@ function formatStatusResult(label: string, r: Record<string, unknown>): string {
   return `${label}（context=${String(s.contextKey ?? "")}）：${formatGrantState(String(s.contextKey ?? ""), s)}`;
 }
 
+/** Flags that may be repeated; every occurrence is kept in order (B1: --reference <ref> --op <op>). */
+const LIST_FLAGS = new Set(["reference", "op"]);
+
 function parseArgs(argv: string[]) {
   const positional: string[] = [];
   const opts: Record<string, string | boolean> = {};
+  const lists: Record<string, string[]> = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--pid" || a === "--root" || a === "--enterprise" || a === "--control-dir" || a === "--context" || a === "--preset" || a === "--project" || a === "--reference" || a === "--purpose") {
-      opts[a.slice(2)] = argv[++i] ?? "";
+    if (a === "--pid" || a === "--root" || a === "--enterprise" || a === "--control-dir" || a === "--context" || a === "--preset" || a === "--project" || a === "--reference" || a === "--purpose" || a === "--op") {
+      const key = a.slice(2);
+      const value = argv[++i] ?? "";
+      if (LIST_FLAGS.has(key)) {
+        // A comma inside one --op value is a separator, never part of a name.
+        for (const part of key === "op" ? value.split(",") : [value]) (lists[key] ??= []).push(part.trim());
+      }
+      opts[key] = value;
     } else if (a === "--all") {
       opts.all = true;
     } else if (a === "--json") {
@@ -135,7 +148,19 @@ function parseArgs(argv: string[]) {
       positional.push(a);
     }
   }
-  return { positional, opts };
+  return { positional, opts, lists };
+}
+
+/** `--op` accepts inspect / check / verify (short or full names); anything else is refused before sending. */
+function normalizeReferenceOpFlags(raw: string[]): { ok: true; operations: string[] } | { ok: false; message: string } {
+  const out: string[] = [];
+  for (const item of raw) {
+    const name = item.trim().toLowerCase();
+    const full = ["reference.inspect", "reference.check", "reference.verify"].find((op) => op === name || op.slice("reference.".length) === name);
+    if (!full) return { ok: false, message: `--op 只接受 inspect / check / verify（收到：${item.trim().slice(0, 32) || "空"}）` };
+    if (!out.includes(full)) out.push(full);
+  }
+  return { ok: true, operations: out };
 }
 
 function emitResult(opts: Record<string, string | boolean>, jsonPayload: Record<string, unknown>, text: string, ok: boolean): number {
@@ -144,7 +169,7 @@ function emitResult(opts: Record<string, string | boolean>, jsonPayload: Record<
 }
 
 export async function main(argv = process.argv.slice(2)): Promise<number> {
-  const { positional, opts } = parseArgs(argv);
+  const { positional, opts, lists } = parseArgs(argv);
   const sub = positional[0] ?? "status";
   const controlDir = controlDirFor({ controlDir: typeof opts["control-dir"] === "string" ? opts["control-dir"] : undefined });
   const instances = listAliveInstances(controlDir);
@@ -185,6 +210,10 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
 
   if (sub === "revoke") {
     const referenceKey = typeof opts.reference === "string" ? opts.reference.trim() : "";
+    if ((lists.reference?.length ?? 0) > 1 || (lists.op?.length ?? 0) > 0) {
+      const msg = "已拒绝：revoke --reference 只接受一个批准 ID 或一个目标引用，且不接受 --op（撤销整项批准）。未发送请求。";
+      return emitResult(opts, { ok: false, revoked: false, code: "INVALID_INPUT", message: msg }, msg, false);
+    }
     if (referenceKey) {
       // SFDE-07: targeted revoke of ONE reference.inspect approval; grants and other approvals stay untouched.
       if (opts.all) {
@@ -267,7 +296,8 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
 
   if (sub === "approve" || sub === "switch") {
     const rawPreset = typeof opts.preset === "string" ? opts.preset.trim().toLowerCase().replaceAll("-", "_") : "";
-    const referenceTarget = typeof opts.reference === "string" ? opts.reference.trim() : "";
+    const referenceTargets = (lists.reference ?? []).map((t) => t.trim()).filter((t) => t.length > 0);
+    const referenceTarget = referenceTargets[0] ?? "";
     if (referenceTarget || (typeof opts.purpose === "string" && opts.purpose.trim())) {
       // SFDE-07: dedicated reference.inspect approval. Not a preset; orthogonal to workspace grants.
       if (sub === "switch") {
@@ -282,9 +312,18 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
         const msg = `已拒绝：引用专项批准须同时指定 --reference <ref> --purpose <purpose> --project <项目范围> --enterprise <企业>（缺少：${missing}）。未发送请求，未改变现有授权。`;
         return emitResult(opts, { ok: false, approved: false, code: "REFERENCE_SCOPE_REQUIRED", message: msg }, msg, false);
       }
+      // B1: the explicit operation subset (default: inspect only, the A form). Unknown names are refused here.
+      const opFlags = normalizeReferenceOpFlags(lists.op ?? []);
+      if (!opFlags.ok) {
+        return emitResult(opts, { ok: false, approved: false, code: "REFERENCE_SCOPE_INVALID", message: `已拒绝：${opFlags.message}。未发送请求，未改变现有授权。` }, `已拒绝：${opFlags.message}。未发送请求，未改变现有授权。`, false);
+      }
       if (rawPreset || (typeof opts.root === "string" && opts.root.trim())) {
         const msg = "已拒绝：引用专项批准不是工作空间预设、也与目录无关，不接受 --preset 或 --root（未发送请求）。";
         return emitResult(opts, { ok: false, approved: false, code: "INVALID_INPUT", message: msg }, msg, false);
+      }
+      if (new Set(referenceTargets).size !== referenceTargets.length) {
+        const msg = "已拒绝：--reference 列表含重复目标，范围模糊。未发送请求，未改变现有授权。";
+        return emitResult(opts, { ok: false, approved: false, code: "REFERENCE_SCOPE_INVALID", message: msg }, msg, false);
       }
       let refTargets = instances;
       if (pidOpt !== null) refTargets = instances.filter((i) => i.pid === pidOpt);
@@ -299,21 +338,23 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
         return emitResult(opts, { ok: false, approved: false, message: msg }, msg, false);
       }
       const refInstance = refTargets[0];
+      const scopePreview = `${opFlags.operations.join("/")} 对 ${referenceTargets.length} 条目标（${referenceTargets.join("、")}）`;
       const refPayload: Record<string, unknown> = {
         cmd: "approve",
-        referenceTarget,
+        referenceTargets,
+        referenceOperations: opFlags.operations,
         purpose: refPurpose,
         projectScope: refProject,
         enterpriseHint: refEnterprise,
         ...(explicitContext ? { context: explicitContext } : {}),
       };
-      if (!opts.json) process.stdout.write(`即将请求 MCP 服务弹出原生引用专项批准确认框（实例 PID ${refInstance.pid}）。请核对框内主体、企业、项目、原端、目标引用、操作、用途与期限后亲自点击按钮；命令行参数本身不会直接授予权限。\n`);
+      if (!opts.json) process.stdout.write(`即将请求 MCP 服务弹出原生引用专项批准确认框（实例 PID ${refInstance.pid}；申请范围：${scopePreview}）。请核对框内主体、企业、项目、原端、全部目标引用、操作子集、用途与期限后亲自点击按钮；命令行参数本身不会直接授予权限。\n`);
       const refRes = await sendControlRequest(refInstance.socketPath, refPayload, 220_000);
       const refOk = refRes.transportOk === true && refRes.ok === true && refRes.approved === true;
       const refText = refRes.transportOk !== true
         ? `授权结果未知（控制通道未返回确认响应）：${String(refRes.message ?? "")}。不能视为已授权，请用 status 查询实际状态。`
         : refOk
-          ? `引用专项批准成功（context=${String(refRes.contextKey ?? "")}；仅 reference.inspect 对该单一企业、具体项目内的唯一目标与用途，本会话最长 30 分钟，不跨会话继承）。本批准不是持续工作空间授权，不切换也不扩大既有持续读写目标；如该上下文有尚未领取的一次性初始化批准，它已按既有代次规则失效（未执行、未改写）。\n${formatStatusResult(`实例 PID ${refInstance.pid}`, { ok: true, transportOk: true, status: refRes.status })}`
+          ? `引用专项批准成功（context=${String(refRes.contextKey ?? "")}；申请范围：${scopePreview}，仅对该单一企业、具体项目内的一个用途，本会话最长 30 分钟，不跨会话继承；范围内可核验任意子集，超出须重新批准）。本批准不是持续工作空间授权，不切换也不扩大既有持续读写目标；如该上下文有尚未领取的一次性初始化批准，它已按既有代次规则失效（未执行、未改写）。\n${formatStatusResult(`实例 PID ${refInstance.pid}`, { ok: true, transportOk: true, status: refRes.status })}`
           : `未建立引用专项批准：${String(refRes.message ?? "已拒绝、取消或被取代")}${refRes.status ? `\n当前目标状态：${formatGrantState(String(refRes.status.contextKey ?? ""), refRes.status as Record<string, unknown>)}` : ""}`;
       return emitResult(opts, { ...refRes }, refText, refOk);
     }
@@ -373,10 +414,10 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
     "                                      请求弹出原生选目录与分级授权确认框（用户亲自点击后生效；默认 preset=inspect；history-read/write 须 --project，或显式 --project \"*\"；approve --preset init 为一次性初始化批准；switch 不支持 --preset init）",
     "  revoke [--pid <PID>|--all] [--context <key或sessionId>]",
     "                                      撤销授权（不指定 --context 时撤销该实例全部上下文；未复核确认成功绝不报告成功）",
-    "  approve --reference <ref> --purpose <purpose> --project <项目范围> --enterprise <企业> [--pid <PID>] [--context <key或sessionId>]",
-    "                                      SFDE-07 引用专项批准：弹出原生确认框，仅批准 reference.inspect 对该唯一目标与用途（限单一企业、具体项目，不支持 *；须绑定可靠会话，无可靠会话直接拒绝且不留可领取授权；本会话最长 30 分钟，不跨会话）；与工作空间四类预设正交，不接受 --preset/--root，switch 不支持",
+    "  approve --reference <ref> [--reference <ref> ...] [--op inspect|check|verify ...] --purpose <purpose> --project <项目范围> --enterprise <企业> [--pid <PID>] [--context <key或sessionId>]",
+    "                                      SFDE-07 引用专项批准：弹出原生确认框，仅批准显式列出的操作子集（默认仅 reference.inspect；--op 可重复，inspect/check/verify 互不包含）对显式列出的目标集合（最多 32 条，可重复 --reference）与唯一用途（限单一企业、具体项目，不支持 *；须绑定可靠会话，无可靠会话直接拒绝且不留可领取授权；本会话最长 30 分钟，不跨会话；范围内可核验任意子集，超出须重新批准，多项批准不拼接；同一会话同一时间只保留一个企业/项目范围：已有其他范围的专项批准时在发起确认前拒绝 REFERENCE_SCOPE_CONFLICT，须先 revoke 再批，不自动切换，撤销后不恢复）；check/verify 只返回定位与版本状态，原始 version 仅 inspect 返回；与工作空间四类预设正交，不接受 --preset/--root，switch 不支持",
     "  revoke --reference <approvalId或目标ref> [--pid <PID>] [--context <key或sessionId>]",
-    "                                      定向撤销一条引用专项批准或其等待确认（按批准 ID，或目标引用；多上下文同名须指定；多实例须 --pid；同会话同目标多项不同用途不撤销，提示按批准 ID 选择）；覆盖等待确认、已批准、领取及在途；找不到/歧义/未确认/无运行实例不报告成功（退出码非 0）；工作空间持续授权与其他独立引用专项批准不受影响；revoke --all 覆盖专项",
+    "                                      定向撤销一条引用专项批准或其等待确认（按批准 ID，或目标引用；多上下文同名须指定；多实例须 --pid；同会话同目标多项不同用途不撤销，提示按批准 ID 选择；B1：目标集合或操作子集不同的独立批准同样不撤销）；覆盖等待确认、已批准、领取及在途；找不到/歧义/未确认/无运行实例不报告成功（退出码非 0）；工作空间持续授权与其他独立引用专项批准不受影响；revoke --all 覆盖专项",
   ].join("\n");
   process.stdout.write(`${usage}\n`);
   return sub === "--help" || sub === "-h" || sub === "help" ? 0 : 2;

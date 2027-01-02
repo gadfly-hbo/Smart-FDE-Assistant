@@ -3,12 +3,22 @@ import { makeIssue, ISSUE_CODES } from "./errors.ts";
 import type { OperationDefinition, RequestEnvelope, VerifiedBinding } from "./types.ts";
 
 /**
- * SFDE-07 T03 (B03-1C-02-A): `reference.inspect` is granted only by an EXACT dedicated action.
- * Generic "read", workspace read/write actions and the wildcard "*" never cover it; the approval
- * itself lives in the dedicated reference approval (ApprovalContextStore), not in a binding.
+ * SFDE-07 T03 (B03-1C-02-A/B1): each `reference.*` operation is granted only by its EXACT dedicated
+ * action (`reference.inspect`, `reference.check`, `reference.verify`). Generic "read", workspace
+ * read/write actions and the wildcard "*" never cover any of them; one action never covers another
+ * reference operation. The approval itself lives in the dedicated reference approval
+ * (ApprovalContextStore), not in a binding.
  */
 export const REFERENCE_INSPECT_ACTION = "reference.inspect";
-const EXACT_ONLY_OPERATIONS = new Set<string>([REFERENCE_INSPECT_ACTION]);
+export const REFERENCE_CHECK_ACTION = "reference.check";
+export const REFERENCE_VERIFY_ACTION = "reference.verify";
+export const REFERENCE_OPERATIONS = [REFERENCE_CHECK_ACTION, REFERENCE_INSPECT_ACTION, REFERENCE_VERIFY_ACTION] as const;
+export type ReferenceOperation = (typeof REFERENCE_OPERATIONS)[number];
+const EXACT_ONLY_OPERATIONS = new Set<string>(REFERENCE_OPERATIONS);
+
+export function isReferenceOperation(value: unknown): value is ReferenceOperation {
+  return typeof value === "string" && EXACT_ONLY_OPERATIONS.has(value);
+}
 
 export interface BindingPolicy {
   bindingRef?: string;
@@ -171,7 +181,7 @@ export function bindingHasAction(binding: VerifiedBinding, action: string): bool
 /** Maps C04 operation to the action name expected in a host-controlled binding. */
 export function requiredActionForOperation(operation: OperationDefinition): string {
   const name = operation?.name ?? "";
-  if (name === REFERENCE_INSPECT_ACTION) return REFERENCE_INSPECT_ACTION;
+  if (isReferenceOperation(name)) return name;
   if (name === "workspace.inspect" || name === "workspace.doctor") return "workspace.read";
   if (name === "workspace.init") return "workspace.write";
   if (name === "workspace.backup") return "workspace.backup";

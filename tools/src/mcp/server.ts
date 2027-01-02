@@ -12,9 +12,11 @@ import {
   DEFAULT_GRANT_TTL_MS,
   DEFAULT_REFERENCE_APPROVAL_TTL_MS,
   GRANT_PRESET_SPECS,
-  REFERENCE_INSPECT_OPERATION,
   isReferenceApprovalId,
   normalizePresetName,
+  normalizeReferenceOperations,
+  normalizeReferenceTargets,
+  referenceApprovalScopeKey,
   validateReferenceApprovalScope,
   type GrantPresetName,
   type ReferenceApproval,
@@ -35,7 +37,7 @@ import {
   type DialogRunner,
 } from "../approval/native-dialog.ts";
 import { blockedEnvelope, buildMcpToolDefinitions, findMcpOperationSpec, runAuthorizedMcpOperation, wrapMcpEnvelope } from "./tool-adapter.ts";
-import { REFERENCE_INSPECT_ACTION } from "../core/binding.ts";
+import type { ReferenceOperation } from "../core/binding.ts";
 
 export function defaultControlDir(): string {
   const uid = typeof process.getuid === "function" ? process.getuid() : 0;
@@ -57,7 +59,7 @@ export interface WorkspaceMcpServerOptions {
   denialCooldownMs?: number;
   nowFn?: () => number;
   registry?: any;
-  /** Controlled original-end capability for reference.inspect. Absent = closed (default): no reference tool is exposed. */
+  /** Controlled original-end capability for the three reference.* tools. Absent = closed (default): no reference tool is exposed. */
   referenceEndpoints?: ReferenceEndpointRegistry;
 }
 
@@ -86,6 +88,10 @@ interface ReferenceApprovalOutcome {
 
 interface ReferenceApprovalRequest {
   targetRef: string;
+  /** B1: the explicit finite target set (non-empty, unique). `targetRef` is its first entry. */
+  targetRefs: string[];
+  /** B1: the explicit operation subset (canonical order, never empty). */
+  operations: ReferenceOperation[];
   purpose: string;
   projectScope: string;
   enterpriseRef: string;
@@ -96,6 +102,8 @@ interface ReferenceApprovalRequest {
 interface PendingReferenceRequest {
   epoch: number;
   targetRef: string;
+  targetRefs: string[];
+  operations: ReferenceOperation[];
   purpose: string;
   /** Set by targeted revoke / capability change so a late dialog result can never commit. */
   canceled: boolean;
@@ -347,7 +355,7 @@ export class WorkspaceMcpServer {
     return this.store.publicStatus(contextKey);
   }
 
-  /* ---- SFDE-07 (B03-1C-02-A): controlled reference capability lifecycle and dedicated approval ---- */
+  /* ---- SFDE-07 (B03-1C-02-A / B1): controlled reference capability lifecycle and dedicated approval ---- */
 
   /**
    * Minimal controlled lifecycle. Opening registers a trusted original-end provider; closing (or
@@ -397,17 +405,19 @@ export class WorkspaceMcpServer {
       projectScope: request.projectScope,
       workspaceName: "",
       workspaceRootReal: "",
-      actions: [REFERENCE_INSPECT_ACTION],
+      actions: [...request.operations],
       ttlMinutes,
       nonce,
-      approvedOperations: [REFERENCE_INSPECT_OPERATION],
-      readOperations: [REFERENCE_INSPECT_OPERATION],
+      approvedOperations: [...request.operations],
+      readOperations: [...request.operations],
       writeOperations: [],
       enterpriseRefPreview: request.enterpriseRef,
       confirmButtonLabel: REFERENCE_CONFIRM_BUTTON,
       referenceInspect: {
-        operation: REFERENCE_INSPECT_OPERATION,
+        operation: request.operations[0],
+        operations: [...request.operations],
         targetRef: request.targetRef,
+        targetRefs: [...request.targetRefs],
         purpose: request.purpose,
         endpointId: capability.provider.providerId,
         enterpriseRef: request.enterpriseRef,
@@ -436,6 +446,8 @@ export class WorkspaceMcpServer {
       enterpriseRef: request.enterpriseRef,
       projectScope: request.projectScope,
       targetRef: request.targetRef,
+      targetRefs: request.targetRefs,
+      operations: request.operations,
       purpose: request.purpose,
       endpointId: capability.provider.providerId,
       capabilityGeneration: capability.generation,
@@ -449,7 +461,7 @@ export class WorkspaceMcpServer {
 
   private async approveReference(raw: Record<string, unknown>, explicitCtx: string | null): Promise<Record<string, unknown>> {
     if (typeof raw.preset === "string" && raw.preset.trim()) {
-      return { ok: false, approved: false, pid: this.pid, code: "INVALID_PRESET", message: "引用专项批准不是工作空间预设，不接受 --preset；它只覆盖一条引用、一个用途的 reference.inspect，与四类工作空间预设正交。" };
+      return { ok: false, approved: false, pid: this.pid, code: "INVALID_PRESET", message: "引用专项批准不是工作空间预设，不接受 --preset；它只覆盖显式列出的引用、操作子集与一个用途，与四类工作空间预设正交。" };
     }
     if (typeof raw.candidateRoot === "string" && raw.candidateRoot.trim()) {
       return { ok: false, approved: false, pid: this.pid, code: "INVALID_INPUT", message: "引用专项批准与工作空间目录无关，不接受 --root；企业、项目、目标与用途直接在确认框内核对。" };
@@ -458,8 +470,26 @@ export class WorkspaceMcpServer {
     if (!capability) {
       return { ok: false, approved: false, pid: this.pid, code: "CAPABILITY_NOT_AVAILABLE", message: "受控引用核验能力未开放（运行时没有可信受控原端），未发起引用专项批准；既有工作空间授权不变。" };
     }
+    // B1: targets may arrive as the A single `referenceTarget` or as the explicit list `referenceTargets`;
+    // operations default to `reference.inspect` only (the A form). Both are normalized and validated by
+    // the shared scope validator before any dialog, exactly like a wildcard project. The two target
+    // forms are alternatives: a request carrying both is ambiguous and refused, never merged.
+    if (Array.isArray(raw.referenceTargets) && cleanControlToken(raw.referenceTarget) !== "") {
+      return { ok: false, approved: false, pid: this.pid, code: "INVALID_INPUT", message: "引用专项批准只能指定一种目标形式（referenceTargets 列表或单条 referenceTarget），不能同时提供；未发起确认，未改变现有授权。" };
+    }
+    const rawTargets = Array.isArray(raw.referenceTargets) ? raw.referenceTargets : raw.referenceTarget;
+    const targets = normalizeReferenceTargets(rawTargets);
+    if (!targets.ok) {
+      return { ok: false, approved: false, pid: this.pid, code: targets.code, field: targets.field, scopeKind: targets.kind, message: targets.message };
+    }
+    const ops = normalizeReferenceOperations(raw.referenceOperations);
+    if (!ops.ok) {
+      return { ok: false, approved: false, pid: this.pid, code: ops.code, field: ops.field, scopeKind: ops.kind, message: ops.message };
+    }
     const request: ReferenceApprovalRequest = {
-      targetRef: cleanControlToken(raw.referenceTarget),
+      targetRef: targets.targets[0],
+      targetRefs: targets.targets,
+      operations: ops.operations,
       purpose: cleanControlToken(raw.purpose),
       projectScope: cleanControlToken(raw.projectScope),
       enterpriseRef: cleanControlToken(raw.enterpriseHint),
@@ -486,26 +516,42 @@ export class WorkspaceMcpServer {
         message: "无可靠会话：无法把本次批准唯一对应到原请求，已拒绝且未发起确认，未建立任何可由后续同参调用领取的授权。请在目标 Qoder 会话中先发起调用，或用 --context <sessionId> 指定可靠会话后重试。",
       };
     }
+    // B1-FIX R02: one session holds ONE enterprise/project reference scope. While any approval of this
+    // context is active, another scope is refused BEFORE any epoch change or dialog: nothing is
+    // superseded, canceled, revoked or committed, and no approval is ever selected across scopes.
+    // Only opaque approval ids (and the caller's own request) are echoed, exactly like targeted revoke.
+    const scopes = this.store.listActiveReferenceScopes(targetCk);
+    const sameScope = (s: { enterpriseRef: string; projectScope: string }) => s.enterpriseRef === request.enterpriseRef && s.projectScope === request.projectScope;
+    if (scopes.length > 1 || (scopes.length === 1 && !sameScope(scopes[0]))) {
+      const ids = scopes.flatMap((s) => s.approvalIds);
+      return {
+        ok: false, approved: false, pid: this.pid, code: "REFERENCE_SCOPE_CONFLICT", contextKey: targetCk,
+        conflictingApprovalIds: ids, conflictCount: ids.length, existingScopeCount: scopes.length,
+        status: this.verifiedStatusFor(targetCk),
+        message: `同一会话已持有 ${ids.length} 项其他企业/项目范围的引用专项批准（批准 ID：${ids.join("、")}，其企业/项目见 status），本次申请（企业 ${request.enterpriseRef}，项目 ${request.projectScope}）已拒绝：未发起确认、未取代任何等待确认、未改变现有授权。同一会话同一时间只保留一个企业/具体项目范围，不会自动切换或选取；请先用 revoke --reference <approvalId> 显式撤销上述批准（撤销后旧批准、在途调用与等待确认均失效且不自动恢复），再重新发起本范围的批准。`,
+      };
+    }
     const hadUnclaimedInit = this.store.getActiveInitApproval(targetCk) !== null;
     request.initApprovalInvalidated = hadUnclaimedInit;
     const epoch = this.store.beginApprovalRequest(targetCk);
     this.inflightLazy.delete(targetCk);
-    this.pendingReferenceRequests.set(targetCk, { epoch, targetRef: request.targetRef, purpose: request.purpose, canceled: false });
+    this.pendingReferenceRequests.set(targetCk, { epoch, targetRef: request.targetRef, targetRefs: request.targetRefs, operations: request.operations, purpose: request.purpose, canceled: false });
     const outcome = await this.runReferenceApprovalFlow(targetCk, epoch, request, capability);
     const st = this.verifiedStatusFor(targetCk);
     if (outcome.committed && outcome.approval) {
       const a = outcome.approval;
       const minutes = Math.round(DEFAULT_REFERENCE_APPROVAL_TTL_MS / 60000);
       const initNote = hadUnclaimedInit ? "同一上下文尚未领取的一次性初始化批准已按既有代次规则失效（未执行、未改写）；" : "";
+      const scopeText = `操作 ${a.operations.join("、")} 对 ${a.targetRefs.length} 条目标引用（${a.targetRefs.join("、")}）`;
       return {
         ok: true, approved: true, pid: this.pid, code: "OK", contextKey: targetCk,
         referenceApproval: {
-          referenceApprovalId: a.referenceApprovalId, operation: a.operation, targetRef: a.targetRef, purpose: a.purpose,
+          referenceApprovalId: a.referenceApprovalId, operation: a.operation, operations: [...a.operations], targetRef: a.targetRef, targetRefs: [...a.targetRefs], purpose: a.purpose,
           enterpriseRef: a.enterpriseRef, projectScope: a.projectScope, endpointId: a.endpointId,
           sessionBound: true, singleUse: false, expiresAt: a.expiresAt,
         },
         status: st,
-        message: `已确认引用专项批准：仅 ${REFERENCE_INSPECT_OPERATION} 对「${a.targetRef}」用于「${a.purpose}」（单一企业 ${a.enterpriseRef}，具体项目 ${a.projectScope}，原端 ${a.endpointId}），本会话最长 ${minutes} 分钟，不跨会话继承。${initNote}本批准不是持续工作空间授权，不切换也不扩大既有持续读写目标。`,
+        message: `已确认引用专项批准：仅 ${scopeText} 用于「${a.purpose}」（单一企业 ${a.enterpriseRef}，具体项目 ${a.projectScope}，原端 ${a.endpointId}），本会话最长 ${minutes} 分钟，不跨会话继承；范围内可核验任意子集，超出须重新批准；同一会话同一时间只保留这一个企业/项目范围，切换范围须先撤销既有专项批准（撤销后不自动恢复）。${initNote}本批准不是持续工作空间授权，不切换也不扩大既有持续读写目标。`,
       };
     }
     const initNote = hadUnclaimedInit ? "同一上下文尚未领取的一次性初始化批准已按既有代次规则失效（未执行、未改写）；" : "";
@@ -559,7 +605,7 @@ export class WorkspaceMcpServer {
           ...(explicitCk ? { contextKey: explicitCk } : {}),
         });
         const pending = targetKey
-          ? [...this.pendingReferenceRequests.entries()].filter(([ck, p]) => !p.canceled && p.targetRef === targetKey && (!explicitCk || ck === explicitCk))
+          ? [...this.pendingReferenceRequests.entries()].filter(([ck, p]) => !p.canceled && p.targetRefs.includes(targetKey) && (!explicitCk || ck === explicitCk))
           : [];
         const contextKeys = [...new Set([...located.map((l) => l.contextKey), ...pending.map(([ck]) => ck)])].sort();
         if (contextKeys.length > 1) {
@@ -575,27 +621,35 @@ export class WorkspaceMcpServer {
             message: "未找到该标识对应的有效引用专项批准或等待确认（可能从未存在、已过期、已撤销或已失效）；未执行撤销，不能声称已撤销",
           };
         }
-        // P01: several independent matches within one context (same target, different purposes) must
-        // change nothing. Refuse BEFORE any epoch change, revoke or cancel, name the approval ids so the
-        // caller can select precisely, and leave every waiting confirmation to its normal flow. Only
-        // opaque ids, lifecycle state and the caller-visible purpose are echoed; no enterprise, project,
-        // endpoint, nonce or original-end detail.
+        // P01: several independent matches within one context must change nothing: different purposes
+        // (A), or — B1 — more than one independent approval/confirmation covering this target even with
+        // the same purpose (different target sets or operation subsets), so a set approval never
+        // revokes another independent approval by target. An approved item plus its own waiting renewal
+        // of the identical scope is still ONE logical item. Refuse BEFORE any epoch change, revoke or
+        // cancel, name the approval ids so the caller can select precisely, and leave every waiting
+        // confirmation to its normal flow. Only opaque ids, lifecycle state, operation subset and the
+        // caller-visible purpose are echoed; no enterprise, project, endpoint, nonce or original-end detail.
         const purposes = [...new Set([...located.map((l) => l.purpose), ...pending.map(([, p]) => p.purpose)])];
-        if (purposes.length > 1) {
+        const logicalKeys = new Set([
+          ...located.map((l) => referenceApprovalScopeKey({ contextKey: l.contextKey, purpose: l.purpose, targetRefs: l.targetRefs, operations: l.operations })),
+          ...pending.map(([ck, p]) => referenceApprovalScopeKey({ contextKey: ck, purpose: p.purpose, targetRefs: p.targetRefs, operations: p.operations })),
+        ]);
+        if (purposes.length > 1 || logicalKeys.size > 1) {
           const candidates = [
-            ...located.map((l) => ({ referenceApprovalId: l.referenceApprovalId, state: l.inFlight ? "approved_in_flight" as const : "approved" as const, purpose: l.purpose })),
-            ...pending.map(([, p]) => ({ state: "pending_confirmation" as const, purpose: p.purpose })),
+            ...located.map((l) => ({ referenceApprovalId: l.referenceApprovalId, state: l.inFlight ? "approved_in_flight" as const : "approved" as const, purpose: l.purpose, targetCount: l.targetRefs.length, operations: [...l.operations] })),
+            ...pending.map(([, p]) => ({ state: "pending_confirmation" as const, purpose: p.purpose, targetCount: p.targetRefs.length, operations: [...p.operations] })),
           ];
           const summary = candidates
             .map((c) => "referenceApprovalId" in c
-              ? `${c.referenceApprovalId}（${c.state === "approved_in_flight" ? "已批准，有在途执行" : "已批准"}，用途「${c.purpose}」）`
-              : `等待确认（用途「${c.purpose}」）`)
+              ? `${c.referenceApprovalId}（${c.state === "approved_in_flight" ? "已批准，有在途执行" : "已批准"}，用途「${c.purpose}」，${c.targetCount} 条目标，操作 ${c.operations.join("/")}）`
+              : `等待确认（用途「${c.purpose}」，${c.targetCount} 条目标，操作 ${c.operations.join("/")}）`)
             .join("、");
+          const why = purposes.length > 1 ? "用途不同" : "目标集合或操作子集不同，属相互独立的批准";
           return {
             ok: false, revoked: false, found: true, pid: this.pid, code: "REFERENCE_APPROVAL_AMBIGUOUS",
             revokedScope: `reference:${idKey || targetKey}`, contextKey: contextKeys[0] ?? null, targetRef: targetKey,
             matchCount: candidates.length, candidates,
-            message: `同一会话内该目标匹配 ${candidates.length} 项相互独立的引用专项批准或等待确认（用途不同）：${summary}。未执行任何撤销、未取消任何等待确认，不能声称已撤销。请用 --reference <approvalId> 只撤销指定的已批准项；等待确认项不受影响，将继续按原确认流程处理，待其结束后可再按批准 ID 或目标处理。`,
+            message: `同一会话内该目标匹配 ${candidates.length} 项相互独立的引用专项批准或等待确认（${why}）：${summary}。未执行任何撤销、未取消任何等待确认，不能声称已撤销。请用 --reference <approvalId> 只撤销指定的已批准项；等待确认项不受影响，将继续按原确认流程处理，待其结束后可再按批准 ID 或目标处理。`,
           };
         }
         // Cancel only the matching waiting confirmation(s). The new request generation also invalidates
@@ -620,7 +674,8 @@ export class WorkspaceMcpServer {
         const initNote = initInvalidatedContexts.length > 0
           ? "本次取代等待确认的请求已按既有代次规则使同上下文尚未领取的一次性初始化批准失效（未执行、未改写）；"
           : "";
-        const targetRef = located[0]?.targetRef ?? targetKey;
+        const targetRef = targetKey || located[0]?.targetRef;
+        const scopeNote = located[0] ? `所属专项批准共 ${located[0].targetRefs.length} 条目标、操作 ${located[0].operations.join("/")}，整项撤销` : "等待确认";
         return {
           ok: verified,
           revoked: verified,
@@ -635,7 +690,7 @@ export class WorkspaceMcpServer {
           contextKey: contextKeys[0] ?? explicitCk ?? null,
           status: contextKeys[0] ? this.verifiedStatusFor(contextKeys[0]) : undefined,
           message: verified
-            ? `已确认撤销引用专项批准（目标「${targetRef}」；覆盖等待确认、已批准、领取及在途执行）：未开始的调用将在访问前拒绝且不查询原端，已进入原端的在途调用不交付结果。${initNote}工作空间持续授权不变，其他独立引用专项批准不受影响。`
+            ? `已确认撤销引用专项批准（目标「${targetRef}」，${scopeNote}；覆盖等待确认、已批准、领取及在途执行）：未开始的调用将在访问前拒绝且不查询原端，已进入原端的在途调用不交付结果。${initNote}工作空间持续授权不变，其他独立引用专项批准不受影响。`
             : "撤销后复核发现该专项批准仍有在途执行或等待确认未失效，撤销未确认",
         };
       }
@@ -661,8 +716,8 @@ export class WorkspaceMcpServer {
     }
 
     if (cmd === "approve" || cmd === "switch") {
-      // SFDE-07: dedicated reference.inspect approval (not a preset; orthogonal to workspace grants).
-      if (cleanControlToken(raw.referenceTarget) || (typeof raw.purpose === "string" && raw.purpose.trim())) {
+      // SFDE-07: dedicated reference.* approval (not a preset; orthogonal to workspace grants).
+      if (cleanControlToken(raw.referenceTarget) || (Array.isArray(raw.referenceTargets) && raw.referenceTargets.length > 0) || (typeof raw.purpose === "string" && raw.purpose.trim())) {
         if (cmd === "switch") {
           return { ok: false, approved: false, pid: this.pid, code: "INVALID_SWITCH_REFERENCE", message: "switch 仅用于切换持续工作空间范围，不支持引用专项批准；请改用 approve --reference <ref> --purpose <purpose> --project <项目> --enterprise <企业>。" };
         }
@@ -789,7 +844,7 @@ export class WorkspaceMcpServer {
       const args = msg.params?.arguments;
       const spec = findMcpOperationSpec(name);
       if (!spec) {
-        return { jsonrpc: "2.0", id: msg.id, result: wrapMcpEnvelope(blockedEnvelope("INVALID_INPUT", "本 MCP 仅暴露 12 项既定工作空间工具（受控原端能力开放时另暴露 1 项 reference_inspect）；备份、恢复、迁移、交接等操作未开放，也不提供通用任意操作入口", typeof name === "string" ? name : "mcp.unknown"), 3, true, typeof name === "string" ? name : "mcp.unknown", null) };
+        return { jsonrpc: "2.0", id: msg.id, result: wrapMcpEnvelope(blockedEnvelope("INVALID_INPUT", "本 MCP 仅暴露 12 项既定工作空间工具（受控原端能力开放时另暴露 3 项 reference_inspect / reference_check / reference_verify）；备份、恢复、迁移、交接等操作未开放，也不提供通用任意操作入口", typeof name === "string" ? name : "mcp.unknown"), 3, true, typeof name === "string" ? name : "mcp.unknown", null) };
       }
       const isPlain = Boolean(args && typeof args === "object" && !Array.isArray(args));
       if (!isPlain) {

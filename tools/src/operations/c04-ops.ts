@@ -15,6 +15,7 @@ import {
 } from "../relations/ops.ts";
 import { runBuildList, runBuildInspect, runBuildInit, runBuildCheck } from "../build/ops.ts";
 import { runReferenceInspect } from "../references/inspect-op.ts";
+import { runReferenceCheck, runReferenceVerify } from "../references/batch-op.ts";
 
 type UnimplementedSpec = {
   name: string;
@@ -24,12 +25,9 @@ type UnimplementedSpec = {
   requiresBinding?: boolean;
 };
 
-// SFDE-07 T03: reference.inspect is implemented (B03-1C-02-A) behind a dedicated trusted approval;
-// reference.check and reference.verify remain declared-only (CAPABILITY_NOT_AVAILABLE, not SCOPE_DENIED).
-const UNIMPLEMENTED_OPS: UnimplementedSpec[] = [
-  { name: "reference.check", cli: ["reference", "check"], ownerSpec: "SFDE-07", summary: "检查多个引用当前是否可定位", requiresBinding: true },
-  { name: "reference.verify", cli: ["reference", "verify"], ownerSpec: "SFDE-07", summary: "核验引用版本是否变化", requiresBinding: true },
-];
+// SFDE-07 T03 (B03-1C-02-A / B1): all three reference.* operations are implemented behind the dedicated
+// trusted approval (each with its own exact action). No C04 operation remains declared-only.
+const UNIMPLEMENTED_OPS: UnimplementedSpec[] = [];
 
 function implementedSchema(packageRoot: string, name: string): Record<string, unknown> {
   return loadSchemaFile(packageRoot, `schemas/v1/${name}`);
@@ -128,6 +126,8 @@ export function createDefaultRegistry(packageRoot: string): OperationRegistry {
     { name: "build.init", cli: ["build", "init"], ownerSpec: "SFDE-10", summary: "按模板初始化可修改构建目标", schemaFile: "build-init-input.schema.json", readOnly: false, idempotent: false, handler: runBuildInit },
     { name: "build.check", cli: ["build", "check"], ownerSpec: "SFDE-10", summary: "检查构建输入与输出约束", schemaFile: "build-check-input.schema.json", readOnly: true, idempotent: true, handler: runBuildCheck },
     { name: "reference.inspect", cli: ["reference", "inspect"], ownerSpec: "SFDE-07", summary: "在专项可信批准下核验单条受控引用的当前版本与限制（仅 ref/purpose，不扩权）", schemaFile: "reference-inspect-input.schema.json", readOnly: true, idempotent: true, handler: runReferenceInspect },
+    { name: "reference.check", cli: ["reference", "check"], ownerSpec: "SFDE-07", summary: "在专项可信批准下整批检查有限目标引用当前是否可定位（references 为 {ref,expectedVersion?} 数组，一项未批整批拒绝，不扩权；只返回定位与版本状态，不返回原始 version）", schemaFile: "reference-check-input.schema.json", readOnly: true, idempotent: true, handler: runReferenceCheck },
+    { name: "reference.verify", cli: ["reference", "verify"], ownerSpec: "SFDE-07", summary: "在专项可信批准下整批比较有限目标引用的当前身份与预期版本（差异 VERSION_CHANGED，未知或空白不报一致，不扩权；只返回版本状态，不返回原始 version）", schemaFile: "reference-verify-input.schema.json", readOnly: true, idempotent: true, handler: runReferenceVerify },
   ];
   for (const def of b02Ops) {
     const { schemaFile, ...rest } = def;

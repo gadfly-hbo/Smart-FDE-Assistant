@@ -10,7 +10,8 @@
 // unapproved denial -> dedicated approval -> v3 -> in-flight/targeted revocation -> new approval -> v4;
 // wrong target/purpose, expiry, no binding, session isolation, wildcard/preset actions, missing original,
 // unknown version, close/restore. NOT proven: real Qoder host, real macOS dialog, real enterprise
-// endpoint, business applicability, reference.check / reference.verify (still declared-only).
+// endpoint, business applicability. reference.check / reference.verify are covered by the B1 file
+// (reference-batch-trusted-loop.test.ts); this file keeps the B03-1C-02-A inspect properties.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -128,6 +129,11 @@ function findRestricted(raw: string): string[] {
   return RESTRICTED.filter((s) => raw.includes(s));
 }
 
+/** B1-FIX: only the tool-generated requestId (allowed echo metadata) is masked, as the exact JSON string literal; see the B1 file. */
+function maskRequestId(raw: string, requestId: unknown): string {
+  return typeof requestId === "string" ? raw.replaceAll(JSON.stringify(requestId), '"<requestId>"') : raw;
+}
+
 function assertDenied(r: { body: any; raw: string }, label: string, code = "SCOPE_DENIED") {
   assert.equal(r.body.status, "blocked", `${label}: blocked`);
   assert.equal(r.body.exitCode, 3, `${label}: exit 3`);
@@ -137,7 +143,7 @@ function assertDenied(r: { body: any; raw: string }, label: string, code = "SCOP
   // The opaque tool-generated requestId is echoed and may contain any short base36 fragment; it carries
   // no business value, so it is masked before the whole-response check (ids must never carry business values).
   assert.equal(typeof r.body.requestId, "string");
-  const masked = r.raw.replace(r.body.requestId, "<requestId>");
+  const masked = maskRequestId(r.raw, r.body.requestId);
   assert.deepEqual(findRestricted(masked), [], `${label}: no restricted value in the whole response (${findRestricted(masked).join(",")})`);
   assert.deepEqual(findRestricted(JSON.stringify({ ...r.body, requestId: "<requestId>" })), [], `${label}: structural check`);
   assert.equal(r.raw.includes(SYNTHETIC_MARK), false, `${label}: no synthetic marker`);
@@ -202,12 +208,12 @@ function temp(t: any, prefix: string): string {
 const approveRef = (server: any, over: Record<string, unknown> = {}) =>
   server.handleControlCommand({ cmd: "approve", referenceTarget: TARGET.entryRef, purpose: TARGET.purpose, projectScope: TARGET.projectScope, enterpriseHint: TARGET.enterpriseRef, ...over });
 
-test("07B-1 默认关闭：tools/list 仍为 12 项，reference_inspect 返回 CAPABILITY_NOT_AVAILABLE，approve --reference 不弹窗，合成替身不随包", async (t) => {
+test("07B-1 默认关闭：tools/list 仍为 12 项，三项 reference_* 返回 CAPABILITY_NOT_AVAILABLE，approve --reference 不弹窗，合成替身不随包", async (t) => {
   const { server, state } = makeServer(t);
   const tools = await listTools(server);
   assert.equal(tools.length, 12, "closed by default: 12 workspace tools only");
   assert.equal(tools.some((x: any) => x.name === "reference_inspect"), false, "reference tool not exposed while closed");
-  assert.equal(MCP_OPERATION_SPECS.length, 13, "13 declared MCP specs (12 workspace + 1 reference)");
+  assert.equal(MCP_OPERATION_SPECS.length, 15, "15 declared MCP specs (12 workspace + 3 reference, B1)");
   assert.equal(buildMcpToolDefinitions(createDefaultRegistry(qoderPkgRoot)).length, 12, "default definition build excludes the reference tool");
   const r = await callTool(server, "reference_inspect", { ref: TARGET.entryRef, purpose: TARGET.purpose }, metaA());
   assertDenied(r, "closed-call", "CAPABILITY_NOT_AVAILABLE");
@@ -216,8 +222,13 @@ test("07B-1 默认关闭：tools/list 仍为 12 项，reference_inspect 返回 C
   assert.equal(ap.approved, false);
   assert.equal(ap.code, "CAPABILITY_NOT_AVAILABLE", "approve --reference while closed is refused before any dialog");
   assert.equal(state.dialogInputs.length, 0);
-  const unknown = await callTool(server, "reference_verify", { references: [] });
-  assert.equal(unknown.body.issues[0].code, "INVALID_INPUT", "check/verify are not MCP tools");
+  // B1: check/verify are declared MCP tools behind the same capability; while it is closed a
+  // well-formed call reports CAPABILITY_NOT_AVAILABLE (not a permission claim), and an empty list
+  // fails the schema first exactly like any other malformed call.
+  assertDenied(await callTool(server, "reference_check", { references: [{ ref: TARGET.entryRef }] }), "closed-check", "CAPABILITY_NOT_AVAILABLE");
+  assertDenied(await callTool(server, "reference_verify", { references: [{ ref: TARGET.entryRef, expectedVersion: "v1" }] }), "closed-verify", "CAPABILITY_NOT_AVAILABLE");
+  assertDenied(await callTool(server, "reference_verify", { references: [] }), "empty-references", "INVALID_INPUT");
+  assert.equal(state.dialogInputs.length, 0, "closed check/verify never auto-prompted");
   // Synthetic material never ships: no tests directory, no synthetic marker in shipped tool code.
   assert.equal(existsSync(join(qoderPkgRoot, "tests")), false, "tests never reach the package");
   for (const f of ["tools/lib/references/inspect-op.mjs", "tools/lib/approval/reference-endpoint.mjs", "tools/lib/mcp/server.mjs", "tools/lib/mcp/tool-adapter.mjs", "tools/lib/approval/context.mjs"]) {
@@ -228,13 +239,15 @@ test("07B-1 默认关闭：tools/list 仍为 12 项，reference_inspect 返回 C
   const reg = createDefaultRegistry(qoderPkgRoot);
   const ops = reg.list();
   assert.equal(ops.length, 32, "32 declared C04 operations");
-  assert.equal(ops.filter((o: any) => o.status === "implemented").length, 30, "30 implemented after 07B");
-  assert.deepEqual(ops.filter((o: any) => o.status !== "implemented").map((o: any) => o.name), ["reference.check", "reference.verify"], "check/verify remain declared-only");
+  assert.equal(ops.filter((o: any) => o.status === "implemented").length, 32, "32 implemented after 07B + B1");
+  assert.deepEqual(ops.filter((o: any) => o.status !== "implemented").map((o: any) => o.name), [], "all 32 C04 operations implemented after B1");
   assert.equal(requiredActionForOperation(reg.getByName("reference.inspect")), "reference.inspect", "dedicated action mapping");
-  assert.equal(requiredActionForOperation(reg.getByName("reference.check")), "read", "check/verify mapping untouched (not implemented)");
+  // B1: each T03 operation maps to its own exact action (never "read", never another reference operation).
+  assert.equal(requiredActionForOperation(reg.getByName("reference.check")), "reference.check", "check maps to its own exact action");
+  assert.equal(requiredActionForOperation(reg.getByName("reference.verify")), "reference.verify", "verify maps to its own exact action");
 });
 
-test("07B-2 开放能力＋专项批准：13 项工具、预设正交、未批准拒绝、批准后取 v3，前后状态无变化", async (t) => {
+test("07B-2 开放能力＋专项批准：15 项工具、预设正交、未批准拒绝、批准后取 v3，前后状态无变化", async (t) => {
   const dir = temp(t, "sfde-07b-ws-");
   const ws = await makeInitializedWs(t, join(dir, "ws"), TARGET.enterpriseRef);
   const ep = makeEndpoint("v3");
@@ -244,9 +257,11 @@ test("07B-2 开放能力＋专项批准：13 项工具、预设正交、未批�
   server.openReferenceCapability(provider);
   assert.equal(server.referenceEndpoints.isOpen(), true);
   const tools = await listTools(server);
-  assert.equal(tools.length, 13, "open: 12 workspace tools + reference_inspect");
+  assert.equal(tools.length, 15, "open: 12 workspace tools + reference_inspect/check/verify (B1)");
   const rtool = tools[12];
   assert.equal(rtool.name, "reference_inspect");
+  assert.equal(tools[13].name, "reference_check");
+  assert.equal(tools[14].name, "reference_verify");
   assert.deepEqual(rtool.inputSchema.required, ["ref", "purpose"], "input is exactly ref/purpose");
   assert.equal(rtool.inputSchema.additionalProperties, false);
   for (const k of ["bindingRef", "enterpriseRef", "actions", "expiresAt", "targetRef", "approvalId", "operationKey", "projectScope"]) {
@@ -423,12 +438,22 @@ test("07B-3 错目标/错用途/时效/无绑定/隔离：拒绝先于访问，�
   assert.equal(p4.issues[0].code, "INVALID_INPUT", "authority fields in input rejected");
   const p5 = JSON.parse(cli({ references: [] }).stdout.replace(/^\uFEFF/, "") || "{}");
   assert.equal(fsSnapshot(cliDir), cliBefore, "plain CLI attempts wrote nothing");
-  const check = spawnSync(process.execPath, [join(qoderPkgRoot, "tools/sfde.mjs"), "reference", "check", "--json", "--input", "-"], { input: JSON.stringify({ contractVersion: 1, requestId: "cli-chk", input: { references: [] } }), encoding: "utf8", cwd: cliDir });
-  assert.equal(JSON.parse(check.stdout).issues[0].code, "CAPABILITY_NOT_AVAILABLE", "reference.check still declared-only");
+  // B1: reference.check / reference.verify are implemented behind the same dedicated approval; a plain
+  // CLI call without trusted binding fails closed exactly like reference.inspect (never a permission claim
+  // for an unimplemented operation — none remains).
+  const check = spawnSync(process.execPath, [join(qoderPkgRoot, "tools/sfde.mjs"), "reference", "check", "--json", "--input", "-"], { input: JSON.stringify({ contractVersion: 1, requestId: "cli-chk", input: { references: [{ ref: TARGET.entryRef }] } }), encoding: "utf8", cwd: cliDir });
+  assert.equal(check.status, 3);
+  assert.equal(JSON.parse(check.stdout).issues[0].code, "SCOPE_DENIED", "implemented reference.check without trusted binding fails closed");
+  assert.equal(JSON.parse(check.stdout).data, null);
+  const verify = spawnSync(process.execPath, [join(qoderPkgRoot, "tools/sfde.mjs"), "reference", "verify", "--json", "--input", "-"], { input: JSON.stringify({ contractVersion: 1, requestId: "cli-ver", input: { references: [{ ref: TARGET.entryRef, expectedVersion: "v3" }] } }), encoding: "utf8", cwd: cliDir });
+  assert.equal(JSON.parse(verify.stdout).issues[0].code, "SCOPE_DENIED", "implemented reference.verify without trusted binding fails closed");
+  const checkBad = spawnSync(process.execPath, [join(qoderPkgRoot, "tools/sfde.mjs"), "reference", "check", "--json", "--input", "-"], { input: JSON.stringify({ contractVersion: 1, requestId: "cli-chk2", input: { references: [] } }), encoding: "utf8", cwd: cliDir });
+  assert.equal(JSON.parse(checkBad.stdout).issues[0].code, "INVALID_INPUT", "empty references refused by the schema");
   void p5;
   const help = spawnSync(process.execPath, [join(qoderPkgRoot, "tools/sfde.mjs"), "--help"], { encoding: "utf8", cwd: cliDir }).stdout;
-  assert.equal(help.includes("已实现(30项)"), true, "help text reflects 30 implemented");
+  assert.equal(help.includes("已实现(32项)"), true, "help text reflects 32 implemented");
   assert.equal(help.includes("reference inspect"), true);
+  assert.equal(help.includes("reference inspect/check/verify"), true, "help text names the three reference operations");
 
   // Handler level through the production C04 path with an in-process broker: wildcard, generic read and
   // workspace actions never grant; exact action without the trusted approval context is denied; the
@@ -459,7 +484,8 @@ test("07B-3 错目标/错用途/时效/无绑定/隔离：拒绝先于访问，�
     [{ approval: { ...approval, host: "codex" } }, /subject_denied/],
     [{ approval: { ...approval, enterpriseRef: OTHER_ENTERPRISE } }, /scope_denied/],
     [{ approval: { ...approval, projectScope: OTHER_PROJECT } }, /scope_denied/],
-    [{ approval: { ...approval, operation: "reference.check" } }, /operation_denied/],
+    // B1: the authoritative field is `operations` (`operation` is its display alias); a check-only approval never grants inspect.
+    [{ approval: { ...approval, operation: "reference.check", operations: ["reference.check"] } }, /operation_denied/],
     [{ approval: { ...approval, expiresAt: Date.now() - 1 } }, /approval_expired/],
   ] as const;
   for (const [over, re] of mismatches) {
@@ -658,7 +684,7 @@ test("07B-5 在途撤权与迟到批准：访问前/交付前重核，撤销不�
 test("07B-6 原件缺失、未知版本、错企业/项目、原端故障：只对已获准目标查询，版本未知显式，拒绝无受限详情", async (t) => {
   const ep = makeEndpoint("v3");
   const provider = new SyntheticProvider(ep);
-  const { server } = makeServer(t);
+  const { server, state } = makeServer(t);
   server.openReferenceCapability(provider);
   const ap = await approveRef(server, { context: SESSION_A });
   assert.equal(ap.approved, true);
@@ -699,7 +725,7 @@ test("07B-6 原件缺失、未知版本、错企业/项目、原端故障：只�
   assert.equal(failed.body.exitCode, 1);
   assert.equal(failed.body.issues[0].code, "ENDPOINT_UNKNOWN");
   assert.equal(failed.body.data, null);
-  assert.deepEqual(findRestricted(failed.raw), [], "endpoint error detail does not leak");
+  assert.deepEqual(findRestricted(maskRequestId(failed.raw, failed.body.requestId)), [], "endpoint error detail does not leak");
 
   // Wrong enterprise / project: an approval for another enterprise pointing at this target is denied
   // after the lookup (ownership differs), without leaking the other enterprise/project.
@@ -709,9 +735,22 @@ test("07B-6 原件缺失、未知版本、错企业/项目、原端故障：只�
   assertDenied(entDenied, "other-enterprise");
   assert.equal(entDenied.body.authorization.referenceApproval, undefined, "denial carries no approval details");
   assert.equal(provider3.lookups.at(-1)?.enterpriseRef, OTHER_ENTERPRISE, "lookup was made for the approved (other) enterprise, then refused on ownership");
+  // B1-FIX R02: the same session may not hold a second enterprise/project scope while the first one is
+  // active: refused before any dialog, the existing approval untouched. Only after the explicit revoke
+  // can the other project be approved (the old enterprise scope is not restored by that revoke).
+  const dialogsBeforeConflict = state.dialogInputs.length;
+  const conflict = await server.handleControlCommand({ cmd: "approve", referenceTarget: TARGET.entryRef, purpose: TARGET.purpose, projectScope: OTHER_PROJECT, enterpriseHint: TARGET.enterpriseRef, context: SESSION_B });
+  assert.equal(conflict.approved, false);
+  assert.equal(conflict.code, "REFERENCE_SCOPE_CONFLICT");
+  assert.deepEqual(conflict.conflictingApprovalIds, [otherEnt.referenceApproval.referenceApprovalId]);
+  assert.equal(state.dialogInputs.length, dialogsBeforeConflict, "no dialog for the conflicting scope");
+  assert.equal(server.store.listActiveReferenceApprovals(SESSION_B).length, 1, "nothing committed, nothing revoked");
+  assert.equal((await server.handleControlCommand({ cmd: "revoke", referenceApprovalId: otherEnt.referenceApproval.referenceApprovalId })).revoked, true);
   const otherProj = await server.handleControlCommand({ cmd: "approve", referenceTarget: TARGET.entryRef, purpose: TARGET.purpose, projectScope: OTHER_PROJECT, enterpriseHint: TARGET.enterpriseRef, context: SESSION_B });
   assert.equal(otherProj.approved, true);
   assertDenied(await callTool(server, "reference_inspect", { ref: TARGET.entryRef, purpose: TARGET.purpose }, metaB()), "other-project");
+  assert.equal((await server.handleControlCommand({ cmd: "revoke", referenceApprovalId: otherProj.referenceApproval.referenceApprovalId })).revoked, true);
+  assert.equal(server.store.listActiveReferenceApprovals(SESSION_B).length, 0, "revoking the new scope restores nothing of the old one");
   // R02: wildcard project scope is refused; it never creates an approval and never reaches the end.
   const lookupsBeforeWild = provider3.lookups.length;
   const wild = await server.handleControlCommand({ cmd: "approve", referenceTarget: TARGET.entryRef, purpose: TARGET.purpose, projectScope: "*", enterpriseHint: TARGET.enterpriseRef, context: SESSION_C });
@@ -843,7 +882,7 @@ test("07B-8 关闭与恢复：关闭后不再开放引用工具、旧批准失�
   // Restore (re-open): old approvals are NOT restored; a new approval re-reads the current version v4.
   ep.setVersion(TARGET.entryRef, "v4");
   server.openReferenceCapability(provider);
-  assert.equal((await listTools(server)).length, 13, "re-opened: reference tool exposed again");
+  assert.equal((await listTools(server)).length, 15, "re-opened: three reference tools exposed again");
   assertDenied(await callTool(server, "reference_inspect", { ref: TARGET.entryRef, purpose: TARGET.purpose }, metaA()), "old-approval-not-restored");
   assert.equal(provider.lookups.length, lookupsAtClose, "no automatic restore, nothing looked up");
   const ap2 = await approveRef(server, { context: SESSION_A });
@@ -853,7 +892,7 @@ test("07B-8 关闭与恢复：关闭后不再开放引用工具、旧批准失�
   assert.equal(v4.body.data.version, "v4", "new approval re-reads the current original-end version");
   assert.equal(v4.body.authorization.referenceApproval.referenceApprovalId, ap2.referenceApproval.referenceApprovalId);
   assert.equal(provider.lookups.length, lookupsAtClose + 1);
-  await twelve("after-restore", 13);
+  await twelve("after-restore", 15);
   assert.equal(server.store.listAllActiveReferenceApprovals().length, 1, "exactly the new approval is active");
   // Invalid providers are refused; the lifecycle is programmatic only.
   assert.throws(() => server.openReferenceCapability({} as any), /INVALID_REFERENCE_PROVIDER/);
@@ -880,7 +919,13 @@ test("07B-9 状态描述一致：S03 现状、能力声明与未实现项分开�
   assert.equal(inspect.status, "implemented");
   assert.equal(inspect.requiresBinding, true);
   assert.equal(inspect.readOnly, true);
-  assert.equal(caps.operations.filter((o: any) => o.status === "not_implemented").map((o: any) => o.operation).sort().join(","), "reference.check,reference.verify");
+  assert.deepEqual(caps.operations.filter((o: any) => o.status === "not_implemented").map((o: any) => o.operation), [], "no C04 operation remains declared-only after B1");
+  for (const name of ["reference.check", "reference.verify"]) {
+    const op = caps.operations.find((o: any) => o.operation === name);
+    assert.equal(op.status, "implemented", `${name} implemented (B1)`);
+    assert.equal(op.requiresBinding, true);
+    assert.equal(op.readOnly, true);
+  }
   const s = new WorkspaceMcpServer({ enableControlSocket: false, packageRoot: qoderPkgRoot, cwd: tmpdir(), dialogRunner: async () => ({ kind: "denied" }) });
   try {
     // Old preset refusals are preserved verbatim: unopened C04 ops and generic dispatchers stay blocked.
@@ -898,7 +943,7 @@ test("07B-9 状态描述一致：S03 现状、能力声明与未实现项分开�
     assert.equal(denied.code, "SESSION_REQUIRED");
     assert.equal(s.store.listAllActiveReferenceApprovals().length, 0);
     assert.equal(s.store.getActiveGrant(s.store.processKey()), null, "no workspace grant appears from a reference flow");
-    assert.equal((await listTools(s)).length, 13);
+    assert.equal((await listTools(s)).length, 15);
   } finally { s.stop(); }
 });
 
@@ -963,7 +1008,7 @@ test("07B-10 控制入口客户端校验（无需实例即可判定）：缺参�
   assert.equal(JSON.parse(multi.text).message.includes("未发送请求"), true);
   const help = await runControl(["--help"]);
   assert.equal(help.code, 0);
-  for (const s of ["approve --reference <ref> --purpose <purpose> --project <项目范围> --enterprise <企业>", "revoke --reference <approvalId或目标ref>", "本会话最长 30 分钟", "revoke --all 覆盖专项", "限单一企业、具体项目", "无可靠会话直接拒绝", "覆盖等待确认、已批准、领取及在途", "多实例须 --pid"]) {
+  for (const s of ["approve --reference <ref> [--reference <ref> ...] [--op inspect|check|verify ...] --purpose <purpose> --project <项目范围> --enterprise <企业>", "revoke --reference <approvalId或目标ref>", "本会话最长 30 分钟", "revoke --all 覆盖专项", "限单一企业、具体项目", "无可靠会话直接拒绝", "覆盖等待确认、已批准、领取及在途", "多实例须 --pid"]) {
     assert.equal(help.text.includes(s), true, `usage documents ${s}`);
   }
   for (const s of ["同会话同目标多项不同用途不撤销，提示按批准 ID 选择", "无运行实例不报告成功（退出码非 0）"]) {

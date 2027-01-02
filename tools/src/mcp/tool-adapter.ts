@@ -1,4 +1,4 @@
-import { HostBindingBroker, REFERENCE_INSPECT_ACTION, requiredActionForOperation } from "../core/binding.ts";
+import { HostBindingBroker, REFERENCE_CHECK_ACTION, REFERENCE_INSPECT_ACTION, REFERENCE_VERIFY_ACTION, requiredActionForOperation, type ReferenceOperation } from "../core/binding.ts";
 import { runCliRequest } from "../core/contract.ts";
 import { validateSchema } from "../core/json-schema.ts";
 import { existsSync, lstatSync } from "node:fs";
@@ -7,14 +7,17 @@ import { runWithCommitBoundary } from "../workspace/store.ts";
 import { identityBindingMatches, readIdentityBinding } from "../approval/native-dialog.ts";
 import {
   GRANT_PRESET_SPECS,
+  REFERENCE_CHECK_OPERATION,
   REFERENCE_INSPECT_OPERATION,
+  REFERENCE_VERIFY_OPERATION,
   type ApprovalContextStore,
   type ContextGrant,
   type ReferenceApproval,
 } from "../approval/context.ts";
 import { ReferenceEndpointRegistry } from "../approval/reference-endpoint.ts";
+import { parseReferenceBatch } from "../references/batch-op.ts";
 
-export type McpOperationCategory = "inspect" | "history_read" | "daily_write" | "one_time_init" | "reference_inspect";
+export type McpOperationCategory = "inspect" | "history_read" | "daily_write" | "one_time_init" | "reference_inspect" | "reference_check" | "reference_verify";
 
 export interface McpOperationSpec {
   mcpName: string;
@@ -192,11 +195,39 @@ export const MCP_OPERATION_SPECS: readonly McpOperationSpec[] = [
     mcpName: "reference_inspect",
     title: "核验一条受控引用（专项单独批准）",
     description:
-      "在用户本机单独批准的 reference.inspect 专项授权下，核验一条受控引用当前的维护方、版本与限制（仅返回 entryRef、owner、version、limitations；版本未知明确标出）。输入仅 ref 与 purpose；主体、企业、项目、原端、目标、操作、用途与期限全部由可信侧批准确定，参数不携带也不能自授任何权限字段。该批准与工作空间四类预设正交：仅检查、历史查阅、日常写入、一次性初始化以及通用 read 或通配动作都不包含它。专项批准限单一企业、具体项目（不支持 * 全部项目）和明确用途，且必须绑定可靠会话；无可靠会话、未批准、错目标、错用途、过期或范围无效时在访问前拒绝（SCOPE_DENIED，零查询）。撤销（含在途撤权）后未开始的调用在访问前拒绝、零查询；已进入原端的在途调用可能已查询，但结果不予交付。只有已获准目标确实缺失才报 REFERENCE_MISSING。运行时没有可信受控原端时能力关闭，本工具不开放（CAPABILITY_NOT_AVAILABLE）。不产生任何业务写入；批准最长本会话 30 分钟，不跨会话继承。",
+      "在用户本机单独批准的 reference.inspect 专项授权下，核验一条受控引用当前的维护方、版本与限制（仅返回 entryRef、owner、version、limitations；版本未知明确标出；三项引用操作中只有本操作返回原始 version）。输入仅 ref 与 purpose；主体、企业、项目、原端、目标、操作、用途与期限全部由可信侧批准确定，参数不携带也不能自授任何权限字段。该批准与工作空间四类预设正交：仅检查、历史查阅、日常写入、一次性初始化以及通用 read 或通配动作都不包含它。专项批准限单一企业、具体项目（不支持 * 全部项目）和明确用途，且必须绑定可靠会话；同一会话同一时间只保留一个企业/项目范围，切换范围须先撤销既有专项批准（撤销后旧批准、在途调用与等待确认均失效，不自动恢复）。无可靠会话、未批准、错目标、错用途、过期或范围无效时在访问前拒绝（SCOPE_DENIED，零查询）。撤销（含在途撤权）后未开始的调用在访问前拒绝、零查询；已进入原端的在途调用可能已查询，但结果不予交付。每次调用的宿主绑定最长 60 秒，批准不延长它：绑定、批准、能力代次或执行状态在查询前、返回后、交付前任一失效即停止、不查后续项、不交付。只有已获准目标确实缺失才报 REFERENCE_MISSING。运行时没有可信受控原端时能力关闭，本工具不开放（CAPABILITY_NOT_AVAILABLE）。不产生任何业务写入；批准最长本会话 30 分钟，不跨会话继承。",
     c04Operation: REFERENCE_INSPECT_OPERATION,
     cli: ["reference", "inspect"],
     category: "reference_inspect",
     requiredAction: REFERENCE_INSPECT_ACTION,
+    supportsSessionGrant: false,
+    perTimeApproval: true,
+    takesProjectScope: false,
+    defaultPresetHint: "reference",
+  },
+  {
+    mcpName: "reference_check",
+    title: "整批检查受控引用是否可定位（专项单独批准）",
+    description:
+      "在用户本机单独批准的 reference.check 专项授权下，整批检查有限条受控引用当前在原端是否可定位（每项仅返回 ref、locationState、versionState、limitations，另返回总 limitations 与必要问题码；不返回原始 version，原值只有 reference.inspect 有权取得）。输入仅 references:[{ref, expectedVersion?}] 与可选 purpose；主体、企业、项目、原端、操作子集、目标集合与期限全部由可信侧批准确定，参数不携带也不能自授任何权限字段。整批先核权：有一条目标不在同一专项批准内即整批 SCOPE_DENIED、零查询、不透露已批准数量；批准须显式包含 reference.check（只含 reference.inspect 或 reference.verify 的批准不含本操作，三者互不包含、不拼接）；同一会话只保留一个企业/项目范围，不自动选取其他范围的批准。显式空白 expectedVersion 为 INVALID_INPUT 整批零查询。只有获准目标确实缺失或失效才报 REFERENCE_MISSING；未提供 expectedVersion 的项 versionState 为 unknown，不报 matched；提供时允许比较，不同为 changed 并报 VERSION_CHANGED 且不得 ok；原端版本空白按未知。全部定位为 ok/0，部分定位 partial/2，全部缺失或全部变化 blocked/3，原端不可达且无可用结果 failed/1。撤销（含在途撤权）后未开始的调用在访问前拒绝、零查询；批量执行中绑定（最长 60 秒，批准不延长）、批准、能力代次或执行状态失效则停止后续项、丢弃迟到结果且不交付任何结果。运行时没有可信受控原端时能力关闭，本工具不开放。不产生任何业务写入；批准最长本会话 30 分钟，不跨会话继承；不推断业务等价性。",
+    c04Operation: REFERENCE_CHECK_OPERATION,
+    cli: ["reference", "check"],
+    category: "reference_check",
+    requiredAction: REFERENCE_CHECK_ACTION,
+    supportsSessionGrant: false,
+    perTimeApproval: true,
+    takesProjectScope: false,
+    defaultPresetHint: "reference",
+  },
+  {
+    mcpName: "reference_verify",
+    title: "整批核验受控引用版本是否变化（专项单独批准）",
+    description:
+      "在用户本机单独批准的 reference.verify 专项授权下，整批比较有限条受控引用在原端的当前身份与预期版本（每项仅返回 ref、locationState、versionState、limitations，另返回总 limitations 与必要问题码；不返回原始 version，原值只有 reference.inspect 有权取得）。输入仅 references:[{ref, expectedVersion?}] 与可选 purpose；主体、企业、项目、原端、操作子集、目标集合与期限全部由可信侧批准确定，参数不携带也不能自授任何权限字段。整批先核权：有一条目标不在同一专项批准内即整批 SCOPE_DENIED、零查询、不透露已批准数量；批准须显式包含 reference.verify（只含 reference.inspect 或 reference.check 的批准不含本操作，三者互不包含、不拼接）；同一会话只保留一个企业/项目范围，不自动选取其他范围的批准。显式空白 expectedVersion 为 INVALID_INPUT 整批零查询。版本与预期不同为 changed 并报 VERSION_CHANGED；版本未知（null 或空白）或未给 expectedVersion 为 unknown，绝不报 matched；原端返回的身份与获准对象不一致时不认作同一对象。全部一致为 ok/0，部分一致 partial/2，全部变化或无有效证据 blocked/3，原端不可达且无可用结果 failed/1。撤销（含在途撤权）后未开始的调用在访问前拒绝、零查询；批量执行中绑定（最长 60 秒，批准不延长）、批准、能力代次或执行状态失效则停止后续项、丢弃迟到结果且不交付任何结果。运行时没有可信受控原端时能力关闭，本工具不开放。不产生任何业务写入；批准最长本会话 30 分钟，不跨会话继承；不推断业务等价性。",
+    c04Operation: REFERENCE_VERIFY_OPERATION,
+    cli: ["reference", "verify"],
+    category: "reference_verify",
+    requiredAction: REFERENCE_VERIFY_ACTION,
     supportsSessionGrant: false,
     perTimeApproval: true,
     takesProjectScope: false,
@@ -210,8 +241,13 @@ export function findMcpOperationSpec(mcpName: unknown): McpOperationSpec | undef
   return typeof mcpName === "string" ? SPEC_BY_NAME.get(mcpName) : undefined;
 }
 
-/** Tool names that exist only while the controlled reference capability is open (SFDE-07). */
-export const REFERENCE_CAPABILITY_TOOLS: ReadonlySet<string> = new Set(["reference_inspect"]);
+/** Tool names that exist only while the controlled reference capability is open (SFDE-07): the three T03 operations. */
+export const REFERENCE_CAPABILITY_TOOLS: ReadonlySet<string> = new Set(["reference_inspect", "reference_check", "reference_verify"]);
+
+/** The dedicated reference path (orthogonal approval; never consults workspace grants or presets). */
+export function isReferenceCategory(category: McpOperationCategory): boolean {
+  return category === "reference_inspect" || category === "reference_check" || category === "reference_verify";
+}
 
 function deepClone<T>(v: T): T {
   return JSON.parse(JSON.stringify(v)) as T;
@@ -267,7 +303,7 @@ export function buildMcpToolDefinitions(registry: any, opts: { includeReference?
         },
       };
     }
-    const readOnly = spec.category === "inspect" || spec.category === "history_read" || spec.category === "reference_inspect";
+    const readOnly = spec.category === "inspect" || spec.category === "history_read" || isReferenceCategory(spec.category);
     return {
       name: spec.mcpName,
       title: spec.title,
@@ -477,30 +513,35 @@ async function runOneC04(opts: {
 }
 
 /**
- * SFDE-07 (B03-1C-02-A): the reference_inspect MCP path. It never consults workspace grants or presets.
- * Order: capability open -> dedicated approval of THIS context naming exactly this target and purpose
- * (no cross-session fallback) -> atomic claim -> validity before access -> C04 reference.inspect with
- * an exact-action binding and the approval in the trusted host context -> validity re-checked before
- * delivery; a result that outlives its approval is discarded. A reliable session is mandatory (R02):
- * a process-key context is refused before lookup and no process-key approval can be claimed.
+ * SFDE-07 (B03-1C-02-A / B1): the MCP path of the three reference tools (inspect, check, verify). It
+ * never consults workspace grants or presets.
+ * Order: capability open -> reliable session -> ONE dedicated approval of THIS context that covers the
+ * WHOLE request (operation + every target; purpose must be named or unambiguous; no cross-session
+ * fallback, no stitching of approvals) -> atomic claim -> validity before access -> C04 operation
+ * with an exact-action binding (60 s, never extended by the approval) and the approval in the trusted
+ * host context -> validity re-checked before delivery; a result that outlives its call binding or
+ * approval is discarded, and a batch stops at the item it was reading when revoked. Denials never
+ * echo the approval, its targets or their count.
  */
-export async function runAuthorizedReferenceInspect(opts: {
+export async function runAuthorizedReferenceOperation(opts: {
   contextKey: string;
   store: ApprovalContextStore;
   registry: any;
   packageRoot: string;
   endpoints: ReferenceEndpointRegistry;
   args: Record<string, unknown>;
+  spec: McpOperationSpec;
 }): Promise<McpTextToolResult> {
-  const { contextKey, store, endpoints } = opts;
-  const operation = REFERENCE_INSPECT_OPERATION;
+  const { contextKey, store, endpoints, spec, args } = opts;
+  const operation = spec.c04Operation as ReferenceOperation;
+  const action = spec.requiredAction;
   const denied = (message: string) =>
     wrapMcpEnvelope(blockedEnvelope("SCOPE_DENIED", message, operation), 3, true, operation, null);
 
   const capability = endpoints.current;
   if (!capability) {
     return wrapMcpEnvelope(
-      blockedEnvelope("CAPABILITY_NOT_AVAILABLE", "受控引用核验能力当前未开放：运行时没有可信受控原端，reference_inspect 未开放且未查询任何资源；既有工作空间授权与数据不受影响。", operation),
+      blockedEnvelope("CAPABILITY_NOT_AVAILABLE", `受控引用核验能力当前未开放：运行时没有可信受控原端，${spec.mcpName} 未开放且未查询任何资源；既有工作空间授权与数据不受影响。`, operation),
       3,
       true,
       operation,
@@ -513,15 +554,29 @@ export async function runAuthorizedReferenceInspect(opts: {
     );
   }
 
-  const ref = opts.args.ref;
-  const purpose = opts.args.purpose;
-  const approval: ReferenceApproval | null =
-    typeof ref === "string" && typeof purpose === "string" ? store.findActiveReferenceApproval(contextKey, ref, purpose) : null;
-  if (!approval) {
+  // Request shape (already validated against the tool schema). Nothing here is authority.
+  const isInspect = spec.category === "reference_inspect";
+  const refs: string[] = isInspect ? [args.ref as string] : (args.references as Array<{ ref: string }>).map((r) => r.ref);
+  const purpose: string | undefined = isInspect ? (args.purpose as string) : typeof args.purpose === "string" ? args.purpose : undefined;
+
+  // ONE approval must cover the whole request; approvals are never combined.
+  const selection = store.findActiveReferenceApprovalsCovering(contextKey, operation, refs, purpose);
+  if (selection.kind === "none") {
     return denied(
-      "当前会话没有覆盖该目标引用与用途的 reference.inspect 专项批准，未查询原端。请用户在本机运行 mcp-control approve --reference <ref> --purpose <purpose> --project <具体项目> --enterprise <企业> 并在原生确认框亲自核对；专项批准限单一企业、具体项目且须绑定可靠会话，工作空间预设、通用 read 与通配动作均不包含该批准。",
+      isInspect
+        ? "当前会话没有覆盖该目标引用与用途的 reference.inspect 专项批准，未查询原端。请用户在本机运行 mcp-control approve --reference <ref> --purpose <purpose> --project <具体项目> --enterprise <企业> 并在原生确认框亲自核对；专项批准限单一企业、具体项目且须绑定可靠会话，工作空间预设、通用 read 与通配动作均不包含该批准。"
+        : `当前会话没有一项同时覆盖本次全部目标、用途与 ${operation} 的引用专项批准，已整批拒绝且未查询原端（不透露已批准目标或数量）。请用户在本机运行 mcp-control approve --reference <ref> [--reference <ref> ...] --op ${operation.slice("reference.".length)} --purpose <purpose> --project <具体项目> --enterprise <企业> 并在原生确认框亲自核对整批范围；单项批准、其他操作（inspect/check/verify 互不包含）、工作空间预设与通配动作均不能拼接或代替。`,
     );
   }
+  if (selection.kind === "ambiguous") {
+    return denied("当前会话有多项用途不同的引用专项批准同时覆盖本次请求，用途无法唯一确定，已拒绝且未查询原端；请在参数中指定 purpose 以选择其中一项，不会自动选取或合并。");
+  }
+  // B1-FIX R02: one session holds ONE enterprise/project reference scope. Selection never switches
+  // to another scope automatically; a context that somehow holds several is refused before any claim.
+  if (selection.kind === "scope_conflict") {
+    return denied("当前会话存在多个企业/项目范围的引用专项批准，无法唯一确定本次核验范围，已拒绝且未查询原端；请先撤销既有专项批准后重新批准，不会自动选取。");
+  }
+  const approval: ReferenceApproval = selection.approval;
   if (!approval.sessionBound || approval.projectScope === "*" || approval.enterpriseRef === "*" || !approval.projectScope || !approval.enterpriseRef) {
     return denied("该专项批准不是可靠会话下的单企业、具体项目批准，已拒绝核验（未查询原端）。");
   }
@@ -532,41 +587,53 @@ export async function runAuthorizedReferenceInspect(opts: {
   const claim = store.claimReferenceApproval(approval.referenceApprovalId);
   if (!claim) return denied("该专项批准已失效、已消费或已撤销，未查询原端。");
   const broker = new HostBindingBroker({ hostKind: "qoder" });
+  // B1-FIX R01: the binding of THIS call lives at most 60 s and is never extended by the approval.
+  const bindingExpiresAt = Math.min(approval.expiresAt, Date.now() + 60_000);
   const bindingRef = broker.addBinding({
     host: "qoder",
     sessionId: contextKey,
     projectScope: approval.projectScope,
     allowedRoots: [],
-    actions: [REFERENCE_INSPECT_ACTION],
-    expiresAt: Math.min(approval.expiresAt, Date.now() + 60_000),
+    actions: [action],
+    expiresAt: bindingExpiresAt,
     enterpriseRef: approval.enterpriseRef,
   });
   const stillCurrent = (): boolean => {
     const cur = endpoints.current;
-    return store.isReferenceExecutionValid(claim.executionId)
+    return bindingExpiresAt > Date.now()
+      && store.isReferenceExecutionValid(claim.executionId)
       && Boolean(cur && cur.generation === capability.generation && cur.provider === capability.provider);
   };
   try {
     // Validity immediately before entering C04 execution.
     if (!stillCurrent()) {
-      return denied("访问前专项批准已失效、撤销或过期，或受控原端能力已变化，本次未查询原端。");
+      return denied("访问前本次调用绑定或专项批准已失效、撤销或过期，或受控原端能力已变化，本次未查询原端。");
     }
+    const input = isInspect ? { ref: args.ref, purpose: args.purpose } : { references: args.references, ...(purpose !== undefined ? { purpose } : {}) };
     const out = await runCliRequest({
       registry: opts.registry,
-      argv: ["reference", "inspect"],
+      argv: spec.cli,
       rawInput: JSON.stringify({
         contractVersion: 1,
-        requestId: `mcp-reference-inspect-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        requestId: `mcp-${operation.replace(".", "-")}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         bindingRef,
-        input: { ref, purpose },
+        input,
       }),
       packageRoot: opts.packageRoot,
       bindingResolver: broker.createOperationResolver(requiredActionForOperation),
-      hostContext: { reference: { approval: claim.token, provider: capability.provider, capabilityGeneration: capability.generation, endpoints } },
+      hostContext: {
+        reference: {
+          approval: claim.token,
+          provider: capability.provider,
+          capabilityGeneration: capability.generation,
+          endpoints,
+          isExecutionValid: () => store.isReferenceExecutionValid(claim.executionId),
+        },
+      },
     });
     // Validity re-checked before delivery: in-flight revocation, expiry or capability change discards the result.
     if (!stillCurrent()) {
-      return denied("核验期间专项批准已失效、撤销或过期，或受控原端能力已变化，本次结果不予交付，需重新批准后再核验。");
+      return denied("核验期间本次调用绑定或专项批准已失效、撤销或过期，或受控原端能力已变化，本次结果不予交付，需重新批准后再核验。");
     }
     const isOk = out.response.status === "ok";
     const firstCode = Array.isArray(out.response.issues) && out.response.issues[0] ? String((out.response.issues[0] as { code?: string }).code ?? "") : "";
@@ -574,6 +641,8 @@ export async function runAuthorizedReferenceInspect(opts: {
     const approvalAuth = firstCode === "SCOPE_DENIED" ? {} : {
       referenceApproval: {
         referenceApprovalId: approval.referenceApprovalId,
+        operations: [...approval.operations],
+        targetRefs: [...approval.targetRefs],
         targetRef: approval.targetRef,
         purpose: approval.purpose,
         enterpriseRef: approval.enterpriseRef,
@@ -589,10 +658,10 @@ export async function runAuthorizedReferenceInspect(opts: {
       out.exitCode,
       !isOk,
       operation,
-      REFERENCE_INSPECT_ACTION,
+      action,
       {
         ...approvalAuth,
-        requiredAction: REFERENCE_INSPECT_ACTION,
+        requiredAction: action,
         c04Operation: operation,
       },
     );
@@ -831,16 +900,23 @@ export async function runAuthorizedMcpOperation(opts: {
     const summary = schemaRes.errors.slice(0, 5).map((e) => `${e.path}(${e.keyword})`).join(", ");
     return wrapMcpEnvelope(blockedEnvelope("INVALID_INPUT", `参数不符合工具 Schema：${summary}`, spec.c04Operation), 3, true, spec.c04Operation, null);
   }
+  // B1: shape rules the schema cannot express (duplicated ref = ambiguous request) are refused as
+  // plain input, before any approval is looked up or claimed.
+  if (spec.category === "reference_check" || spec.category === "reference_verify") {
+    const shape = parseReferenceBatch(args, spec.c04Operation);
+    if (!shape.ok) return wrapMcpEnvelope(blockedEnvelope("INVALID_INPUT", shape.result.issues[0]?.message ?? "references 形状无效", spec.c04Operation), 3, true, spec.c04Operation, null);
+  }
 
   // SFDE-07: the dedicated reference path never consults workspace grants or presets (orthogonal approval).
-  if (spec.category === "reference_inspect") {
-    return runAuthorizedReferenceInspect({
+  if (isReferenceCategory(spec.category)) {
+    return runAuthorizedReferenceOperation({
       contextKey,
       store,
       registry: opts.registry,
       packageRoot: opts.packageRoot,
       endpoints: opts.referenceEndpoints ?? new ReferenceEndpointRegistry(),
       args,
+      spec,
     });
   }
 
