@@ -56,11 +56,11 @@ export const PRACTICE_SOURCES = [
     distName: "sfde-b03-practice-v1.md",
   },
   {
-    // B03-1C-01 (07A): R02 practice synthesis, independently revised; linked to R04 via topics only.
+    // B03-1C-01 (07A) / B03-1C-02-B2(+FIX): R02 practice synthesis, independently revised; linked to R04 via topics only.
     sourceId: "sfde-b03-r02-v1",
     kind: "practice-synthesis",
     title: "SFDE B03 实践归纳 R02：从旧成果找到真正可用的能力",
-    revision: "B03-R02-2027.01",
+    revision: "B03-R02-2027.03",
     repoRel: "references/practice/r02-reference-discovery.md",
     refsRel: "practice/r02-reference-discovery.md",
     distName: "sfde-b03-r02-v1.md",

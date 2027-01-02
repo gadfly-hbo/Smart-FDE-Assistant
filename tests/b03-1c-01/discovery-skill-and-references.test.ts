@@ -26,7 +26,9 @@ import { ensureMinimalPackage } from "./ensure-package.ts";
 const pkgRoot = ensureMinimalPackage();
 const refsRoot = join(pkgRoot, "references");
 const R02_SOURCE = "sfde-b03-r02-v1";
-const R02_REVISION = "B03-R02-2027.01";
+const R02_REVISION = "B03-R02-2027.03";
+/** A revision that never exists: drift mutations must differ from the declared one (asserted below). */
+const R02_DRIFT_REVISION = "B03-R02-2099.99";
 const R02_TOPIC = "topic-r02-discovery";
 const R02_FRAGMENT = "frag-r02-same-name-built-in-sample";
 const R04_PRACTICE_SOURCE = "sfde-b03-practice-v1";
@@ -91,10 +93,44 @@ test("07A S03 sfde-discovery 通过 Skills 编写规范：名称唯一、十章�
   assert.equal(s03.includes("撤权（含在途）一律 `SCOPE_DENIED` 且不查询原端"), false, "S03 distinguishes pre-access denial from in-flight revocation");
   assert.equal(/\/Users\//.test(s03), false, "no author paths in S03");
   assert.equal(/步骤\s*1[\s\S]*步骤\s*10/.test(s03), false, "no fixed ten-step workflow in S03");
-  // S03 must state the current state honestly: check/verify are declared, not implemented (inspect is
-  // implemented since B03-1C-02-A behind a dedicated approval; see tests/b03-1c-02).
-  assert.ok(s03.includes("声明未实现"), "S03 says reference ops are declared but not implemented in this batch");
-  assert.ok(s03.includes("reference_inspect") && s03.includes("CAPABILITY_NOT_AVAILABLE"), "S03 documents the implemented-but-closed inspect path");
+  // B2: S03 must state the B1 state honestly. These are STATIC documentation-consistency checks
+  // against the product facts proven in tests/b03-1c-02 (registry, MCP switch, approval scope,
+  // return limits); they are not evidence of Skill behaviour (L2/L3 stay NOT_PROVED).
+  for (const required of [
+    "没有声明未实现的引用操作",
+    "reference_inspect",
+    "reference_check",
+    "reference_verify",
+    "reference.inspect",
+    "reference.check",
+    "reference.verify",
+    "32 项",
+    "12 项",
+    "15 项",
+    "32 项已实现不等于均可用",
+    "不自动包含引用操作",
+    "只有 `reference.inspect` 返回原始版本",
+    "check/verify 都不返回原始 version",
+    "REFERENCE_SCOPE_CONFLICT",
+    "REFERENCE_APPROVAL_AMBIGUOUS",
+    "REFERENCE_APPROVAL_NOT_FOUND",
+    "NO_RUNNING_INSTANCE",
+    "VERSION_CHANGED",
+    "REFERENCE_MISSING",
+    "30 分钟",
+    "60 秒",
+    "不跨会话",
+    "不推断业务等价性",
+    "工具事实不能替代业务适用、计算等价或产品采用证明",
+    "不声称真实宿主或企业原端已接通",
+    "尚未作为 Skill 交付",
+    "有权且有留存需求才交 S10",
+  ]) {
+    assert.ok(s03.includes(required), `S03 documents ${required}`);
+  }
+  for (const stale of ["仍为声明未实现", "仍声明未实现", "CAPABILITY_NOT_AVAILABLE（退出码 3），MCP 未开放", "唯一目标", "reference_inspect`（输入仅 `ref`、`purpose`）开放"]) {
+    assert.equal(s03.includes(stale), false, `S03 drops the 07A-era statement: ${stale}`);
+  }
   // Old skills are untouched and still valid alongside the new one.
   const all = validateSkillsInPaths(
     ["sfde/SKILL.md", "sfde-requirements/SKILL.md", "sfde-workspace/SKILL.md", "sfde-discovery/SKILL.md"].map((f) => join(pkgRoot, "skills", f)),
@@ -308,7 +344,8 @@ test("07A 失效与恢复：R02 修订漂移、内容漂移、片段断链、合
   const manifestPath = join(stale, "references/sources/manifest.json");
   const originalManifest = readFileSync(manifestPath, "utf8");
   const manifest = JSON.parse(originalManifest);
-  manifest.sources.find((s: any) => s.sourceId === R02_SOURCE).revision = "B03-R02-2027.02";
+  assert.notEqual(R02_DRIFT_REVISION, R02_REVISION, "drift value differs from the declared revision (keeps this test meaningful)");
+  manifest.sources.find((s: any) => s.sourceId === R02_SOURCE).revision = R02_DRIFT_REVISION;
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
   const staleRes = validateReferences({ packageRoot: stale });
   assert.equal(staleRes.ok, false, "R02 revision drift blocks");

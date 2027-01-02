@@ -1727,11 +1727,18 @@
         "没找到是不是没有",
         "没找到",
         "找不到入口",
-        "企业没有这项能力"
+        "企业没有这项能力",
+        "批量核验引用",
+        "引用部分有效",
+        "引用版本变了",
+        "批准范围冲突",
+        "按批准ID撤销",
+        "三操作怎么选",
+        "引用操作怎么选"
       ],
       "primarySource": {
         "sourceId": "sfde-b03-r02-v1",
-        "revision": "B03-R02-2027.01",
+        "revision": "B03-R02-2027.03",
         "file": "sources/sfde-b03-r02-v1.md",
         "anchor": "r02-trace-back-from-result",
         "title": "从旧成果反查维护方与改名入口"
@@ -1739,56 +1746,63 @@
       "sections": [
         {
           "sourceId": "sfde-b03-r02-v1",
-          "revision": "B03-R02-2027.01",
+          "revision": "B03-R02-2027.03",
           "file": "sources/sfde-b03-r02-v1.md",
           "anchor": "r02-three-layers",
           "title": "三层材料与各自的证明范围"
         },
         {
           "sourceId": "sfde-b03-r02-v1",
-          "revision": "B03-R02-2027.01",
+          "revision": "B03-R02-2027.03",
           "file": "sources/sfde-b03-r02-v1.md",
           "anchor": "r02-trace-back-from-result",
           "title": "从旧成果反查维护方与改名入口"
         },
         {
           "sourceId": "sfde-b03-r02-v1",
-          "revision": "B03-R02-2027.01",
+          "revision": "B03-R02-2027.03",
           "file": "sources/sfde-b03-r02-v1.md",
           "anchor": "r02-same-name-built-in-sample",
           "title": "同名能力：只加载内置例的反例"
         },
         {
           "sourceId": "sfde-b03-r02-v1",
-          "revision": "B03-R02-2027.01",
+          "revision": "B03-R02-2027.03",
           "file": "sources/sfde-b03-r02-v1.md",
           "anchor": "r02-status-separation",
           "title": "状态分开：未查、未查到、无权、失效、失败、版本未知"
         },
         {
           "sourceId": "sfde-b03-r02-v1",
-          "revision": "B03-R02-2027.01",
+          "revision": "B03-R02-2027.03",
           "file": "sources/sfde-b03-r02-v1.md",
           "anchor": "r02-reference-verification-order",
           "title": "核验顺序与证明范围"
         },
         {
           "sourceId": "sfde-b03-r02-v1",
-          "revision": "B03-R02-2027.01",
+          "revision": "B03-R02-2027.03",
+          "file": "sources/sfde-b03-r02-v1.md",
+          "anchor": "r02-operation-selection",
+          "title": "三操作怎么选与返回边界：inspect、check、verify 与批量、授权、撤销"
+        },
+        {
+          "sourceId": "sfde-b03-r02-v1",
+          "revision": "B03-R02-2027.03",
           "file": "sources/sfde-b03-r02-v1.md",
           "anchor": "r02-two-recovery-paths",
           "title": "两条找回路径：普通获准资料调查与历史 Resource 指定修订找回"
         },
         {
           "sourceId": "sfde-b03-r02-v1",
-          "revision": "B03-R02-2027.01",
+          "revision": "B03-R02-2027.03",
           "file": "sources/sfde-b03-r02-v1.md",
           "anchor": "r02-c07-handoff",
           "title": "C07 候选交接例"
         },
         {
           "sourceId": "sfde-b03-r02-v1",
-          "revision": "B03-R02-2027.01",
+          "revision": "B03-R02-2027.03",
           "file": "sources/sfde-b03-r02-v1.md",
           "anchor": "r02-partial-and-stop",
           "title": "部分交付与停止位置"
@@ -1818,13 +1832,17 @@
       "fragmentIds": [
         "frag-r02-same-name-built-in-sample"
       ],
-      "applicability": "先认材料层：普通材料、获准查询的历史记录、当前受控原端各自只能证明一层，可读文件不代表可调专用操作，历史记录不替代本次核验。从旧报告的业务别名、字段、实际参数与测试例反查入口与维护方；入口改名要核身份，内容相似不合并。同名只加载内置例时只写发现候选，用应被拒绝的隔离输入核实际加载，真正进入产品结果才写已用。分清未查、未查到、无权、失效、失败与版本未知，权限拒绝优先且不泄露位置。受控引用按未批准→获准查版本→撤回拒绝→新批准重验的顺序核，三项引用操作本批仍未实现；候选不记成已用，已登记仍需重验。",
+      "applicability": "先认材料层：普通材料、获准查询的历史记录、当前受控原端各自只能证明一层，可读文件不代表可调专用操作，历史记录不替代本次核验。从旧报告的业务别名、字段、实际参数与测试例反查入口与维护方；入口改名要核身份，内容相似不合并。同名只加载内置例时只写发现候选，用应被拒绝的隔离输入核实际加载，真正进入产品结果才写已用。分清未查、未查到、无权、失效、失败与版本未知，权限拒绝优先且不泄露位置，版本变化与入口失效、业务不等价分开。受控引用按未批准→获准→撤回拒绝→新批准重验的顺序核；三项引用操作已实现，能力关闭 12 项且调用为 CAPABILITY_NOT_AVAILABLE（缺能力），开放 15 项且合法请求缺批准为 SCOPE_DENIED（缺权），32 项已实现不等于均可用；每次调用由一份仍有效的专项批准完整覆盖，范围内可复用、不拼权、不逐次弹窗；只有 inspect 返回原始版本，check/verify 只给状态与限制，check 的缺预期未比较与原端版本未知分开；批量可用项按操作计（check 可定位且未变化，verify 仅 matched），changed＋matched 为 partial；稳定引用贯穿记录、原端与查询，矛盾即停；工具事实不替代业务适用与等价证明；候选不记成已用，交接例为历史已登记、本次未新增、尚未采用，已登记仍需重验。",
       "counterexamples": [
         "按工具名称断定可用，或把内容相似的同名能力合并",
         "文档说有校验工具、本次只加载内置样例，却报告规则可用",
         "把没找到写成企业没有，或把无权写成无匹配并泄露位置",
         "把历史记录或指定修订当作本次原端仍有效的证据，把候选记成已用",
-        "普通 CLI 自带 bindingRef 或企业、动作、时效字段自授"
+        "把 check 的 located 当成版本一致，把 verify 的 changed 当成业务不等价，或拼两份批准凑一批",
+        "普通 CLI 自带 bindingRef 或企业、动作、时效字段自授；按目标撤销遇歧义却声称已撤销；关闭重开后以为旧批准复活",
+        "能力关闭时把缺能力写成无权，或开放后把缺批准写成缺能力；同一范围内每次调用都重新申请批准，或拼两份批准凑一批",
+        "把 check 的缺预期未比较与原端版本未知合并，把 changed＋matched 写成 ok，或把版本变化写成入口失效、业务不等价",
+        "记录、原端回答与实际查询对象的引用不一致却拿常量继续判同；把拒绝或撤权后未交付的结果写成核验事实，或没有留存需要、没有 S10 写权限就登记"
       ],
       "teachingScope": "mixed",
       "externalAuthorityRequired": false,

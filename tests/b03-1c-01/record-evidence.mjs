@@ -39,13 +39,17 @@ cpSync(pkg, damaged, { recursive: true });
 const manifestPath = join(damaged, "references/sources/manifest.json");
 const cleanManifest = readFileSync(manifestPath, "utf8");
 const mutated = JSON.parse(cleanManifest);
-mutated.sources.find((s) => s.sourceId === "sfde-b03-r02-v1").revision = "B03-R02-2027.02";
+// B2-FIX: the declared R02 revision is B03-R02-2027.03; drift to a revision that never exists.
+const R02_DECLARED = "B03-R02-2027.03";
+const R02_DRIFT = "B03-R02-2099.99";
+if (mutated.sources.find((s) => s.sourceId === "sfde-b03-r02-v1").revision !== R02_DECLARED) throw new Error("R02 declared revision changed; update the drift value");
+mutated.sources.find((s) => s.sourceId === "sfde-b03-r02-v1").revision = R02_DRIFT;
 writeFileSync(manifestPath, JSON.stringify(mutated, null, 2));
 const failed = checkPackage(damaged, { repoRoot });
 writeFileSync(manifestPath, cleanManifest);
 const recovered = checkPackage(damaged, { repoRoot });
 const failureRecovery = {
-  damage: "copied package: sources/manifest.json R02 revision B03-R02-2027.01 -> B03-R02-2027.02 (index not rebuilt)",
+  damage: `copied package: sources/manifest.json R02 revision ${R02_DECLARED} -> ${R02_DRIFT} (index not rebuilt)`,
   failedCheck: { ok: failed.ok, errors: failed.errors.map((e) => `${e.code}:${e.scope}`) },
   recovery: "restored manifest.json from the clean build",
   recoveredCheck: { ok: recovered.ok, errorCount: recovered.errors.length },
@@ -92,7 +96,10 @@ const evidence = {
     "mutation check (FIX R02/R03): removing the target check, treating the binding alone as approval, or looking up missing before the purpose check each made the minimal prior test fail; restored",
   ],
   notProved: [
-    "Qoder host behaviour for S03 (natural/explicit, normal/counter-example) and reference.* (not implemented this batch)",
+    // S02 (B2-FIX): "not implemented" was true only for the historical 07A batch. Since B1 the three
+    // reference.* operations are implemented (registry 32/32) and B2 adds the handoff integration in
+    // tests/b03-1c-02; what stays unverified is the real host behaviour, dialog and endpoint.
+    "Qoder host behaviour for S03 (natural/explicit, normal/counter-example) and reference.*: at 07A the three operations were not implemented in that batch; since B1 they are implemented (32/32, B2 adds the candidate handoff integration), but real host behaviour, real dialog and real endpoint stay unverified",
     "real endpoint state, real MCP approval for reference.*, business applicability and computation equivalence",
   ],
 };

@@ -1,8 +1,10 @@
 // B03-1C-01 · SFDE-07A minimal prior for one synthetic reference: reference.inspect only.
-// Engineering-layer proof (L1) in a test stand-in. Host (Qoder), real approval channel and real
-// endpoint behaviour remain NOT_PROVED. Since B03-1C-02-A the production reference.inspect is
-// implemented behind a dedicated trusted approval (see tests/b03-1c-02); this file keeps the 07A
-// stand-in properties and the "current state" assertions below were updated to that state.
+// Engineering-layer proof (L1) in a test stand-in, kept as historical evidence of the 07A scope.
+// Host (Qoder), real approval channel and real endpoint behaviour remain NOT_PROVED.
+// Since B03-1C-02-A/B1 the three production reference.* operations are implemented behind
+// dedicated trusted approvals (see tests/b03-1c-02 for the production-module proof); the
+// "current state" test below was closed against that B1 state in B2. The stand-in tests keep
+// their original scope and do not describe production.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -14,7 +16,7 @@ import { runCliRequest } from "../../tools/src/core/contract.ts";
 import { HostBindingBroker, requiredActionForOperation, type BindingPolicy } from "../../tools/src/core/binding.ts";
 import { createDefaultRegistry } from "../../tools/src/operations/c04-ops.ts";
 import { GRANT_PRESET_SPECS } from "../../tools/src/approval/context.ts";
-import { MCP_OPERATION_SPECS, findMcpOperationSpec } from "../../tools/src/mcp/tool-adapter.ts";
+import { MCP_OPERATION_SPECS, buildMcpToolDefinitions, findMcpOperationSpec } from "../../tools/src/mcp/tool-adapter.ts";
 import {
   SyntheticReferenceEndpoint,
   registerSyntheticReferenceInspect,
@@ -85,10 +87,11 @@ function makeRegistry(ep: SyntheticReferenceEndpoint): OperationRegistry {
 }
 
 /**
- * 07A test-layer action mapping: the binding must name the specific operation. Production
- * requiredActionForOperation(reference.*) is still the default "read" (asserted below); that
- * default cannot express "this operation, this target, this purpose", so the stand-in models
- * the explicit per-operation approval through the broker's own createOperationResolver hook.
+ * 07A test-layer action mapping (historical stand-in): the binding must name the specific
+ * operation. Production requiredActionForOperation(reference.*) maps each operation to its own
+ * exact action since B03-1C-02-A (asserted in the current-state test); the production approval
+ * itself lives in the dedicated reference approval, which this stand-in models test-side through
+ * the broker's own createOperationResolver hook plus a synthetic approval record.
  */
 function makeResolver(broker: HostBindingBroker) {
   return broker.createOperationResolver((op) => (op.name === SYNTHETIC_OPERATION ? SYNTHETIC_REQUIRED_ACTION : requiredActionForOperation(op)));
@@ -295,53 +298,119 @@ function existsInPackage(rel: string): boolean {
   }
 }
 
-test("07A 现行状态（07B 后）：reference.inspect 已实现但普通 CLI 无绑定一律 SCOPE_DENIED；check/verify 仍声明未实现；预设不含引用操作，MCP 默认关闭不暴露引用工具", (t) => {
+test("07A 现行状态（B1 后）：三项 reference.* 均已实现并各映射专属动作；普通 CLI 通过 Schema 的输入无绑定一律 SCOPE_DENIED、Schema 无效输入 INVALID_INPUT；四预设不含引用操作；MCP 默认 12 项、能力开放后 15 项", async (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "sfde-b03-1c-01-cli-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const before = fsSnapshot(cwd);
+  // Real registry: 32 declared, 32 implemented, nothing declared-only; each reference operation is its own exact action.
   const reg = createDefaultRegistry(repoRoot);
   const ops = reg.list();
-  assert.equal(ops.length, 32, "C04 still declares 32 operations");
-  assert.equal(ops.filter((o) => o.status === "implemented").length, 30, "30 implemented after 07B (reference.inspect)");
-  for (const name of ["reference.check", "reference.verify"]) {
+  assert.equal(ops.length, 32, "C04 declares 32 operations");
+  assert.equal(ops.filter((o) => o.status === "implemented").length, 32, "all 32 implemented after B1");
+  assert.deepEqual(ops.filter((o) => o.status !== "implemented").map((o) => o.name), [], "no C04 operation remains declared-only");
+  for (const [name, action] of [["reference.inspect", SYNTHETIC_REQUIRED_ACTION], ["reference.check", "reference.check"], ["reference.verify", "reference.verify"]] as const) {
     const op = reg.getByName(name)!;
-    assert.equal(op.status, "not_implemented", `${name} not_implemented`);
+    assert.equal(op.status, "implemented", `${name} implemented (B03-1C-02-A/B1)`);
     assert.equal(op.requiresBinding, true, `${name} requiresBinding`);
+    assert.equal(op.readOnly, true, `${name} readOnly`);
+    assert.equal(requiredActionForOperation(op), action, `${name} maps to its own exact action (never "read", never another reference operation)`);
   }
-  const inspect = reg.getByName("reference.inspect")!;
-  assert.equal(inspect.status, "implemented", "reference.inspect implemented (B03-1C-02-A)");
-  assert.equal(inspect.requiresBinding, true, "reference.inspect requiresBinding");
-  assert.equal(inspect.readOnly, true);
-  // Production action mapping is now the dedicated action; the stand-in below uses the same name.
-  assert.equal(requiredActionForOperation(inspect), SYNTHETIC_REQUIRED_ACTION, "production action mapping for reference.inspect is the dedicated action");
-  assert.equal(requiredActionForOperation(reg.getByName("reference.check")!), "read", "check/verify mapping untouched while not implemented");
+  assert.notEqual(SYNTHETIC_REQUIRED_ACTION, "read", "the stand-in action below is the dedicated inspect action");
 
-  // Plain production CLI: implemented but no trusted binding -> SCOPE_DENIED (no path self-grants); check stays CAPABILITY_NOT_AVAILABLE.
-  const plain = runSfdeJson(qoderCliEntry, "reference", "inspect", makeRequest("cli-1", { ref: TARGET.entryRef, purpose: TARGET.purpose }), { cwd });
-  assert.equal(plain.exitCode, 3, "production CLI exit 3");
-  assert.equal(plain.parsed.status, "blocked");
-  assert.equal(plain.parsed.issues[0].code, "SCOPE_DENIED", "implemented operation without trusted binding fails closed");
-  assert.equal(plain.parsed.data, null);
-  const forgedTop = runSfdeJson(qoderCliEntry, "reference", "inspect", makeRequest("cli-2", { ref: TARGET.entryRef, purpose: TARGET.purpose }, { bindingRef: "forged-by-user" }), { cwd });
-  assert.equal(forgedTop.parsed.issues[0].code, "SCOPE_DENIED", "user-supplied top-level bindingRef does not turn into authority");
-  const forgedInput = runSfdeJson(qoderCliEntry, "reference", "inspect", makeRequest("cli-3", { ref: TARGET.entryRef, purpose: TARGET.purpose, bindingRef: "forged-by-user" }), { cwd });
-  assert.equal(forgedInput.parsed.issues[0].code, "INVALID_INPUT", "bindingRef inside input is rejected at envelope parse");
-  const check = runSfdeJson(qoderCliEntry, "reference", "check", makeRequest("cli-4", { references: [] }), { cwd });
-  assert.equal(check.parsed.issues[0].code, "CAPABILITY_NOT_AVAILABLE", "reference.check still declared-not-implemented, not a permission claim");
+  // Plain production CLI (no trusted host context): schema-valid input for ANY of the three implemented
+  // operations fails closed with SCOPE_DENIED before any handler; nothing is written to the working directory.
+  const refs = (ref: string, expectedVersion?: string) => [{ ...(expectedVersion === undefined ? {} : { expectedVersion }), ref }];
+  const denied = (label: string, action: "inspect" | "check" | "verify", input: Record<string, unknown>, extra: Record<string, unknown> = {}) => {
+    const r = runSfdeJson(qoderCliEntry, "reference", action, makeRequest(label, input, extra), { cwd });
+    assert.equal(r.schemaErrors.length, 0, `${label}: response valid`);
+    return r;
+  };
+  for (const [action, input] of [
+    ["inspect", { ref: TARGET.entryRef, purpose: TARGET.purpose }],
+    ["check", { references: refs(TARGET.entryRef) }],
+    ["verify", { references: refs(TARGET.entryRef, "v3") }],
+    ["verify", { references: refs(TARGET.entryRef) }],
+  ] as const) {
+    const r = denied(`plain-${action}`, action, input);
+    assert.equal(r.exitCode, 3, `${action}: exit 3`);
+    assert.equal(r.parsed.status, "blocked", `${action}: blocked`);
+    assert.equal(r.parsed.issues[0].code, "SCOPE_DENIED", `${action}: implemented operation without trusted binding fails closed`);
+    assert.equal(r.parsed.data, null, `${action}: no data`);
+  }
+  // A user-supplied top-level bindingRef is not authority either.
+  const forgedTop = denied("forged-top", "inspect", { ref: TARGET.entryRef, purpose: TARGET.purpose }, { bindingRef: "forged-by-user" });
+  assert.equal(forgedTop.parsed.issues[0].code, "SCOPE_DENIED", "top-level bindingRef does not turn into authority");
+  // Schema-invalid input is INVALID_INPUT at envelope parse, before any binding resolution: authority fields
+  // inside input, extra item fields, null/blank-typed expectedVersion, empty or oversized batches, missing purpose.
+  for (const [label, action, input] of [
+    ["binding-in-input", "inspect", { ref: TARGET.entryRef, purpose: TARGET.purpose, bindingRef: "forged-by-user" }],
+    ["power-fields", "inspect", { ref: TARGET.entryRef, purpose: TARGET.purpose, enterpriseRef: TARGET.enterpriseRef, actions: ["*"], expiresAt: 9999999999999 }],
+    ["missing-purpose", "inspect", { ref: TARGET.entryRef }],
+    ["empty-batch", "check", { references: [] }],
+    ["non-array", "check", { references: "synth-ref-001" }],
+    ["oversized-batch", "check", { references: Array.from({ length: 33 }, (_, i) => ({ ref: `synth-ref-${i}` })) }],
+    ["extra-item-field", "check", { references: [{ ref: TARGET.entryRef, version: "v3" }] }],
+    ["null-expected", "verify", { references: [{ ref: TARGET.entryRef, expectedVersion: null }] }],
+  ] as const) {
+    const r = denied(label, action, input);
+    assert.equal(r.parsed.issues[0].code, "INVALID_INPUT", `${label}: INVALID_INPUT at parse, never a permission claim`);
+    assert.equal(r.parsed.data, null, `${label}: no data`);
+  }
+  // Handler-level shape rules (duplicated ref, blank expectedVersion) sit behind the binding: in the plain
+  // CLI they are reached only after a trusted binding, so here the denial is the binding itself. Their
+  // INVALID_INPUT whole-batch zero-query behaviour is proven in-process in tests/b03-1c-02 (B1-FIX-3).
+  for (const [label, action, input] of [
+    ["duplicate-ref", "check", { references: [...refs(TARGET.entryRef), ...refs(TARGET.entryRef)] }],
+    ["blank-expected", "verify", { references: [{ ref: TARGET.entryRef, expectedVersion: "  " }] }],
+  ] as const) {
+    assert.equal(denied(label, action, input).parsed.issues[0].code, "SCOPE_DENIED", `${label}: binding denial precedes the handler in the plain CLI`);
+  }
   assert.equal(fsSnapshot(cwd), before, "production CLI calls wrote nothing to their working directory");
 
-  // Existing presets do not expand: no reference.* operation and no bare "read" action in any preset.
+  // Four workspace presets stay isolated: no reference.* operation, no bare "read", no reference.* action.
+  assert.equal(Object.keys(GRANT_PRESET_SPECS).length, 4, "four workspace presets");
   for (const [name, spec] of Object.entries(GRANT_PRESET_SPECS)) {
     assert.equal(spec.approvedOperations.some((o) => o.startsWith("reference.")), false, `preset ${name} has no reference.* operation`);
     assert.equal(spec.actions.includes("read"), false, `preset ${name} has no bare read action`);
-    assert.equal(spec.actions.includes(SYNTHETIC_REQUIRED_ACTION), false, `preset ${name} has no reference.inspect action`);
+    for (const a of [SYNTHETIC_REQUIRED_ACTION, "reference.check", "reference.verify"]) assert.equal(spec.actions.includes(a), false, `preset ${name} has no ${a} action`);
   }
-  assert.equal(MCP_OPERATION_SPECS.filter((s) => s.category !== "reference_inspect").length, 12, "12 workspace MCP operations unchanged");
-  assert.deepEqual(MCP_OPERATION_SPECS.filter((s) => s.mcpName.startsWith("reference_")).map((s) => [s.mcpName, s.category, s.requiredAction]), [["reference_inspect", "reference_inspect", SYNTHETIC_REQUIRED_ACTION]], "exactly one reference_* MCP tool with the dedicated action");
-  assert.equal(findMcpOperationSpec("reference_inspect")?.category, "reference_inspect");
-  for (const [name, spec] of Object.entries(GRANT_PRESET_SPECS)) {
-    assert.equal(spec.approvedOperations.includes("reference.inspect"), false, `preset ${name} never carries reference.inspect`);
-  }
+
+  // MCP switch, from the real registry: 12 declared workspace specs + 3 reference specs with their exact actions;
+  // tool definitions exclude the three by default and include them only with the capability open.
+  assert.equal(MCP_OPERATION_SPECS.length, 15, "15 declared MCP specs (12 workspace + 3 reference)");
+  assert.equal(MCP_OPERATION_SPECS.filter((s) => !["reference_inspect", "reference_check", "reference_verify"].includes(s.category)).length, 12, "12 workspace MCP operations unchanged");
+  assert.deepEqual(
+    MCP_OPERATION_SPECS.filter((s) => s.mcpName.startsWith("reference_")).map((s) => [s.mcpName, s.category, s.requiredAction, s.c04Operation]),
+    [["reference_inspect", "reference_inspect", SYNTHETIC_REQUIRED_ACTION, "reference.inspect"], ["reference_check", "reference_check", "reference.check", "reference.check"], ["reference_verify", "reference_verify", "reference.verify", "reference.verify"]],
+    "three reference_* MCP tools, each with its own exact action and C04 operation",
+  );
+  for (const name of ["reference_inspect", "reference_check", "reference_verify"]) assert.equal(findMcpOperationSpec(name)?.category, name);
+  const closedDefs = buildMcpToolDefinitions(reg);
+  assert.equal(closedDefs.length, 12, "default definition build excludes the three reference tools");
+  assert.equal(closedDefs.some((d: any) => d.name.startsWith("reference_")), false);
+  const openDefs = buildMcpToolDefinitions(reg, { includeReference: true });
+  assert.deepEqual(openDefs.slice(12).map((d: any) => d.name), ["reference_inspect", "reference_check", "reference_verify"], "open: 12 workspace + 3 reference tools");
+  // Live in-process server (no socket): the same switch on tools/list, and a closed-capability call is
+  // CAPABILITY_NOT_AVAILABLE (missing capability), not SCOPE_DENIED (missing permission).
+  const { WorkspaceMcpServer } = await import("../../tools/src/mcp/server.ts");
+  const server = new WorkspaceMcpServer({ enableControlSocket: false, packageRoot: qoderPkgRoot, cwd: tmpdir(), dialogRunner: async () => ({ kind: "denied" }) });
+  t.after(() => server.stop());
+  const list = async () => (await server.handleMessage({ jsonrpc: "2.0", id: 1, method: "tools/list" })).result.tools as Array<{ name: string }>;
+  assert.equal((await list()).length, 12, "closed by default: tools/list has 12 workspace tools");
+  const closedCall = JSON.parse((await server.handleMessage({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "reference_check", arguments: { references: refs(TARGET.entryRef) } } })).result.content[0].text);
+  assert.equal(closedCall.issues[0].code, "CAPABILITY_NOT_AVAILABLE", "closed capability is a capability gap, not a permission claim");
+  assert.equal(closedCall.data, null);
+  const lookups: string[] = [];
+  server.openReferenceCapability({
+    providerId: "synth-endpoint-b03-1c-01-current-state",
+    inspect: async (lookup: { entryRef: string }) => { lookups.push(lookup.entryRef); return null; },
+  });
+  assert.equal((await list()).length, 15, "open: 12 workspace + 3 reference tools");
+  const noApproval = JSON.parse((await server.handleMessage({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "reference_inspect", arguments: { ref: TARGET.entryRef, purpose: TARGET.purpose } } })).result.content[0].text);
+  assert.equal(noApproval.issues[0].code, "SCOPE_DENIED", "open capability without approval is denied before any lookup");
+  assert.deepEqual(lookups, [], "nothing reached the controlled endpoint");
+
+  // Test stand-ins never ship.
   assert.equal(readFileSync(join(repoRoot, "distribution/allowlist.json"), "utf8").includes("b03-1c-01"), false, "stand-in never ships");
   assert.equal(existsInPackage("tests/b03-1c-01"), false, "stand-in never reaches the package");
 });
