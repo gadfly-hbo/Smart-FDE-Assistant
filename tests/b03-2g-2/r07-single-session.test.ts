@@ -439,3 +439,183 @@ test("R07 任一入口/句柄撤权均使同范围历史凭据失效，重授必
     }
   }
 });
+
+// ---------------------------------------------------------------------------
+// 限制展示精简：同一项只按一种可读格式出现；同码不同原因/对象/事件不得按码误删。
+// 以下断言只读展示结果与冻结消费记录，不改变上述原测试。
+// ---------------------------------------------------------------------------
+
+const countExactCode = (text: string, code: string) =>
+  (text.match(new RegExp(`(?<![A-Z0-9_])${code}(?![A-Z0-9_])`, "g")) ?? []).length;
+const occurrences = (text: string, needle: string) => text.split(needle).length - 1;
+const visiblePlainText = (html: string) => visibleText(html).replace(/<[^>]+>/g, " ");
+
+function assertDedupedLimitationViews(res: any) {
+  const { report, ask } = res.entries;
+  const recReport = lookupConsumptionRecord(report);
+  const recAsk = lookupConsumptionRecord(ask);
+  const fr = recReport.result;
+  assert.equal(recAsk.result, fr, "展示精简后两端仍消费同一冻结对象");
+  assert.ok(Object.isFrozen(fr) && Object.isFrozen(fr.limitations), "冻结返回未被展示整理修改");
+  assert.deepEqual(report.rows, fr.rows, "报告行仍等于冻结行");
+  assert.deepEqual(ask.rows, fr.rows, "问答行仍等于冻结行");
+  assert.deepEqual(report.limitations, fr.limitations, "报告结构化限制仍等于冻结限制");
+  assert.deepEqual(ask.limitations, fr.limitations, "问答结构化限制仍等于冻结限制");
+  assert.deepEqual(report.normalized.rows, normalizeForRender(fr).rows, "normalized.rows 与冻结返回一致");
+  assert.deepEqual(
+    report.normalized.limitations,
+    normalizeForRender(fr).limitations,
+    "normalized.limitations 只含规范化的一份 code：message，不追加第二格式",
+  );
+  assert.equal(report.computeDigest, fr.computeDigest);
+  assert.equal(ask.computeDigest, fr.computeDigest);
+  assert.equal(res.verification?.ok, true, `管线同源核验通过：${JSON.stringify(res.verification?.issues)}`);
+  assert.equal(verifySharedConsumption({ session: res.session, outputs: [report, ask] }).ok, true, "两端同源核验通过");
+
+  const scope = report.normalized.scope;
+  const vis = visiblePlainText(report.html);
+  assert.ok(scope.includes("状态：受限（limited）"), "报告 scope 保留受限状态");
+  assert.ok(vis.includes("受限（limited）"), "可见 HTML 显示受限状态");
+  assert.equal(
+    ask.answer.split("\n").filter((line: string) => /^(?:限制|适用裁决限制|限制说明)：/.test(line)).length,
+    1,
+    "问答只有一个限制说明段，不叠原生限制段与追加限制段",
+  );
+
+  // 裁决停算按原始停止项保留各自 message（同一 code 下不同事件/原因不合并丢弃），每项在可见位置只出现一次。
+  for (const stopped of res.decision.stopped) {
+    assert.equal(occurrences(scope, stopped.message), 1, `scope 中停算原因只出现一次：${stopped.code}/${stopped.eventIds}`);
+    assert.equal(occurrences(vis, stopped.message), 1, `可见 HTML 中停算原因只出现一次：${stopped.code}/${stopped.eventIds}`);
+    assert.equal(occurrences(ask.answer, stopped.message), 1, `问答中停算原因只出现一次：${stopped.code}/${stopped.eventIds}`);
+  }
+
+  // 期望次数来自当次停算项 + 非裁决聚合的冻结限制项；同码多个对象须各出现一次。
+  const nativeFrozen = fr.limitations.filter((item: any) => !(typeof item.scope === "string" && Array.isArray(item.affectedEventIds)));
+  const expectedCounts = new Map<string, number>();
+  for (const stopped of res.decision.stopped) expectedCounts.set(stopped.code, (expectedCounts.get(stopped.code) ?? 0) + 1);
+  for (const item of nativeFrozen) expectedCounts.set(item.code, (expectedCounts.get(item.code) ?? 0) + 1);
+  for (const [code, count] of expectedCounts) {
+    assert.equal(countExactCode(scope, code), count, `scope 中 ${code} 精确出现 ${count} 次（含对象区分，非按码去重）`);
+    assert.equal(countExactCode(ask.answer, code), count, `问答中 ${code} 精确出现 ${count} 次（含对象区分，非按码去重）`);
+  }
+}
+
+test("R07 限制展示去重：已知越窗在 normalized.limitations、可见 scope 与问答均只呈现一次，冻结缓存与重放不变", async () => {
+  const { render } = await loadRenderer(pkgRoot);
+  const foreign = createComputeSession();
+
+  for (const kind of ["self-built", "caller-default", "caller-custom"] as const) {
+    let customCalls = 0;
+    const customCompute = (args: any) => {
+      customCalls += 1;
+      return computeDailyNet(args);
+    };
+    let root: any = kind === "self-built" ? null : createComputeSession(kind === "caller-custom" ? { compute: customCompute } : undefined);
+    const run = (raw: any, sessionArg?: any) =>
+      runC1Pipeline({
+        raw,
+        rules,
+        request: req,
+        authorization: auth,
+        ruleVersion: "r2",
+        render,
+        ...(sessionArg ? { session: sessionArg } : {}),
+      });
+
+    const baseline = run(vNormal(), root ?? undefined);
+    if (root === null) root = baseline.session;
+    const baselineRows = baseline.entries.report.rows;
+    const baselineFr = lookupConsumptionRecord(baseline.entries.report).result;
+
+    const known = run(vKnown(), root);
+    assertSingleSessionStep(known, root, foreign, baselineRows, {
+      status: "limited", outWin: true, linkMissing: false, linkIds: [], incompleteStores: ["甲"],
+    });
+    assertDedupedLimitationViews(known);
+    assert.equal(countExactCode(known.entries.ask.answer, "OUT_OF_WINDOW"), 0, "列越窗码不被子串误算为行越窗码");
+    assert.equal(countExactCode(known.entries.report.normalized.scope, "OUT_OF_WINDOW"), 0);
+    const knownFr = lookupConsumptionRecord(known.entries.report).result;
+    assert.notEqual(knownFr, baselineFr, "越窗使用独立冻结缓存项");
+
+    const replay = run(vKnown(), root);
+    assertDedupedLimitationViews(replay);
+    assert.equal(lookupConsumptionRecord(replay.entries.report).result, knownFr, "重放命中同一冻结对象");
+    assert.equal(replay.entries.report.callId, known.entries.report.callId);
+    assert.equal(replay.entries.ask.answer, known.entries.ask.answer, "缓存重放生成相同问答展示");
+    assert.equal(replay.entries.report.html, known.entries.report.html, "缓存重放生成相同报告 HTML");
+    assert.equal(root.metrics().computeCalls, 2, "基线、越窗各精算一次，重放不新增精算");
+    if (kind === "caller-custom") assert.equal(customCalls, root.metrics().computeCalls, "自定义 compute 未被绕过或重复调用");
+  }
+});
+
+test("R07 混合原因去重展示：同码不同门店与不同事件原因都保留，已知越窗与真缺失对象不混淆", async () => {
+  const { render } = await loadRenderer(pkgRoot);
+  const foreign = createComputeSession();
+  const cleanRows = runC1Pipeline({ raw: vNormal(), rules, request: req, authorization: auth, ruleVersion: "r2", render }).entries.report.rows;
+
+  // 同店混合：甲 c 已知越窗 + 甲 d 真缺失；乙不受影响。
+  const mixed = runC1Pipeline({ raw: vMixed(), rules, request: req, authorization: auth, ruleVersion: "r2", render });
+  assertSingleSessionStep(mixed, mixed.session, foreign, cleanRows, {
+    status: "limited", outWin: true, linkMissing: true, linkIds: ["d"], incompleteStores: ["甲"],
+  });
+  assertDedupedLimitationViews(mixed);
+  for (const text of [mixed.entries.report.normalized.scope, mixed.entries.ask.answer]) {
+    assert.ok(text.includes("退货 c 原销售日 2026-01-29 不在生效区间内"));
+    assert.ok(text.includes("退货缺原单关联"));
+    assert.ok(text.includes("事件 d"));
+  }
+
+  // 同码不同门店对象：甲 d 与乙 bRet 同时缺原单，另加甲 c 已知越窗。
+  // RETURN_ORIGINAL_LINK_MISSING 在冻结返回中有两个门店条目，展示不得按 code 合并成一项或只留一项。
+  const twoStoresRaw = rawBase();
+  setOsd(twoStoresRaw, "c", "2026-01-29");
+  setOsd(twoStoresRaw, "d", null);
+  setOsd(twoStoresRaw, "bRet", null);
+  const twoStores = runC1Pipeline({ raw: twoStoresRaw, rules, request: req, authorization: auth, ruleVersion: "r2", render, session: mixed.session });
+  assert.equal(twoStores.session, mixed.session, "沿同一会话继续消费");
+  assertSingleSessionStep(
+    twoStores,
+    mixed.session,
+    foreign,
+    cleanRows,
+    { status: "limited", outWin: true, linkMissing: true, linkIds: ["d", "bRet"], incompleteStores: ["甲", "乙"] },
+  );
+  assertDedupedLimitationViews(twoStores);
+  const twoFr = lookupConsumptionRecord(twoStores.entries.report).result;
+  const linkItems = twoFr.limitations.filter((l: any) => l.code === "RETURN_ORIGINAL_LINK_MISSING");
+  assert.equal(linkItems.length, 2, "冻结返回保留两个门店各自的缺原单限制条目");
+  for (const text of [twoStores.entries.report.normalized.scope, twoStores.entries.ask.answer]) {
+    assert.equal(countExactCode(text, "RETURN_ORIGINAL_LINK_MISSING"), 2, "两个门店的同码限制各展示一次");
+    assert.equal(occurrences(text, "甲店，事件 d"), 1, "甲店对象与事件 d 只说明一次且不丢失");
+    assert.equal(occurrences(text, "乙店，事件 bRet"), 1, "乙店对象与事件 bRet 只说明一次且不丢失");
+    assert.equal(occurrences(text, "退货 bRet 缺已核原销售日"), 1, "bRet 自身停算原因未被首项 reason 覆盖或按码删除");
+    assert.equal(occurrences(text, "退货 d 缺已核原销售日"), 1, "d 自身停算原因保留");
+  }
+  assert.deepEqual(
+    linkItems.flatMap((l: any) => l.eventIds).sort(),
+    ["bRet", "d"],
+    "RETURN_ORIGINAL_LINK_MISSING 事件归属只含真缺失 bRet/d，不混入越窗 c",
+  );
+});
+
+test("R07 行越窗与列越窗同码子串并存：两种码与各自事件范围均准确显示且不误合并", async () => {
+  const { render } = await loadRenderer(pkgRoot);
+  const raw = rawBase();
+  raw.rows.find((r: any) => r.id === "c").date = "2026-01-30";
+  raw.rows.find((r: any) => r.id === "d").originalSaleDate = "2026-01-30";
+  const openAuth = { scope: "C", status: "granted", purpose: "daily-net" };
+  const res = runC1Pipeline({ raw, rules, request: req, authorization: openAuth, ruleVersion: "r2", render });
+  assert.equal(res.entries.report.status, "limited");
+  assert.equal(res.entries.ask.status, "limited");
+  assert.deepEqual(res.decision.stopped.map((s: any) => s.code).sort(), ["ORIGINAL_SALE_DATE_OUT_OF_WINDOW", "OUT_OF_WINDOW"]);
+  assertDedupedLimitationViews(res);
+  for (const text of [res.entries.report.normalized.scope, res.entries.ask.answer]) {
+    assert.equal(countExactCode(text, "OUT_OF_WINDOW"), 1, "行码 OUT_OF_WINDOW 不把列码中的子串重复计数");
+    assert.equal(countExactCode(text, "ORIGINAL_SALE_DATE_OUT_OF_WINDOW"), 1, "列码各出现一次");
+  }
+  for (const text of [res.entries.report.normalized.scope, visiblePlainText(res.entries.report.html), res.entries.ask.answer]) {
+    assert.equal(occurrences(text, "事件 c 发生日 2026-01-30 不在生效区间内"), 1);
+    assert.equal(occurrences(text, "退货 d 原销售日 2026-01-30 不在生效区间内"), 1);
+  }
+  assert.deepEqual(res.entries.report.rows, lookupConsumptionRecord(res.entries.report).result.rows, "净额与展示行未被展示层改动");
+});

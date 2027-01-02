@@ -441,15 +441,6 @@ function selectRuleForScoping(rules, scope, ruleVersion, asOf) {
   }
 }
 
-function decisionAskSuffix(decision) {
-  const parts = decision.stopped.map(
-    (item) =>
-      `${item.code}(${item.scope === "column" ? "列" : item.scope === "row" ? "行" : item.scope}${item.column ? `:${item.column}` : ""}，` +
-      `影响 ${item.eventIds.join("/")}：${item.message ?? item.code})`,
-  );
-  return `适用裁决限制：${parts.join("；")}；共 ${decision.stopped.length} 项未进入或仅部分进入计算，结果不得当作全量。`;
-}
-
 /** 由 08C 裁决停止项生成限制条目：代码、影响范围、受影响事件与原因。 */
 function decisionLimitations(decision) {
   const groups = new Map();
@@ -524,31 +515,67 @@ function applyOverlayPlanToResult(base, plan) {
   return next;
 }
 
-function externalOverlayTexts(decision, attributionStores) {
-  const items = decision ? decisionLimitations(decision).map((item) => `${item.code}(${item.scope}${item.column ? `:${item.column}` : ""}，影响 ${item.affectedEventIds.length} 项：${item.message})`) : [];
-  for (const store of attributionStores) items.push(`RETURN_ATTRIBUTION_SCOPE_LIMITED（${store}店：退货跨日归因超出获准期间，展示限用留空）`);
-  return items;
+function formatFrozenLimitationText(item) {
+  if (!isPlainObject(item)) return String(item);
+  const message = item.message ?? item.code;
+  const subject = [];
+  if (typeof item.store === "string" && item.store.length > 0) subject.push(`${item.store}店`);
+  if (Array.isArray(item.eventIds) && item.eventIds.length > 0) subject.push(`事件 ${item.eventIds.join("、")}`);
+  if (Array.isArray(item.dates) && item.dates.length > 0) subject.push(`日期 ${item.dates.join("、")}`);
+  return subject.length > 0 ? `${item.code}：${subject.join("，")}；${message}` : `${item.code}：${message}`;
+}
+
+function formatDecisionStopText(item) {
+  const message = item.message ?? item.code;
+  const level =
+    item.scope === "column" ? `列 ${item.column ?? "returnDisplay"} 受限` : item.scope === "row" ? "行受限" : `范围 ${item.scope ?? "rule"} 受限`;
+  return `${item.code}：${level}；${message}`;
 }
 
 /**
- * 同一冻结返回的可见限制说明同步：rows/excluded/computeBasis 保持 normalizeForRender(fr) 原值，
- * 仅把冻结返回的限制与裁决原因补入 normalized.scope（10A 可见 meta 区）以披露“退货缺原单关联”等原因文案，
- * 并用 10A 重渲染；同源核验仍按冻结返回逐列核对表格。
+ * 可见限制文本只整理一次，不改动冻结返回：
+ * - 裁决停止按 decision.stopped 原项展示（每项对应一个范围内事件，message 自带事件 ID），保留同码不同事件各自的原因与 ID，
+ *   不再同时展示冻结结果中按 code/scope/column 聚合的决策限制副本；
+ * - 其余冻结限制逐项保留（不按 code 去重），列出其门店、事件 ID 或日期对象信息；
+ * - 末尾只追加一次计数与总体必要说明，不重抄代码、原因或事件清单。
  */
-function applyOverlayToExternalReport(normalized, decision, attributionStores, render, ruleVersion) {
+function limitationDisplayBlock(limitations, decision) {
+  const nativeTexts = (Array.isArray(limitations) ? limitations : [])
+    .filter((item) => !isPlainObject(item) || !(typeof item.scope === "string" && Array.isArray(item.affectedEventIds)))
+    .map(formatFrozenLimitationText);
+  const stops = decision && Array.isArray(decision.stopped) ? decision.stopped : [];
+  const texts = [...nativeTexts, ...stops.map(formatDecisionStopText)];
+  if (stops.length > 0) {
+    texts.push(`共 ${stops.length} 项裁决停算未进入或仅部分进入计算，可算净额按裁决保留，结果不得当作全量`);
+  }
+  return { label: stops.length > 0 ? "适用裁决限制" : "限制说明", texts };
+}
+
+function applyOverlayToAskAnswer(answer, limitations, decision) {
+  if (typeof answer !== "string") return answer;
+  const { label, texts } = limitationDisplayBlock(limitations, decision);
+  if (texts.length === 0) return answer;
+  const lines = answer.split("\n");
+  // runAsk 原生的末行限制与上面同源；替换为同一组逐项说明，避免限制段叠限制段。
+  if (lines.at(-1) && /^(?:限制|适用裁决限制|限制说明)：/.test(lines.at(-1))) lines.pop();
+  lines.push(`${label}：${texts.join("；")}`);
+  return lines.join("\n");
+}
+
+/**
+ * 同一冻结返回的可见限制说明同步：rows/excluded/computeBasis/limitations 保持 normalizeForRender(fr) 原值，
+ * 10A 只把 normalized.scope 渲染进可见 meta（limitations 仅进 script JSON），故在 scope 末尾以单一格式列出一次可读原因与对象。
+ * 重渲染仍走同一 render；同源核验继续按冻结返回逐列核对表格。
+ */
+function applyOverlayToExternalReport(normalized, limitations, decision, render, ruleVersion) {
   const next = { ...normalized, status: "limited", limitations: [...(normalized.limitations ?? [])] };
   const statusText = "受限（limited）";
   const baseScope = typeof next.scope === "string" ? next.scope : "";
   const withStatus = baseScope.includes("状态：")
     ? baseScope.replace(/状态：[^｜]*/, `状态：${statusText}`)
     : `规则版本：${ruleVersion ?? ""}｜状态：${statusText}`;
-  const nativeLimitTexts = (Array.isArray(normalized.limitations) ? normalized.limitations : []).filter(
-    (s) => typeof s === "string" && !s.startsWith("B03-2G-1"),
-  );
-  const decisionTexts = externalOverlayTexts(decision, attributionStores);
-  const detail = [...new Set([...nativeLimitTexts, ...decisionTexts])].join("；");
-  next.scope = detail ? `${withStatus}｜适用裁决限制：${detail}` : withStatus;
-  next.limitations = [...next.limitations, ...externalOverlayTexts(decision, attributionStores)];
+  const { label, texts } = limitationDisplayBlock(limitations, decision);
+  next.scope = texts.length > 0 ? `${withStatus}｜${label}：${texts.join("；")}` : withStatus;
   return typeof render === "function" ? { normalized: next, html: render(next) } : { normalized: next, html: null };
 }
 
@@ -829,12 +856,9 @@ export function runC1Pipeline(input = {}) {
     if (output.status === "ok" || output.status === "limited") {
       if (hasLimits) {
         output.status = "limited";
-        if (kind === "ask" && decision.stopped.length > 0) output.answer = `${output.answer}\n${decisionAskSuffix(decision)}`;
-        if (kind === "ask" && attributionStores.length > 0) {
-          output.answer = `${output.answer}\n适用裁决限制：${externalOverlayTexts(null, attributionStores).join("；")}`;
-        }
+        if (kind === "ask") output.answer = applyOverlayToAskAnswer(output.answer, output.limitations, decision);
         if (kind === "report" && output.normalized) {
-          const overlaid = applyOverlayToExternalReport(output.normalized, decision, attributionStores, render, rule.ruleVersion);
+          const overlaid = applyOverlayToExternalReport(output.normalized, output.limitations, decision, render, rule.ruleVersion);
           output.normalized = overlaid.normalized;
           output.html = overlaid.html;
         }
