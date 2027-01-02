@@ -17,7 +17,8 @@ import { ensureMinimalPackage } from "./ensure-package.ts";
 const pkgRoot = ensureMinimalPackage();
 const refsRoot = join(pkgRoot, "references");
 const R07 = "sfde-b03-r07-v1";
-const R07_REVISION = "B03-R07-2027.01";
+// 09B-1（B03-2G-1）就地修订 R07 后同步的新修订；R07 与 E03 原有反例与断言保持不变。
+const R07_REVISION = "B03-R07-2027.02";
 const R07_TOPIC = "topic-r07-compute-reuse";
 const E03_TOPIC = "topic-e03-reuse-consumption";
 const R07_FRAG = "frag-r07-two-ends-one-return";
@@ -137,7 +138,7 @@ test("B03-2F R07 实践来源、片段与专题按声明注册：修订、锚点
   assert.equal(frag.originalAnchor, "r07-two-ends-one-return");
   assert.equal(frag.teachingScope, "synthetic-teaching");
   const fragText = readFileSync(join(refsRoot, "fragments/r07-two-ends-one-return.md"), "utf8");
-  assert.ok(fragText.includes("修订 `B03-R07-2027.01`"), "fragment declares the R07 revision");
+  assert.ok(fragText.includes(`修订 \`${R07_REVISION}\``), "fragment declares the R07 revision");
   assert.ok(fragText.includes("合成教学示例"), "fragment labeled synthetic teaching");
 
   const topics = readJson(join(refsRoot, "navigation/topics.json"));
@@ -236,7 +237,7 @@ test("B03-2F 修订漂移、片段断链、实践页坏链接与污染均被拦�
   t.after(() => rmSync(copy, { recursive: true, force: true }));
   const srcPath = join(copy, "references/sources/sfde-b03-r07-v1.md");
   const srcText = readFileSync(srcPath, "utf8");
-  const drifted = srcText.replace("修订 `B03-R07-2027.01`", "修订 `B03-R07-2099.99`");
+  const drifted = srcText.replace(`修订 \`${R07_REVISION}\``, "修订 `B03-R07-2099.99`");
   assert.notEqual(drifted, srcText, "distributed source declares R07 revision");
   writeFileSync(srcPath, drifted);
   const badSource = validateReferences({ packageRoot: copy });
@@ -247,7 +248,7 @@ test("B03-2F 修订漂移、片段断链、实践页坏链接与污染均被拦�
 
   const fragPath = join(copy, "references/fragments/r07-two-ends-one-return.md");
   const fragText = readFileSync(fragPath, "utf8");
-  const fragDrift = fragText.replace("修订 `B03-R07-2027.01`", "修订 `B03-R07-2099.99`");
+  const fragDrift = fragText.replace(`修订 \`${R07_REVISION}\``, "修订 `B03-R07-2099.99`");
   assert.notEqual(fragDrift, fragText, "fragment declares R07 revision");
   writeFileSync(fragPath, fragDrift);
   const badFrag = validateReferences({ packageRoot: copy });

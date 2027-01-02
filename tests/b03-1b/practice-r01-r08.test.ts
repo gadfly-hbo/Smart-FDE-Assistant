@@ -35,7 +35,7 @@ interface Distribution {
 const REQUIRED_SOURCES = [
   { sourceId: "fde-methodology-v2", kind: "authoritative-document", revision: "V2.0定稿", distributedPath: "sources/fde-methodology-v2.md", originalPath: "docs/FDE方法论-V2.0定稿-需求驱动的领域资产建设与智能应用交付.md" },
   { sourceId: "sfde-handbook-v2", kind: "authoritative-document", revision: "V2.0定稿", distributedPath: "sources/sfde-handbook-v2.md", originalPath: "docs/SFDE专属工作手册-V2.0定稿-从用户需求到智能应用交付.md" },
-  { sourceId: "sfde-b03-practice-v1", kind: "practice-synthesis", revision: "B03-R04-2027.01", distributedPath: "sources/sfde-b03-practice-v1.md", originalPath: "references/practice/r04-continuation.md" },
+  { sourceId: "sfde-b03-practice-v1", kind: "practice-synthesis", revision: "B03-R04-2027.02", distributedPath: "sources/sfde-b03-practice-v1.md", originalPath: "references/practice/r04-continuation.md" },
   { sourceId: "sfde-b03-r01-v1", kind: "practice-synthesis", revision: "B03-R01-2027.01", distributedPath: "sources/sfde-b03-r01-v1.md", originalPath: "references/practice/r01-action-to-requirement.md" },
   { sourceId: "sfde-b03-r08-v1", kind: "practice-synthesis", revision: "B03-R08-2027.01", distributedPath: "sources/sfde-b03-r08-v1.md", originalPath: "references/practice/r08-delivery-handoff.md" },
 ];
@@ -186,7 +186,7 @@ test("B03-1B 来源清单：R01/R08 为独立修订的实践归纳，两份 V2.0
   for (const [sourceId, revision, path] of [
     ["sfde-b03-r01-v1", "B03-R01-2027.01", "sources/sfde-b03-r01-v1.md"],
     ["sfde-b03-r08-v1", "B03-R08-2027.01", "sources/sfde-b03-r08-v1.md"],
-    ["sfde-b03-practice-v1", "B03-R04-2027.01", "sources/sfde-b03-practice-v1.md"],
+    ["sfde-b03-practice-v1", "B03-R04-2027.02", "sources/sfde-b03-practice-v1.md"],
   ] as const) {
     const src = byId.get(sourceId);
     assert(src, `${sourceId} registered`);

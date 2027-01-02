@@ -1,0 +1,10 @@
+{
+  "scope": "C",
+  "batch": "C1",
+  "factVersion": "f1",
+  "currency": "CNY",
+  "events": [
+    { "id": "jia-sale-0131-a", "revision": "1", "store": "甲", "date": "2026-01-31", "type": "sale", "amountMinor": "12500", "originalSaleDate": null }
+  ],
+  "issues": []
+}

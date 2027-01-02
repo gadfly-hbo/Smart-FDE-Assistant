@@ -1,0 +1,6 @@
+{
+  "cohortMonth": "2026-04",
+  "cohortSize": 3,
+  "aprilCameButNovemberNot": { "status": "ok", "count": 2, "memberIds": ["M0002", "M0006"] },
+  "aprilOnwardNeverCame": { "status": "ok", "count": 1, "memberIds": ["M0002"] }
+}

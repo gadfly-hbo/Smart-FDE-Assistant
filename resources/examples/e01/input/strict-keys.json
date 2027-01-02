@@ -1,0 +1,13 @@
+{
+  "extends": "base.json",
+  "datasetId": "e01-strict-keys",
+  "memberMonths": [
+    { "memberId": "M0001", "month": "2026-11", "storeCode": "01" },
+    { "memberId": "M001", "month": "2026-11", "storeCode": "01" },
+    { "memberId": "M0001 ", "month": "2026-11", "storeCode": "01" },
+    { "memberId": "", "month": "2026-11", "storeCode": "01" },
+    { "memberId": "   ", "month": "2026-11", "storeCode": "01" },
+    { "memberId": "\t", "month": "2026-11", "storeCode": "01" },
+    { "memberId": " \t ", "month": "2026-11", "storeCode": "01" }
+  ]
+}

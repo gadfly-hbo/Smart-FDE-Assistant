@@ -1,0 +1,22 @@
+{
+  "scope": "C",
+  "ruleVersion": "r2",
+  "status": "confirmed",
+  "effectiveFrom": "2026-01-31",
+  "effectiveTo": "2026-02-01",
+  "netBasis": "eventDate",
+  "returnBasis": "originalSaleDate",
+  "currency": "CNY",
+  "adjudicator": "管理报表负责人（合成角色）",
+  "decidedOn": "2026-02-02",
+  "evidence": [
+    "rounds/round-1-unadjudicated.md",
+    "rounds/round-3-local-variant-r2.md"
+  ],
+  "display": {
+    "returnAbsolute": true,
+    "noReturn": "blank",
+    "zeroReturn": 0
+  },
+  "note": "场景 C 当地对照：另一家企业做原销售日归因的管理报表。净额仍按实际发生日计算，只有退货展示列按原销售日归集；退货缺已核原销售日时只停该行展示列。保留 1 月 31 日当时已发布视图，不把事后获知的退货用于当日回放。"
+}

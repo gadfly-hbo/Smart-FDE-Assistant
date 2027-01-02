@@ -1,0 +1,18 @@
+{
+  "scope": "C",
+  "batch": "C1",
+  "currency": "CNY",
+  "factVersion": "f2",
+  "status": "confirmed",
+  "supplementNature": "increment",
+  "sourceNote": "变更变体：来源方确认 c 以修订 2 替代修订 1，原销售日仍核为 2026-01-31；事实版本 f2 独立于任何规则版本。",
+  "rows": [
+    { "id": "a", "revision": "1", "store": "甲", "date": "2026-01-31", "type": "sale", "amountMinor": 6000, "originalSaleDate": null, "package": "月包", "lineNo": 1 },
+    { "id": "b", "revision": "1", "store": "甲", "date": "2026-01-31", "type": "sale", "amountMinor": 6000, "originalSaleDate": null, "package": "月包", "lineNo": 2 },
+    { "id": "b", "revision": "1", "store": "甲", "date": "2026-01-31", "type": "sale", "amountMinor": 6000, "originalSaleDate": null, "package": "补包", "lineNo": 1 },
+    { "id": "c", "revision": "1", "store": "甲", "date": "2026-01-31", "type": "return", "amountMinor": -2000, "originalSaleDate": "2026-01-31", "package": "补包", "lineNo": 2 },
+    { "id": "d", "revision": "1", "store": "甲", "date": "2026-02-01", "type": "return", "amountMinor": -1000, "originalSaleDate": "2026-01-31", "package": "补包", "lineNo": 3 },
+    { "id": "e", "revision": "1", "store": "乙", "date": "2026-02-01", "type": "sale", "amountMinor": 0, "originalSaleDate": null, "package": "补包", "lineNo": 4 },
+    { "id": "c", "revision": "2", "store": "甲", "date": "2026-01-31", "type": "return", "amountMinor": -2500, "originalSaleDate": "2026-01-31", "package": "更正", "lineNo": 1 }
+  ]
+}

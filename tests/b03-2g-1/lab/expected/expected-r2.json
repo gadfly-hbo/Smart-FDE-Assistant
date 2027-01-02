@@ -1,0 +1,6 @@
+[
+  { "store": "甲", "date": "2026-01-31", "netMinor": 18300, "returnDisplayMinor": 4000, "returnDisplayState": "observed", "netState": "observed" },
+  { "store": "甲", "date": "2026-02-01", "netMinor": -2500, "returnDisplayMinor": null, "returnDisplayState": "empty", "netState": "observed" },
+  { "store": "乙", "date": "2026-01-31", "netMinor": null, "returnDisplayMinor": null, "returnDisplayState": "empty", "netState": "missing" },
+  { "store": "乙", "date": "2026-02-01", "netMinor": 0, "returnDisplayMinor": null, "returnDisplayState": "empty", "netState": "observed" }
+]

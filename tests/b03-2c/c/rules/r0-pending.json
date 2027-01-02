@@ -1,0 +1,10 @@
+{
+  "scope": "C",
+  "ruleVersion": "r0",
+  "status": "pending",
+  "effectiveFrom": null,
+  "effectiveTo": null,
+  "netBasis": null,
+  "returnBasis": null,
+  "note": "场景 C 第一轮：旧表按原符号求和后又减退货展示，业务说明要求按发生日统计。两方说法各自成立，尚无有权人裁决；不得正式计算。"
+}

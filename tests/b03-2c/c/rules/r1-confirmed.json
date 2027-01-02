@@ -1,0 +1,22 @@
+{
+  "scope": "C",
+  "ruleVersion": "r1",
+  "status": "confirmed",
+  "effectiveFrom": "2026-01-31",
+  "effectiveTo": "2026-02-01",
+  "netBasis": "eventDate",
+  "returnBasis": "eventDate",
+  "currency": "CNY",
+  "adjudicator": "门店运营负责人（合成角色）",
+  "decidedOn": "2026-02-02",
+  "evidence": [
+    "rounds/round-1-unadjudicated.md",
+    "rounds/round-2-confirmed-r1.md"
+  ],
+  "display": {
+    "returnAbsolute": true,
+    "noReturn": "blank",
+    "zeroReturn": 0
+  },
+  "note": "场景 C 基线：经核类型的行按发生日保留符号求和得净额；退货展示列把每条退货先取绝对值再相加；无退货行留空，真实零退货显示 0；不回写原销售日。"
+}

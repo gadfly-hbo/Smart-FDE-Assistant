@@ -1,0 +1,22 @@
+{
+  "format": "sfde-e01-teaching-input",
+  "formatVersion": 1,
+  "datasetId": "e01-month-total-only",
+  "teachingScope": "synthetic-teaching",
+  "syntheticIdentity": "synthetic-e01-member-month",
+  "baseline": "2025-01",
+  "analysisMonth": "2026-11",
+  "cohortMonth": "2026-04",
+  "coverage": { "from": "2025-01", "to": "2026-11", "missingMonths": [] },
+  "authorization": { "status": "granted", "from": "2025-01", "to": "2026-11", "deniedMonths": [] },
+  "storeMaster": [
+    { "storeCode": "01", "storeName": "甲店", "effectiveFrom": "2025-01-01", "effectiveTo": "2026-12-31" },
+    { "storeCode": "02", "storeName": "乙店", "effectiveFrom": "2025-01-01", "effectiveTo": "2026-12-31" }
+  ],
+  "monthTotals": [
+    { "month": "2026-11", "total": 4 }
+  ],
+  "memberMonths": [],
+  "firstOrders": [],
+  "authoritativeFacts": []
+}

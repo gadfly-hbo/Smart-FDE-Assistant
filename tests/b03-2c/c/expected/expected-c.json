@@ -1,0 +1,56 @@
+{
+  "scope": "C",
+  "note": "验收侧独立预期（金额单位：分，来自 final/04 场景 C 原表，按 1 元 = 100 分换算；展示列 null 表示留空）。仅供验收与测试比对；规则运行实现与后续公共计算均不得读取本文件，也不得在本目录内反向硬编码。对照两支均从原六行出发，不带入同版冲突、零退货或 +15 变化。",
+  "sources": [
+    "docs/engineering/b03/final/04-验收方案与能力追溯.md#case-c",
+    "docs/engineering/b03/final/04-验收方案与能力追溯.md#change-c"
+  ],
+  "decisionCases": [
+    {
+      "name": "第一轮未决 r0",
+      "ruleVersion": "r0",
+      "expect": { "ok": false, "status": "stopped", "ruleStatus": "pending", "basis": null, "stoppedCodes": ["RULE_PENDING"] }
+    },
+    {
+      "name": "基线 r1 适用",
+      "ruleVersion": "r1",
+      "expect": { "ok": true, "status": "applicable", "ruleStatus": "confirmed", "basis": { "net": "eventDate", "returnDisplay": "eventDate" }, "stoppedCodes": [] }
+    },
+    {
+      "name": "当地 r2 适用",
+      "ruleVersion": "r2",
+      "expect": { "ok": true, "status": "applicable", "ruleStatus": "confirmed", "basis": { "net": "eventDate", "returnDisplay": "originalSaleDate" }, "stoppedCodes": [] }
+    },
+    {
+      "name": "未指定版本时 r1 与 r2 并存属歧义，不默认选基线",
+      "ruleVersion": null,
+      "expect": { "ok": false, "status": "stopped", "ruleStatus": null, "basis": null, "stoppedCodes": ["AMBIGUOUS_RULE"] }
+    }
+  ],
+  "baseline": {
+    "ruleVersion": "r1",
+    "rows": [
+      { "store": "甲", "date": "2026-01-31", "netMinor": 10000, "returnDisplayMinor": 2000 },
+      { "store": "甲", "date": "2026-02-01", "netMinor": -1000, "returnDisplayMinor": 1000 },
+      { "store": "乙", "date": "2026-02-01", "netMinor": 0, "returnDisplayMinor": null }
+    ],
+    "sum": { "netMinor": 9000, "returnDisplayMinor": 3000 }
+  },
+  "variant": {
+    "ruleVersion": "r2",
+    "rows": [
+      { "store": "甲", "date": "2026-01-31", "netMinor": 10000, "returnDisplayMinor": 3000 },
+      { "store": "甲", "date": "2026-02-01", "netMinor": -1000, "returnDisplayMinor": null },
+      { "store": "乙", "date": "2026-02-01", "netMinor": 0, "returnDisplayMinor": null }
+    ],
+    "sum": { "netMinor": 9000, "returnDisplayMinor": 3000 }
+  },
+  "publishedView20260131": {
+    "ruleVersion": "r1",
+    "reason": "1 月 31 日当时已发布视图按当日有效基线保留，不因事后 r2 改写",
+    "store": "甲",
+    "date": "2026-01-31",
+    "netMinor": 10000,
+    "returnDisplayMinor": 2000
+  }
+}

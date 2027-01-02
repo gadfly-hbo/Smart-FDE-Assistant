@@ -1,0 +1,13 @@
+{
+  "extends": "base.json",
+  "datasetId": "e01-start-conflict",
+  "baseline": "2026-11",
+  "firstOrders": [
+    { "memberId": "M0001", "firstOrderDate": "2026-11-05", "status": "verified" },
+    { "memberId": "M0002", "firstOrderDate": "2025-07-05", "status": "verified" },
+    { "memberId": "M0003", "firstOrderDate": "2026-11-03", "status": "verified" },
+    { "memberId": "M0004", "firstOrderDate": "2024-12-15", "status": "verified" },
+    { "memberId": "M0005", "firstOrderDate": null, "status": "missing" },
+    { "memberId": "M0006", "firstOrderDate": "2026-04-02", "status": "verified" }
+  ]
+}

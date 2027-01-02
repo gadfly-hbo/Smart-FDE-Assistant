@@ -1793,6 +1793,237 @@
         "minimal",
         "full"
       ]
+    },
+    {
+      "source": "resources/examples/e01/README.md",
+      "target": "resources/examples/e01/README.md",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-08",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e01/analysis.mjs",
+      "target": "resources/examples/e01/analysis.mjs",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-08",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e01/facts.mjs",
+      "target": "resources/examples/e01/facts.mjs",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-08",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e01/manifest.json",
+      "target": "resources/examples/e01/manifest.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-08",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e01/run.mjs",
+      "target": "resources/examples/e01/run.mjs",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-08",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e01/self-check.mjs",
+      "target": "resources/examples/e01/self-check.mjs",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-08",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e01/verify.mjs",
+      "target": "resources/examples/e01/verify.mjs",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-08",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e01/workbook.mjs",
+      "target": "resources/examples/e01/workbook.mjs",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-08",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e01/expected/cohort-april.json",
+      "target": "resources/examples/e01/expected/cohort-april.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-08",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e01/expected/november-attribution.json",
+      "target": "resources/examples/e01/expected/november-attribution.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-08",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e01/expected/rules.json",
+      "target": "resources/examples/e01/expected/rules.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-08",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e01/input/base.json",
+      "target": "resources/examples/e01/input/base.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-08",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e01/input/e01-a-effective.json",
+      "target": "resources/examples/e01/input/e01-a-effective.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-08",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e01/input/e01-b-invalid.json",
+      "target": "resources/examples/e01/input/e01-b-invalid.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-08",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e01/input/e01-c-recovered.json",
+      "target": "resources/examples/e01/input/e01-c-recovered.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-08",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e01/input/e01-c-unauthorized.json",
+      "target": "resources/examples/e01/input/e01-c-unauthorized.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-08",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e01/input/month-total-only.json",
+      "target": "resources/examples/e01/input/month-total-only.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-08",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e01/input/multi-store.json",
+      "target": "resources/examples/e01/input/multi-store.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-08",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e01/input/start-conflict.json",
+      "target": "resources/examples/e01/input/start-conflict.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-08",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e01/input/strict-keys.json",
+      "target": "resources/examples/e01/input/strict-keys.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-08",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "references/fragments/r05-knowledge-units.md",
+      "target": "references/fragments/r05-knowledge-units.md",
+      "kind": "static-copy",
+      "purpose": "derived-reference-fragment",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
     }
   ],
   "generated": [
@@ -1916,6 +2147,17 @@
     {
       "target": "references/sources/sfde-b03-r07-v1.md",
       "source": "references/practice/r07-compute-reuse.md",
+      "kind": "generated-practice-source",
+      "purpose": "practice-reference",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "target": "references/sources/sfde-b03-r05-v1.md",
+      "source": "references/practice/r05-knowledge-units.md",
       "kind": "generated-practice-source",
       "purpose": "practice-reference",
       "spec": "SFDE-02",

@@ -60,7 +60,8 @@ export const PRACTICE_SOURCES = [
     sourceId: "sfde-b03-practice-v1",
     kind: "practice-synthesis",
     title: "SFDE B03 实践归纳 R04：粒度、重发与接续替代",
-    revision: "B03-R04-2027.01",
+    // B03-2B (08B): in-place independent revision; B03-R04-2027.01 kept in the page's revision history.
+    revision: "B03-R04-2027.02",
     repoRel: "references/practice/r04-continuation.md",
     refsRel: "practice/r04-continuation.md",
     distName: "sfde-b03-practice-v1.md",
@@ -76,16 +77,28 @@ export const PRACTICE_SOURCES = [
     distName: "sfde-b03-r02-v1.md",
   },
   {
-    // B03-2F (09A): R07 practice synthesis for compute equivalence, same-return consumption and
-    // the E03 isolated teaching product. Independently revised; never published under the two
-    // authoritative document revisions.
+    // B03-2F (09A) / B03-2G-1 (09B-1): R07 practice synthesis for compute equivalence, same-return
+    // consumption, E03 isolated teaching and purpose-based placement of new computation.
+    // Independently revised in place; never published under the two authoritative document revisions.
     sourceId: "sfde-b03-r07-v1",
     kind: "practice-synthesis",
     title: "SFDE B03 实践归纳 R07：计算等价、归属与真实复用",
-    revision: "B03-R07-2027.01",
+    revision: "B03-R07-2027.02",
     repoRel: "references/practice/r07-compute-reuse.md",
     refsRel: "practice/r07-compute-reuse.md",
     distName: "sfde-b03-r07-v1.md",
+  },
+  {
+    // B03-2C (08C): R05 practice synthesis for hidden-rule extraction, boundary-object adjudication and
+    // independently consumable knowledge units (S04-C). Independently revised; never published under
+    // the two authoritative document revisions.
+    sourceId: "sfde-b03-r05-v1",
+    kind: "practice-synthesis",
+    title: "SFDE B03 实践归纳 R05：知识工程、隐性规则与可复用判断",
+    revision: "B03-R05-2027.01",
+    repoRel: "references/practice/r05-knowledge-units.md",
+    refsRel: "practice/r05-knowledge-units.md",
+    distName: "sfde-b03-r05-v1.md",
   },
 ];
 

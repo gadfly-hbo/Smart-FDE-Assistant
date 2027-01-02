@@ -1,0 +1,15 @@
+{
+  "scope": "C",
+  "batch": "C1",
+  "factVersion": "f1",
+  "currency": "CNY",
+  "events": [
+    { "id": "jia-sale-0131-a", "revision": "1", "store": "甲", "date": "2026-01-31", "type": "sale", "amountMinor": 12500, "originalSaleDate": null },
+    { "id": "jia-sale-0131-b", "revision": "1", "store": "甲", "date": "2026-01-31", "type": "sale", "amountMinor": 7300, "originalSaleDate": null },
+    { "id": "jia-return-0131", "revision": "1", "store": "甲", "date": "2026-01-31", "type": "return", "amountMinor": -1500, "originalSaleDate": "2026-01-31" },
+    { "id": "jia-return-0201", "revision": "1", "store": "甲", "date": "2026-02-01", "type": "return", "amountMinor": -2500, "originalSaleDate": "2026-01-31" },
+    { "id": "jia-sale-0201-extra", "revision": "1", "store": "甲", "date": "2026-02-01", "type": "sale", "amountMinor": 1500, "originalSaleDate": null },
+    { "id": "yi-sale-0201", "revision": "1", "store": "乙", "date": "2026-02-01", "type": "sale", "amountMinor": 0, "originalSaleDate": null }
+  ],
+  "issues": []
+}

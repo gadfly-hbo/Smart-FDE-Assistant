@@ -1,0 +1,87 @@
+{
+  "extends": "base.json",
+  "datasetId": "e01-b-invalid",
+  "coverage": {
+    "missingMonths": [
+      "2026-08"
+    ]
+  },
+  "authoritativeFacts": [
+    {
+      "factId": "member-month-authoritative",
+      "version": "v1",
+      "status": "invalid",
+      "months": [
+        "2026-08"
+      ],
+      "rows": [
+        {
+          "memberId": "M0006",
+          "month": "2026-08",
+          "storeCode": "01"
+        }
+      ],
+      "correction": {
+        "status": "confirmed",
+        "note": "正式更正：旧八月覆盖不再适用；本例没有其他可核来源。"
+      }
+    }
+  ],
+  "memberMonths": [
+    {
+      "memberId": "M0001",
+      "month": "2026-04",
+      "storeCode": "01"
+    },
+    {
+      "memberId": "M0001",
+      "month": "2026-10",
+      "storeCode": "01"
+    },
+    {
+      "memberId": "M0001",
+      "month": "2026-11",
+      "storeCode": "01"
+    },
+    {
+      "memberId": "M0002",
+      "month": "2025-07",
+      "storeCode": "01"
+    },
+    {
+      "memberId": "M0002",
+      "month": "2025-10",
+      "storeCode": "01"
+    },
+    {
+      "memberId": "M0002",
+      "month": "2026-01",
+      "storeCode": "01"
+    },
+    {
+      "memberId": "M0002",
+      "month": "2026-04",
+      "storeCode": "01"
+    },
+    {
+      "memberId": "M0003",
+      "month": "2026-11",
+      "storeCode": "01"
+    },
+    {
+      "memberId": "M0004",
+      "month": "2026-11",
+      "storeCode": "01"
+    },
+    {
+      "memberId": "M0005",
+      "month": "2026-11",
+      "storeCode": "01"
+    },
+    {
+      "memberId": "M0006",
+      "month": "2026-04",
+      "storeCode": "01"
+    }
+  ]
+}

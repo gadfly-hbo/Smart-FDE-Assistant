@@ -1,0 +1,6 @@
+[
+  { "memberId": "M0001", "group": "prior-month", "priorMonth": "2026-10", "sharePercent": 25 },
+  { "memberId": "M0003", "group": "new", "priorMonth": null, "sharePercent": 25 },
+  { "memberId": "M0004", "group": "before-baseline", "priorMonth": null, "sharePercent": 25 },
+  { "memberId": "M0005", "group": "pending", "priorMonth": null, "sharePercent": 25 }
+]

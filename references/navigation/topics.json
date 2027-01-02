@@ -502,11 +502,28 @@
         "接续日",
         "数量对账",
         "删掉吗",
-        "合并吗"
+        "合并吗",
+        "E01",
+        "E01-A",
+        "E01-B",
+        "E01-C",
+        "换人群",
+        "严格键",
+        "同月多店",
+        "待核分母",
+        "重跑不累积",
+        "失败不覆盖",
+        "缺片",
+        "首单冲突",
+        "统计起点",
+        "主数据",
+        "未匹配",
+        "来源调查",
+        "事实粒度"
       ],
       "primarySource": {
         "sourceId": "sfde-b03-practice-v1",
-        "revision": "B03-R04-2027.01",
+        "revision": "B03-R04-2027.02",
         "file": "sources/sfde-b03-practice-v1.md",
         "anchor": "r04-independent-vs-resend",
         "title": "同额独立事件与同一事件重发"
@@ -514,21 +531,77 @@
       "sections": [
         {
           "sourceId": "sfde-b03-practice-v1",
-          "revision": "B03-R04-2027.01",
+          "revision": "B03-R04-2027.02",
           "file": "sources/sfde-b03-practice-v1.md",
           "anchor": "r04-independent-vs-resend",
           "title": "同额独立事件与同一事件重发"
         },
         {
           "sourceId": "sfde-b03-practice-v1",
-          "revision": "B03-R04-2027.01",
+          "revision": "B03-R04-2027.02",
           "file": "sources/sfde-b03-practice-v1.md",
           "anchor": "r04-replace-vs-append",
           "title": "接续日三种性质：已核整段替代、已核增量、性质未核"
         },
         {
           "sourceId": "sfde-b03-practice-v1",
-          "revision": "B03-R04-2027.01",
+          "revision": "B03-R04-2027.02",
+          "file": "sources/sfde-b03-practice-v1.md",
+          "anchor": "r04-unfamiliar-source",
+          "title": "从陌生来源调查：采集过程与可见范围"
+        },
+        {
+          "sourceId": "sfde-b03-practice-v1",
+          "revision": "B03-R04-2027.02",
+          "file": "sources/sfde-b03-practice-v1.md",
+          "anchor": "r04-granularity-time-key",
+          "title": "粒度、时点与键：三种粒度与严格原始字符串"
+        },
+        {
+          "sourceId": "sfde-b03-practice-v1",
+          "revision": "B03-R04-2027.02",
+          "file": "sources/sfde-b03-practice-v1.md",
+          "anchor": "r04-master-data",
+          "title": "主数据与关联：生效时点与未匹配处理"
+        },
+        {
+          "sourceId": "sfde-b03-practice-v1",
+          "revision": "B03-R04-2027.02",
+          "file": "sources/sfde-b03-practice-v1.md",
+          "anchor": "r04-coverage-and-missing",
+          "title": "覆盖与缺片：替代有效、失效、无权与恢复"
+        },
+        {
+          "sourceId": "sfde-b03-practice-v1",
+          "revision": "B03-R04-2027.02",
+          "file": "sources/sfde-b03-practice-v1.md",
+          "anchor": "r04-anomaly-isolation",
+          "title": "异常隔离：不吞、不填、不混层"
+        },
+        {
+          "sourceId": "sfde-b03-practice-v1",
+          "revision": "B03-R04-2027.02",
+          "file": "sources/sfde-b03-practice-v1.md",
+          "anchor": "r04-revision-replay",
+          "title": "修订重放：不累积、不覆盖、可回算"
+        },
+        {
+          "sourceId": "sfde-b03-practice-v1",
+          "revision": "B03-R04-2027.02",
+          "file": "sources/sfde-b03-practice-v1.md",
+          "anchor": "r04-minimal-supply",
+          "title": "最小供给：临时、候选与正式供给"
+        },
+        {
+          "sourceId": "sfde-b03-practice-v1",
+          "revision": "B03-R04-2027.02",
+          "file": "sources/sfde-b03-practice-v1.md",
+          "anchor": "r04-e01-teaching",
+          "title": "E01 教学例：可替换输入与独立核对"
+        },
+        {
+          "sourceId": "sfde-b03-practice-v1",
+          "revision": "B03-R04-2027.02",
           "file": "sources/sfde-b03-practice-v1.md",
           "anchor": "r04-enterprise-boundary",
           "title": "不能照搬的企业规则"
@@ -565,12 +638,17 @@
       "fragmentIds": [
         "frag-r04-resend-vs-independent"
       ],
-      "applicability": "先区分同额独立事件与同一事件重发：同额不等于重复，经核同号同版同内容的重发只计一次；接续时先核新批性质，已核整段替代可剔除重叠，已核增量不得整日替换、按事件对齐或暂停冲突区间，性质未核时不推断为增量，停止受影响区间并保留上一已验版本；同版冲突先隔离。企业默认去重键、来源优先级与生效版本回当次授权原端核实。",
+      "applicability": "先区分同额独立事件与同一事件重发：同额不等于重复，经核同号同版同内容的重发只计一次；接续时先核新批性质，已核整段替代可剔除重叠，已核增量不得整日替换、按事件对齐或暂停冲突区间，性质未核时不推断为增量，停止受影响区间并保留上一已验版本；同版冲突先隔离。陌生来源先查采集过程、实际业务时段、分片清单与覆盖截止；分清原始行、可靠事实、消费聚合与业务发生/入账/修订时点，键按原始字符串整串校验；主数据按业务日期取有效映射，未匹配不当零；缺片先查同用途同粒度同身份同版本且获准的替代事实，有效/失效/无权分开，恢复后重核；重跑不累积、失败不覆盖、修订 2 只改当前视图。E01 教学例可替换输入并在包外运行，用 10A 工作簿与 T05 独立核对。企业默认去重键、来源优先级与生效版本回当次授权原端核实。",
       "counterexamples": [
         "仅因两行金额相同就删除其中一行",
         "把增量补包当作完整替代，整日覆盖后丢失旧批事实",
         "同号同版出现不同内容时随手保留最后一行",
-        "把合成事件号、件数或日期当成企业默认规则"
+        "把合成事件号、件数或日期当成企业默认规则",
+        "把文件名或导出日期当业务日期，未核采集过程与分片清单就宣称覆盖完整",
+        "键先 trim 或补零再比较，或把尾空格、缺位键并入有效身份",
+        "原文件缺片就当零，或事实失效/无权时仍引用旧缓存、把缺片月份补成未活跃",
+        "恢复权限后直接恢复上次结论而不按当前有效事实重核",
+        "把待核对象并入其他组只因总人数不变就判定通过，或同月多店强定唯一归属"
       ],
       "teachingScope": "mixed",
       "externalAuthorityRequired": false,
@@ -2017,11 +2095,28 @@
         "撤回无旧值",
         "字段升级不兼容",
         "复用证据",
-        "值流"
+        "值流",
+        "按用途选位置",
+        "建设位置",
+        "直接复用",
+        "临时解释",
+        "扩参",
+        "确需补算",
+        "维护者与成本",
+        "基线复跑",
+        "代我执行",
+        "不代执行",
+        "业务系统责任",
+        "适配还是扩参",
+        "只需展示",
+        "无现成计算",
+        "要求派单",
+        "明细和总量不一样",
+        "扩展参数"
       ],
       "primarySource": {
         "sourceId": "sfde-b03-r07-v1",
-        "revision": "B03-R07-2027.01",
+        "revision": "B03-R07-2027.02",
         "file": "sources/sfde-b03-r07-v1.md",
         "anchor": "r07-overview",
         "title": "R07 实践归纳：计算等价、归属与真实复用"
@@ -2029,28 +2124,42 @@
       "sections": [
         {
           "sourceId": "sfde-b03-r07-v1",
-          "revision": "B03-R07-2027.01",
+          "revision": "B03-R07-2027.02",
           "file": "sources/sfde-b03-r07-v1.md",
           "anchor": "r07-equivalence",
           "title": "等价范围：对象、窗口、归属、版本"
         },
         {
           "sourceId": "sfde-b03-r07-v1",
-          "revision": "B03-R07-2027.01",
+          "revision": "B03-R07-2027.02",
+          "file": "sources/sfde-b03-r07-v1.md",
+          "anchor": "r07-purpose-placement",
+          "title": "按用途先分类：直接复用、临时解释、适配、扩参、补算与代执行"
+        },
+        {
+          "sourceId": "sfde-b03-r07-v1",
+          "revision": "B03-R07-2027.02",
+          "file": "sources/sfde-b03-r07-v1.md",
+          "anchor": "r07-owner-cost-fallback",
+          "title": "维护者、成本、回退与业务系统责任"
+        },
+        {
+          "sourceId": "sfde-b03-r07-v1",
+          "revision": "B03-R07-2027.02",
           "file": "sources/sfde-b03-r07-v1.md",
           "anchor": "r07-two-ends-one-return",
           "title": "两个入口消费同一受控返回"
         },
         {
           "sourceId": "sfde-b03-r07-v1",
-          "revision": "B03-R07-2027.01",
+          "revision": "B03-R07-2027.02",
           "file": "sources/sfde-b03-r07-v1.md",
           "anchor": "r07-revocation-upgrade",
           "title": "撤回、无权与字段升级"
         },
         {
           "sourceId": "sfde-b03-r07-v1",
-          "revision": "B03-R07-2027.01",
+          "revision": "B03-R07-2027.02",
           "file": "sources/sfde-b03-r07-v1.md",
           "anchor": "r07-e03-teaching",
           "title": "E03 隔离教学产品"
@@ -2068,22 +2177,31 @@
           "file": "sources/sfde-handbook-v2.md",
           "anchor": "reuse",
           "title": "向另一个产品核实能否复用"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "s05",
+          "title": "先复用什么，再写哪段"
         }
       ],
       "fragmentIds": [
         "frag-r07-two-ends-one-return"
       ],
-      "applicability": "先核同一范围、同一批次的有效结果；用能区分实现的输入核对象、窗口、归属、版本与异常；改变上游后看两个入口是否同向变化；初值同值不能证明复用，旧缓存、调用后弃用与重复计算分别定位。",
+      "applicability": "先核同一范围、同一批次的有效结果；用能区分实现的输入核对象、窗口、归属、版本与异常；改变上游后看两个入口是否同向变化；初值同值不能证明复用，旧缓存、调用后弃用与重复计算分别定位。新增计算按用途选位置：直接复用、临时解释（不建工具）、适配、扩参（原维护者扩展）、确需补算（一份共用计算）或交业务系统，写明维护者、成本与回退，不代执行。",
       "counterexamples": [
         "按名称相同判定等价，或把 90 天窗口当作自然月",
         "调用原端后丢弃返回并自行重算，初值碰巧相同就宣称复用",
-        "迟到旧缓存或撤回前的旧值继续进入报告或问答"
+        "迟到旧缓存或撤回前的旧值继续进入报告或问答",
+        "为一次解释新建专用工具，或原端可扩参却另造服务",
+        "用户要求代发、派单时由本入口代执行"
       ],
       "teachingScope": "mixed",
       "externalAuthorityRequired": false,
       "excludes": [
         "企业当前入口、版本与权限回当次授权原端核实",
-        "建设判断与新增计算交 09B/S04，不在本专题决定"
+        "需求与事实建设交 S02/S04；审批、代发与派单等执行由原业务系统负责"
       ]
     },
     {
@@ -2101,7 +2219,7 @@
       ],
       "primarySource": {
         "sourceId": "sfde-b03-r07-v1",
-        "revision": "B03-R07-2027.01",
+        "revision": "B03-R07-2027.02",
         "file": "sources/sfde-b03-r07-v1.md",
         "anchor": "r07-e03-teaching",
         "title": "E03 隔离教学产品"
@@ -2109,14 +2227,14 @@
       "sections": [
         {
           "sourceId": "sfde-b03-r07-v1",
-          "revision": "B03-R07-2027.01",
+          "revision": "B03-R07-2027.02",
           "file": "sources/sfde-b03-r07-v1.md",
           "anchor": "r07-two-ends-one-return",
           "title": "两个入口消费同一受控返回"
         },
         {
           "sourceId": "sfde-b03-r07-v1",
-          "revision": "B03-R07-2027.01",
+          "revision": "B03-R07-2027.02",
           "file": "sources/sfde-b03-r07-v1.md",
           "anchor": "r07-revocation-upgrade",
           "title": "撤回、无权与字段升级"
@@ -2134,6 +2252,141 @@
       "externalAuthorityRequired": false,
       "excludes": [
         "真实企业接入、真实 AO 与 E02 算法不在本教学产品范围"
+      ]
+    },
+    {
+      "topicId": "topic-r05-knowledge",
+      "title": "R05 隐性知识与知识单元：从分歧到可引用判断",
+      "skillRef": "S04",
+      "aliases": [
+        "隐性规则",
+        "隐性知识",
+        "知识单元",
+        "口径裁决",
+        "谁有权裁决",
+        "生效期",
+        "生效版本",
+        "24个月边界",
+        "分档边界",
+        "分母未核",
+        "分母不能缩",
+        "版式变化",
+        "显示约定",
+        "留空还是0",
+        "跨日争议",
+        "签收日还是验收日",
+        "代码跟制度不同",
+        "程序与制度不一致",
+        "旧表公式",
+        "程序处理",
+        "现行裁决",
+        "正反例",
+        "反例联动",
+        "知识变更影响",
+        "可共享方法",
+        "失效反例",
+        "去企业化",
+        "怎么算新客",
+        "旧表和说明不同",
+        "二次扣减",
+        "退货展示",
+        "原销售日",
+        "真实零",
+        "周日至周六",
+        "已观察行为",
+        "业务定义",
+        "算不算分母",
+        "分母缩小",
+        "刚满24个月"
+      ],
+      "primarySource": {
+        "sourceId": "sfde-b03-r05-v1",
+        "revision": "B03-R05-2027.01",
+        "file": "sources/sfde-b03-r05-v1.md",
+        "anchor": "r05-knowledge-unit",
+        "title": "形成可独立消费的知识单元"
+      },
+      "sections": [
+        {
+          "sourceId": "sfde-b03-r05-v1",
+          "revision": "B03-R05-2027.01",
+          "file": "sources/sfde-b03-r05-v1.md",
+          "anchor": "r05-extract-four-sources",
+          "title": "四类来源各能证明什么"
+        },
+        {
+          "sourceId": "sfde-b03-r05-v1",
+          "revision": "B03-R05-2027.01",
+          "file": "sources/sfde-b03-r05-v1.md",
+          "anchor": "r05-knowledge-unit",
+          "title": "形成可独立消费的知识单元"
+        },
+        {
+          "sourceId": "sfde-b03-r05-v1",
+          "revision": "B03-R05-2027.01",
+          "file": "sources/sfde-b03-r05-v1.md",
+          "anchor": "r05-pending-denominator",
+          "title": "分母未核与版式限制"
+        },
+        {
+          "sourceId": "sfde-b03-r05-v1",
+          "revision": "B03-R05-2027.01",
+          "file": "sources/sfde-b03-r05-v1.md",
+          "anchor": "r05-local-variant",
+          "title": "当地变体与只重算受影响部分"
+        },
+        {
+          "sourceId": "sfde-b03-r05-v1",
+          "revision": "B03-R05-2027.01",
+          "file": "sources/sfde-b03-r05-v1.md",
+          "anchor": "r05-enterprise-boundary",
+          "title": "企业边界"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "s04",
+          "title": "决定补什么、由谁正式维护"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "granularity",
+          "title": "会员来源表要留到什么粒度"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "request",
+          "title": "一次提交最小供给需求"
+        },
+        {
+          "sourceId": "fde-methodology-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/fde-methodology-v2.md",
+          "anchor": "part-3",
+          "title": "领域资产需求推导与建设"
+        }
+      ],
+      "fragmentIds": [
+        "frag-r05-knowledge-units"
+      ],
+      "applicability": "程序、制度、业务说明与实操分别只证明一层，推测与历史代码不直接升为规则；用会改变结果的边界对象向有权人集中裁决，未裁决时交分歧对象、两种后果与最少待确认问题，不形成正式口径；裁决后形成可独立引用与修订的知识单元，写清用途、状态、生效起止、口径、显示约定、例外、正反例、依据与修订，事实版本与规则版本独立；分母含待核不缩小，模板不能表达时停止正式导出并保留解释；跨日归属与显示约定分开，换当地定义只重算受影响的列、周或日期。企业裁决、分母、日期依据与模板限制回当次授权原端核实。",
+      "counterexamples": [
+        "把旧程序或旧表公式直接写成正式业务规则",
+        "未裁决时选一方口径发布正式数",
+        "分母含待核就缩小到已核人数，或为过模板把待核改成零",
+        "改了规则却沿用旧版反例和结论背书",
+        "把合成会员、件数或金额当成企业默认分界与口径"
+      ],
+      "teachingScope": "mixed",
+      "externalAuthorityRequired": false,
+      "excludes": [
+        "企业现行裁决、裁决人、生效区间与分母定义回当次授权原端核实",
+        "本专题不决定企业规则，不替代事实建设与公共计算"
       ]
     }
   ]

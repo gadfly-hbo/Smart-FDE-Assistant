@@ -371,7 +371,7 @@ test("B03-02-T01 R04 sample distinguishes independent events from resend and lin
   assertEqual(topic.topicId, "topic-r04-continuation", "routes to R04 continuation topic");
   assertEqual(topic.teachingScope, "mixed", "topic mixes general method and synthetic teaching");
   assertEqual(topic.primarySource.sourceId, "sfde-b03-practice-v1", "practice source is primary");
-  assertEqual(topic.primarySource.revision, "B03-R04-2027.01", "practice revision is independent");
+  assertEqual(topic.primarySource.revision, "B03-R04-2027.02", "practice revision is independent");
   assert(topic.sections.some((s) => s.sourceId === "sfde-handbook-v2" && s.anchor === "s02"), "handbook s02 section linked");
   assert(topic.sections.some((s) => s.sourceId === "sfde-handbook-v2" && s.anchor === "followup"), "handbook identity check section linked");
   assert(topic.sections.some((s) => s.sourceId === "sfde-handbook-v2" && s.anchor === "granularity"), "handbook granularity section linked");
@@ -379,7 +379,7 @@ test("B03-02-T01 R04 sample distinguishes independent events from resend and lin
   const frag = topic.fragments.find((f) => f.fragmentId === "frag-r04-resend-vs-independent");
   assert(frag, "R04 synthetic fragment attached");
   assertEqual(frag!.sourceId, "sfde-b03-practice-v1", "fragment source is the practice source");
-  assertEqual(frag!.revision, "B03-R04-2027.01", "fragment revision follows practice revision");
+  assertEqual(frag!.revision, "B03-R04-2027.02", "fragment revision follows practice revision");
   assertEqual(frag!.teachingScope, "synthetic-teaching", "fragment labeled synthetic teaching");
   const fragText = frag!.content ?? "";
   assert(fragText.includes("独立事件") && fragText.includes("重发"), "fragment distinguishes independent events from resend");
@@ -393,7 +393,7 @@ test("B03-02-T01 R04 sample distinguishes independent events from resend and lin
     ids.includes("fde-methodology-v2") && ids.includes("sfde-handbook-v2") && ids.includes("sfde-b03-practice-v1"),
     "practice and both authoritative sources returned",
   );
-  assertEqual(res.sources.find((s) => s.sourceId === "sfde-b03-practice-v1")!.revision, "B03-R04-2027.01", "practice revision in sources");
+  assertEqual(res.sources.find((s) => s.sourceId === "sfde-b03-practice-v1")!.revision, "B03-R04-2027.02", "practice revision in sources");
   assert(res.sources.filter((s) => s.sourceId !== "sfde-b03-practice-v1").every((s) => s.revision === "V2.0定稿"), "old sources keep V2.0定稿");
   assert(res.limitations.some((l) => l.includes("合成教学")), "limitations flag synthetic teaching");
   const practiceText = readFileSync(join(refsRoot, "sources/sfde-b03-practice-v1.md"), "utf8");
@@ -439,7 +439,7 @@ test("B03-02-T03 stale practice revision and digest are detected and recover; br
   const manifest = JSON.parse(originalManifest);
   const practice = manifest.sources.find((s: any) => s.sourceId === "sfde-b03-practice-v1");
   assert(practice, "practice source present in package manifest");
-  practice.revision = "B03-R04-2027.02";
+  practice.revision = "B03-R04-2099.99";
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
   const stale = validateReferences({ packageRoot: staleDir });
   assertEqual(stale.ok, false, "changed practice revision blocks validation");
@@ -594,7 +594,7 @@ test("B03-02-FIX-R01 practice page separates three natures and recomputes rows, 
 
   // Fragment stays short for on-demand reference; page keeps revision history text.
   assert(fragText.split("\n").length <= 40, "fragment remains a short excerpt");
-  assert(page.includes("| `B03-R04-2027.01` |") && page.includes("| 当前 |"), "revision history row kept");
+  assert(page.includes("| `B03-R04-2027.02` |") && page.includes("| 当前 |") && page.includes("| `B03-R04-2027.01` |"), "current revision plus history row kept");
 });
 
 test("B03-02-FIX-R02 practice scope/originalAnchor/revision and practice link anchors are blocked before distribution and recover", () => {
@@ -635,7 +635,7 @@ test("B03-02-FIX-R02 practice scope/originalAnchor/revision and practice link an
     const mp = join(dir, "references/fragments/manifest.json");
     const text0 = readFileSync(fp, "utf8");
     const manifest0 = readFileSync(mp, "utf8");
-    const next = text0.replace("（修订 `B03-R04-2027.01`）", "（修订 `B03-R04-2027.02`）");
+    const next = text0.replace("（修订 `B03-R04-2027.02`）", "（修订 `B03-R04-2027.99`）");
     assert(next !== text0, "fragment declares its revision in the body");
     writeFileSync(fp, next);
     const m = JSON.parse(manifest0);
@@ -684,7 +684,7 @@ test("B03-02-FIX-R02 practice scope/originalAnchor/revision and practice link an
   // Practice page header shows a revision different from the manifest revision.
   {
     const bad = join(makeTempDir("sfde-r04-fix-s4a-"), "r04-continuation.md");
-    const badText = practiceText.replace("修订 `B03-R04-2027.01` ｜ 本页各节锚点可单独引用", "修订 `B03-R04-2027.02` ｜ 本页各节锚点可单独引用");
+    const badText = practiceText.replace("修订 `B03-R04-2027.02` ｜ 本页各节锚点可单独引用", "修订 `B03-R04-2027.99` ｜ 本页各节锚点可单独引用");
     assert(badText !== practiceText, "practice page header declares its revision");
     writeFileSync(bad, badText);
     const pkg = buildInto(bad, "sfde-r04-fix-s4a");

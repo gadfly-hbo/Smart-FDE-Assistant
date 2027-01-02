@@ -1,0 +1,41 @@
+{
+  "format": "sfde-e01-teaching-product",
+  "formatVersion": 1,
+  "exampleId": "e01-member-month-facts",
+  "teachingScope": "synthetic-teaching",
+  "syntheticIdentity": "synthetic-e01-member-month",
+  "declaredScope": "E01 隔离教学：合成会员月事实、严格字符串键、缺片与权威替代、起点首单冲突、同月多店、待核分母与工作簿对账。真实企业系统不在范围内；不连接任何外部系统；不登记为正式连接。",
+  "entry": "run.mjs",
+  "selfCheck": "run.mjs --self-check",
+  "defaultEnabled": false,
+  "enableFlag": "--enable-isolated-teaching",
+  "publicDependencies": [
+    { "path": "package.json", "purpose": "包根标识" },
+    { "path": "release/release-record.json", "purpose": "包根标识" },
+    { "path": "tools/lib/result/render.mjs", "purpose": "10A 最小展示渲染" },
+    { "path": "tools/lib/result/xlsx.mjs", "purpose": "10A 最小 XLSX 读写" },
+    { "path": "tools/sfde.mjs", "purpose": "T05 verify.compare" },
+    { "path": "schemas/", "purpose": "T05 输入 Schema" }
+  ],
+  "runtime": {
+    "node": ">=24.21.0",
+    "offline": true,
+    "network": false
+  },
+  "inputs": [
+    "input/base.json",
+    "input/e01-a-effective.json",
+    "input/e01-b-invalid.json",
+    "input/e01-c-unauthorized.json",
+    "input/e01-c-recovered.json",
+    "input/strict-keys.json",
+    "input/start-conflict.json",
+    "input/multi-store.json",
+    "input/month-total-only.json"
+  ],
+  "expectations": [
+    "expected/november-attribution.json",
+    "expected/cohort-april.json",
+    "expected/rules.json"
+  ]
+}

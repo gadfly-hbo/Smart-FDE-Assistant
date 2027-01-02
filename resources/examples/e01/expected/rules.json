@@ -1,0 +1,14 @@
+{
+  "rulesVersion": 1,
+  "fieldTypes": {
+    "memberId": { "type": "string", "required": true },
+    "group": { "type": "string", "required": true },
+    "priorMonth": { "type": "string-or-null", "required": false, "nullable": true },
+    "sharePercent": { "type": "number", "required": true }
+  },
+  "stringIdentity": "exact",
+  "ordering": "unordered",
+  "nullRules": { "missingEqualsZero": false, "distinctStates": true },
+  "requiredChecks": ["schema", "keys", "set", "fields"],
+  "summary": { "sumFields": ["sharePercent"], "groupBy": ["group"] }
+}

@@ -26,7 +26,7 @@ const R03_DRIFT_REVISION = "B03-R03-2099.99";
 const R03_TOPIC = "topic-r03-scope-and-formalization";
 const R03_FRAGMENT = "frag-r03-scope-and-regional-count";
 const R04_SOURCE = "sfde-b03-practice-v1";
-const R04_REVISION = "B03-R04-2027.01";
+const R04_REVISION = "B03-R04-2027.02";
 
 type Row = Record<string, any>;
 
@@ -83,7 +83,7 @@ test("08A S04 sfde-assets 通过 Skills 编写规范：名称唯一、十章齐�
     "B 数据工程",
     "C 知识工程",
     "D 本体工程",
-    "本批不声称已实现",
+    "知识工程缺口",
     "零建设",
     "删去后哪个结果会失败",
     "地区去重人数",
@@ -110,7 +110,7 @@ test("08A S04 sfde-assets 通过 Skills 编写规范：名称唯一、十章齐�
     "无权时停在该层",
     "不直接向三仓写入",
     "R04",
-    "E01 仍由 08B 交付",
+    "resources/examples/e01/",
     "PLUGIN_ROOT",
     "SKILL_DIR",
     "当前工作目录",
@@ -129,7 +129,6 @@ test("08A S04 sfde-assets 通过 Skills 编写规范：名称唯一、十章齐�
     "skills/sfde-reuse",
     "references/practice/r05",
     "references/practice/r06",
-    "topic-r05",
     "topic-r06",
     "E03",
     "模拟产品",

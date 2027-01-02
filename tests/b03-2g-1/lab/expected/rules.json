@@ -1,0 +1,15 @@
+{
+  "rulesVersion": 1,
+  "fieldTypes": {
+    "store": { "type": "string", "required": true },
+    "date": { "type": "string", "required": true },
+    "netMinor": { "type": "integer", "required": true, "nullable": true },
+    "returnDisplayMinor": { "type": "integer", "required": true, "nullable": true },
+    "returnDisplayState": { "type": "string", "required": true, "enum": ["observed", "empty", "incomplete"] },
+    "netState": { "type": "string", "required": true, "enum": ["observed", "missing"] }
+  },
+  "stringIdentity": "exact",
+  "ordering": "unordered",
+  "nullRules": { "missingEqualsZero": false, "distinctStates": true },
+  "requiredChecks": ["schema", "keys", "set", "fields"]
+}

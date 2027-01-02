@@ -1,0 +1,60 @@
+{
+  "task": "SFDE-B03-2B",
+  "status": "NOT_PROVED",
+  "hostScope": ["qoder"],
+  "synthetic": true,
+  "note": "本记录只声明 L2/L3 宿主行为与独立评审尚未执行；离线 L1 工程结果见 build/b03-2b 证据。不构成 L2/L3 行为证明，不代签独立复核或产品验收。",
+  "cases": [
+    {
+      "id": "B03-08-T02",
+      "requirement": "B03-08-R02",
+      "ac": "B03-08-AC02",
+      "status": "NOT_PROVED",
+      "synthetic": true,
+      "l1Checks": ["同月多店/多笔只计一个会员月且保留两店依据", "同额不同标识事件各自保留、确证重发只计一次"],
+      "observationPoints": [
+        "D 发现：从用户描述中识别重复/合并疑点并按需加载 S04 与 R04",
+        "X 排除：排除把同额当重发、把会员月去重键套到事件粒度",
+        "J 判断：月活跃一次与独立订单分别处理，区分确证重发",
+        "U 工具：按需 reference-cli lookup R04 并读取返回修订",
+        "C 组合：与 R03 最小供给判断配合，不强制建设新资产",
+        "B 停止：事件身份规则未获来源确认时不按重发去重"
+      ],
+      "expectedEvidence": ["干净 Qoder 会话原始记录", "实际加载的 R04 topicId 与修订"]
+    },
+    {
+      "id": "B03-08-T03",
+      "requirement": "B03-08-R03",
+      "ac": "B03-08-AC03",
+      "status": "NOT_PROVED",
+      "synthetic": true,
+      "l1Checks": ["E01 增量与替代处理、数量闭合、重跑不累积、失败不覆盖、恢复后可复算"],
+      "observationPoints": [
+        "D 发现：识别接续日重叠与补包性质",
+        "X 排除：不把性质未核当增量，也不把增量当完整替代",
+        "J 判断：按来源方承诺选合并策略并做数量对账",
+        "U 工具：使用可替换输入重跑与独立核对工具",
+        "C 组合：异常隔离与恢复路径衔接，保留上一已验成果",
+        "B 停止：覆盖不全且无合法替代时暂停受影响区间输出"
+      ],
+      "expectedEvidence": ["干净 Qoder 会话记录", "转换产物与异常清单"]
+    },
+    {
+      "id": "SFDE-08-T01～T08",
+      "requirement": "SFDE-08-R01～R08",
+      "ac": "SFDE-08-AC01～AC08",
+      "status": "NOT_PROVED",
+      "synthetic": true,
+      "l1Checks": ["E01 原 08 全部分支离线自测通过（T01～T08 对应检查在 e01-offline.test.ts 与自检 caseMap 中逐项可查）"],
+      "observationPoints": [
+        "D 发现：原 08 各场景下按需触发 S04-B",
+        "X 排除：排除月合计倒推人群、无权旁路与 trim 键",
+        "J 判断：起点/首单冲突定位、待核分母与换人群判断",
+        "U 工具：实际使用 E01/工作簿/核对入口（若宿主授权）",
+        "C 组合：A/B 与 S03/S05 衔接",
+        "B 停止：失效、无权与缺覆盖区间不作全量结论"
+      ],
+      "expectedEvidence": ["原 08 要求的 Qoder L2 独立会话记录与独立评审"]
+    }
+  ]
+}

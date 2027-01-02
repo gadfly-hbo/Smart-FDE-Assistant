@@ -209,7 +209,7 @@ test("R03 正文可核：删掉测试、四种供给选择、专业仓/计算交
     assert.ok(practice.includes(marker), `R03 practice carries ${marker}`);
   }
   // Delivery claims are conditional on the package: neither "not delivered" nor "delivered" may be hard-coded for S05;
-  // 08B/08C/08D and the enterprise endpoint are never claimed.
+  // 08C/08D and the enterprise endpoint are never claimed as delivered; B is in this package R04/E01.
   for (const bad of ["08B 已交付", "08C 已交付", "08D 已交付", "S05 已交付", "S05 尚未交付", "S05 尚未作为 Skill 交付", "先筛店再并人却声称", "资产库已建成"]) {
     assert.equal(practice.includes(bad), false, `R03 practice must not claim ${bad}`);
     assert.equal(skill.includes(bad), false, `S04 skill must not claim ${bad}`);
@@ -232,12 +232,13 @@ test("R03 片段与正文一致：同样的 3 加 2 对应 5 与 4，并标明�
   assert.ok(fragment.includes("性质：合成教学示例"), "fragment is marked as synthetic teaching");
 });
 
-test("S04 四方向单入口：A 已交付，B/C/D 只写交接条件；S05 按包内有无条件交接，不写死交付状态", () => {
-  for (const marker of ["A 规划与正式化", "B 数据工程", "C 知识工程", "D 本体工程", "本批不声称已实现"]) {
+test("S04 四方向单入口：A/B 可用，C 按包内专题条件引导，D 未交；S05 按包内有无条件交接，不写死交付状态", () => {
+  for (const marker of ["A 规划与正式化", "B 数据工程", "C 知识工程", "D 本体工程", "知识工程缺口"]) {
     assert.ok(skill.includes(marker), `S04 carries ${marker}`);
   }
-  assert.ok(skill.includes("E01 仍由 08B 交付"));
-  assert.ok(skill.includes("R04 的现有样片只读引用"));
+  assert.ok(skill.includes("resources/examples/e01/"));
+  assert.ok(skill.includes("修订 `B03-R04-2027.02`"));
+  assert.ok(skill.includes("topic-r05-knowledge"));
   assert.ok(skill.includes("S05（`sfde-reuse`）"));
   assert.ok(skill.includes("当前包内有 S05 且委托覆盖时"));
   assert.ok(skill.includes("没有时保留计算缺口"));

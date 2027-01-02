@@ -1,0 +1,48 @@
+{
+  "format": "sfde-e01-teaching-input",
+  "formatVersion": 1,
+  "datasetId": "e01-base",
+  "teachingScope": "synthetic-teaching",
+  "syntheticIdentity": "synthetic-e01-member-month",
+  "baseline": "2025-01",
+  "analysisMonth": "2026-11",
+  "cohortMonth": "2026-04",
+  "coverage": {
+    "from": "2025-01",
+    "to": "2026-11",
+    "missingMonths": []
+  },
+  "authorization": {
+    "status": "granted",
+    "from": "2025-01",
+    "to": "2026-11",
+    "deniedMonths": []
+  },
+  "storeMaster": [
+    { "storeCode": "01", "storeName": "甲店", "effectiveFrom": "2025-01-01", "effectiveTo": "2026-12-31" },
+    { "storeCode": "02", "storeName": "乙店", "effectiveFrom": "2025-01-01", "effectiveTo": "2026-12-31" }
+  ],
+  "memberMonths": [
+    { "memberId": "M0001", "month": "2026-04", "storeCode": "01" },
+    { "memberId": "M0001", "month": "2026-10", "storeCode": "01" },
+    { "memberId": "M0001", "month": "2026-11", "storeCode": "01" },
+    { "memberId": "M0002", "month": "2025-07", "storeCode": "01" },
+    { "memberId": "M0002", "month": "2025-10", "storeCode": "01" },
+    { "memberId": "M0002", "month": "2026-01", "storeCode": "01" },
+    { "memberId": "M0002", "month": "2026-04", "storeCode": "01" },
+    { "memberId": "M0003", "month": "2026-11", "storeCode": "01" },
+    { "memberId": "M0004", "month": "2026-11", "storeCode": "01" },
+    { "memberId": "M0005", "month": "2026-11", "storeCode": "01" },
+    { "memberId": "M0006", "month": "2026-04", "storeCode": "01" },
+    { "memberId": "M0006", "month": "2026-08", "storeCode": "01" }
+  ],
+  "firstOrders": [
+    { "memberId": "M0001", "firstOrderDate": "2024-11-20", "status": "verified" },
+    { "memberId": "M0002", "firstOrderDate": "2025-07-05", "status": "verified" },
+    { "memberId": "M0003", "firstOrderDate": "2026-11-03", "status": "verified" },
+    { "memberId": "M0004", "firstOrderDate": "2024-12-15", "status": "verified" },
+    { "memberId": "M0005", "firstOrderDate": null, "status": "missing" },
+    { "memberId": "M0006", "firstOrderDate": "2026-04-02", "status": "verified" }
+  ],
+  "authoritativeFacts": []
+}

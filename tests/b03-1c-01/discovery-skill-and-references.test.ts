@@ -32,7 +32,7 @@ const R02_DRIFT_REVISION = "B03-R02-2099.99";
 const R02_TOPIC = "topic-r02-discovery";
 const R02_FRAGMENT = "frag-r02-same-name-built-in-sample";
 const R04_PRACTICE_SOURCE = "sfde-b03-practice-v1";
-const R04_PRACTICE_REVISION = "B03-R04-2027.01";
+const R04_PRACTICE_REVISION = "B03-R04-2027.02";
 
 // Independent source declarations (repo side).
 const DECLARED_SOURCES = [
@@ -179,7 +179,7 @@ test("07A 实际打包结果：分发集合与独立源清单逐项一致（来�
     assert.equal(sources.find((s: any) => s.sourceId === sid).revision, "V2.0定稿", `${sid} revision unchanged`);
   }
   assert.equal(sources.filter((s: any) => s.sourceId === R04_PRACTICE_SOURCE).length, 1, "R04 practice source declared once");
-  assert.equal(sources.find((s: any) => s.sourceId === R04_PRACTICE_SOURCE).revision, R04_PRACTICE_REVISION, "R04 practice revision unchanged");
+  assert.equal(sources.find((s: any) => s.sourceId === R04_PRACTICE_SOURCE).revision, R04_PRACTICE_REVISION, "R04 practice revision matches independent .02 expectation");
   assert.equal(PRACTICE_SOURCES.filter((s) => s.sourceId === R02_SOURCE).length, 1, "R02 practice source declared once");
   // Topics: the distributed navigation index must equal the repo index entry for entry (ids, order, content);
   // builtFrom is keyed by exactly the declared sources; every section/fragment reference resolves.

@@ -1,0 +1,22 @@
+{
+  "scope": "C",
+  "batch": "C1",
+  "currency": "CNY",
+  "factVersion": "f1",
+  "status": "confirmed",
+  "supplementNature": "increment",
+  "dateMapping": {
+    "1月31日": "2026-01-31",
+    "2月1日": "2026-02-01"
+  },
+  "rows": [
+    { "id": "a", "revision": "1", "store": "甲", "date": "1月31日", "type": "sale", "amountMinor": 6000, "originalSaleDate": null, "package": "月包", "lineNo": 1 },
+    { "id": "b", "revision": "1", "store": "甲", "date": "1月31日", "type": "sale", "amountMinor": 6000, "originalSaleDate": null, "package": "月包", "lineNo": 2 },
+    { "id": "b", "revision": "1", "store": "甲", "date": "1月31日", "type": "sale", "amountMinor": 6000, "originalSaleDate": null, "package": "补包", "lineNo": 1 },
+    { "id": "c", "revision": "1", "store": "甲", "date": "1月31日", "type": "return", "amountMinor": -2000, "originalSaleDate": "2026-01-31", "package": "补包", "lineNo": 2 },
+    { "id": "d", "revision": "1", "store": "甲", "date": "2月1日", "type": "return", "amountMinor": -1000, "originalSaleDate": "2026-01-31", "package": "补包", "lineNo": 3 },
+    { "id": "e", "revision": "1", "store": "乙", "date": "2月1日", "type": "sale", "amountMinor": 0, "originalSaleDate": null, "package": "补包", "lineNo": 4 },
+    { "id": "x-unmapped", "revision": "1", "store": "乙", "date": "2月9日", "type": "sale", "amountMinor": 500, "originalSaleDate": null, "package": "补包", "lineNo": 5 },
+    { "id": "x-missing", "revision": "1", "store": "乙", "date": null, "type": "sale", "amountMinor": 500, "originalSaleDate": null, "package": "补包", "lineNo": 6 }
+  ]
+}
