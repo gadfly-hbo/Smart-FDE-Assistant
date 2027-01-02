@@ -15,13 +15,19 @@
 
 离线阅读时，将三份 HTML 下载到同一目录，用浏览器打开即可搜索、跳转和打印。要跟随手册中的方法论原文链接，请一并保留同目录的 Markdown 定稿。
 
-[08A 与 09A 离线验收及统一工程基线](docs/engineering/b03/SFDE-B03-2A-2F-离线验收与返修复盘.md) · [第三批定稿及两版历史稿](#b03) · [工程设计与 12 份 Spec](#engineering) · [版本与专题索引](#archive) · [产品定位与设计原则](#plugin) · [独立立项决策回顾](#decision)
+[08B、08C 与 09B-1 统一工程基线](docs/engineering/b03/SFDE-B03-2B-2C-2G-1-离线验收与返修复盘.md#checkout) · [第三批定稿及两版历史稿](#b03) · [工程设计与 12 份 Spec](#engineering) · [版本与专题索引](#archive) · [产品定位与设计原则](#plugin) · [独立立项决策回顾](#decision)
 
 <a id="b03"></a>
 
 ## 第三批工程文档与 Spec · SFDE-B03
 
-**B03-2A（08A）和 B03-2F（09A）已通过离线工程验收。** 统一基线位于 `feat/sfde-b03`。从用户要交付的结果出发，先用 S03 核对已有成果，再按需要用 S04 判断最小建设范围、用 S05 判断能否复用计算。
+**08B 数据工程、08C 知识工程和 09B-1 计算复用已通过离线工程验收。** 统一基线位于 `feat/sfde-b03`。本轮验证了三个独立环节，场景 C 的事实、裁决与计算尚未串接。
+
+- **指定的两份替代数据只到一份，能否更新结果？** 先保留旧结果，待缺包补齐后再复算。E01 另演示证据不全时，哪些问题仍能回答。
+- **退货改按原销售日展示，净额也要改吗？** 在当地规则 r2 下，净额仍按发生日计算。缺原销售日时，只暂停受影响行的退货展示。
+- **报告和问答数字相同，怎样证明复用了计算？** 核对同一会话的实际返回和两端可见结果。撤权后旧结果失效，恢复授权后重新计算。
+
+已验收的 08A 和 09A 提供前置判断。先用 S03 核对已有成果，再按需要用 S04 判断最小建设范围、用 S05 判断能否复用计算。
 
 - **分店各有 3 人和 2 人，地区有几人？** 两店人群互斥时是 5 人，重叠 1 人时是 4 人。只有分店合计时，保留分店结果，说明还缺什么依据才能给出地区人数。
 - **报告和问答都要比较两个月的变化，能否只算一次？** E03 用合成原端演示同一批次如何共用一次查询和一次比较。改变上游返回后，检查两个入口是否都采用了新结果。
@@ -30,7 +36,11 @@
 
 | 查阅目的 | 入口 |
 | --- | --- |
-| 检出 08A 与 09A 统一工程基线 | [验收归档](docs/engineering/b03/SFDE-B03-2A-2F-离线验收与返修复盘.md) · [Codex CLI 独立检出](docs/engineering/b03/SFDE-B03-2A-2F-离线验收与返修复盘.md#checkout) · [返修复盘](docs/engineering/b03/SFDE-B03-2A-2F-离线验收与返修复盘.md#review) · [剩余边界](docs/engineering/b03/SFDE-B03-2A-2F-离线验收与返修复盘.md#limits) |
+| 检出 08B、08C 与 09B-1 统一工程基线 | [验收归档](docs/engineering/b03/SFDE-B03-2B-2C-2G-1-离线验收与返修复盘.md) · [Codex CLI 独立检出](docs/engineering/b03/SFDE-B03-2B-2C-2G-1-离线验收与返修复盘.md#checkout) · [七项返修复盘](docs/engineering/b03/SFDE-B03-2B-2C-2G-1-离线验收与返修复盘.md#review) · [剩余边界](docs/engineering/b03/SFDE-B03-2B-2C-2G-1-离线验收与返修复盘.md#limits) |
+| 从原始数据判断事实能否接续 | [R04 数据接续](references/practice/r04-continuation.md) · [E01 会员月事实教学](resources/examples/e01/README.md) · [08B 验收侧事实转换](tests/b03-2b/c1/README.md) |
+| 从业务争议提取可复用的知识 | [R05 知识单元](references/practice/r05-knowledge-units.md) · [08C 当地规则、证据与撤回](tests/b03-2c/README.md) |
+| 验证两个入口是否采用同一计算结果 | [R07 计算复用](references/practice/r07-compute-reuse.md) · [09B-1 验收侧隔离算例](tests/b03-2g-1/lab/README.md) |
+| 回查 08A 与 09A 前置基线 | [验收归档](docs/engineering/b03/SFDE-B03-2A-2F-离线验收与返修复盘.md) · [Codex CLI 独立检出](docs/engineering/b03/SFDE-B03-2A-2F-离线验收与返修复盘.md#checkout) · [返修复盘](docs/engineering/b03/SFDE-B03-2A-2F-离线验收与返修复盘.md#review) · [剩余边界](docs/engineering/b03/SFDE-B03-2A-2F-离线验收与返修复盘.md#limits) |
 | 判断要不要建资产、建到什么粒度 | [S04 领域资产规划](skills/sfde-assets/SKILL.md) · [R03 范围、粒度与正式化](references/practice/r03-scope-and-formalization.md) · [地区去重算例](references/fragments/r03-scope-and-regional-count.md) |
 | 判断两项计算能否共用，验证返回值进入报告和问答 | [S05 计算复用](skills/sfde-reuse/SKILL.md) · [R07 计算等价与复用](references/practice/r07-compute-reuse.md) · [E03 可运行示例](resources/examples/e03/README.md) |
 | 回查 07B 工程基线，复验 07A、07B 和候选交接 | [B2 及 07B 整体验收](docs/engineering/b03/SFDE-B03-1C-02-B2-及07B离线验收归档.md) · [Codex CLI 独立检出](docs/engineering/b03/SFDE-B03-1C-02-B2-及07B离线验收归档.md#checkout) · [剩余风险与未验范围](docs/engineering/b03/SFDE-B03-1C-02-B2-及07B离线验收归档.md#limits) |
