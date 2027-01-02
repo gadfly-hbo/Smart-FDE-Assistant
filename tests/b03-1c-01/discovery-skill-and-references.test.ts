@@ -123,12 +123,18 @@ test("07A S03 sfde-discovery 通过 Skills 编写规范：名称唯一、十章�
     "不推断业务等价性",
     "工具事实不能替代业务适用、计算等价或产品采用证明",
     "不声称真实宿主或企业原端已接通",
-    "尚未作为 Skill 交付",
+    "S04（`sfde-assets`）",
+    "S05（`sfde-reuse`）",
+    "两项分别核当前包内是否装有对应 Skill 且委托覆盖",
+    "保留该缺口",
+    "不因一侧缺席停下本技能可完成的调查",
     "有权且有留存需求才交 S10",
   ]) {
     assert.ok(s03.includes(required), `S03 documents ${required}`);
   }
-  for (const stale of ["仍为声明未实现", "仍声明未实现", "CAPABILITY_NOT_AVAILABLE（退出码 3），MCP 未开放", "唯一目标", "reference_inspect`（输入仅 `ref`、`purpose`）开放"]) {
+  // The 07A-era sentence hard-coded S04 and S05 as undelivered; the handoff is now conditional on the package,
+  // so neither "尚未作为 Skill 交付" nor a hard-coded "已交付" may appear for S04/S05.
+  for (const stale of ["仍为声明未实现", "仍声明未实现", "CAPABILITY_NOT_AVAILABLE（退出码 3），MCP 未开放", "唯一目标", "reference_inspect`（输入仅 `ref`、`purpose`）开放", "尚未作为 Skill 交付", "S04 已交付", "S05 已交付"]) {
     assert.equal(s03.includes(stale), false, `S03 drops the 07A-era statement: ${stale}`);
   }
   // Old skills are untouched and still valid alongside the new one.

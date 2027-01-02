@@ -1,0 +1,24 @@
+{
+  "format": "sfde-e03-upstream",
+  "formatVersion": 1,
+  "syntheticIdentity": "synthetic-e03-original-product",
+  "teachingScope": "synthetic-teaching",
+  "version": "e03-v1-empty",
+  "schemaVersion": 1,
+  "queryName": "沉睡存量",
+  "window": "natural-month",
+  "note": "Explicit empty-result teaching input: empty is not a schema incompatibility.",
+  "allowEmpty": true,
+  "asOf": "2026-12-01",
+  "periods": ["2026-10", "2026-11"],
+  "authorization": {
+    "status": "granted",
+    "scope": ["store-month-summary"],
+    "purposes": ["monthly-summary"],
+    "storeCodes": ["A", "B", "C", "D"],
+    "periods": ["2026-10", "2026-11"],
+    "asOf": "2026-12-01",
+    "grantedAt": "2026-12-01T09:00:00+08:00"
+  },
+  "stores": []
+}

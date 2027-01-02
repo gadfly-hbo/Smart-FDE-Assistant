@@ -4,6 +4,157 @@
   "description": "S-FDE Assistant 专业参考专题索引。所有条目指向随包分发的两份 V2.0 定稿、独立修订的实践来源或标记来源的派生教学片段；合成教学口径不得作为企业默认规则。",
   "topics": [
     {
+      "topicId": "topic-r03-scope-and-formalization",
+      "title": "R03 范围、粒度与正式化：最小建设与分店到地区",
+      "skillRef": "S04",
+      "aliases": [
+        "最小建设范围",
+        "要不要建资产",
+        "需要建到底表吗",
+        "是不是三仓都要改",
+        "零建设",
+        "删掉建议项",
+        "删掉测试",
+        "正式化决策",
+        "临时试算",
+        "候选保留",
+        "建设维护成本",
+        "供给与维护责任",
+        "无人接手怎么办",
+        "只缺计算",
+        "只缺程序",
+        "分店人数相加",
+        "分店人数能加吗",
+        "地区人数",
+        "地区去重人数",
+        "按地区筛店",
+        "归店时点",
+        "过滤顺序",
+        "映射覆盖",
+        "覆盖不全",
+        "人群互斥",
+        "人群重叠",
+        "活动店口径",
+        "责任店口径",
+        "两种口径",
+        "跨区域不能直接加",
+        "责任店未裁决",
+        "证据不足不报总数",
+        "已有专业仓",
+        "没有专业仓",
+        "不新增资产库",
+        "历史不证明当前",
+        "版本一致不证明适用"
+      ],
+      "primarySource": {
+        "sourceId": "sfde-b03-r03-v1",
+        "revision": "B03-R03-2027.01",
+        "file": "sources/sfde-b03-r03-v1.md",
+        "anchor": "r03-minimal-scope",
+        "title": "从用途、第一项验收例、候选与期限/权限推导最小建设范围"
+      },
+      "sections": [
+        {
+          "sourceId": "sfde-b03-r03-v1",
+          "revision": "B03-R03-2027.01",
+          "file": "sources/sfde-b03-r03-v1.md",
+          "anchor": "r03-remove-test",
+          "title": "删掉测试：每项新增建议要指出删去后哪个结果会失败"
+        },
+        {
+          "sourceId": "sfde-b03-r03-v1",
+          "revision": "B03-R03-2027.01",
+          "file": "sources/sfde-b03-r03-v1.md",
+          "anchor": "r03-regional-count",
+          "title": "从分店到地区：先核能否相加"
+        },
+        {
+          "sourceId": "sfde-b03-r03-v1",
+          "revision": "B03-R03-2027.01",
+          "file": "sources/sfde-b03-r03-v1.md",
+          "anchor": "r03-supply-options",
+          "title": "一次试算、候选保留、长期供给与无人接手"
+        },
+        {
+          "sourceId": "sfde-b03-r03-v1",
+          "revision": "B03-R03-2027.01",
+          "file": "sources/sfde-b03-r03-v1.md",
+          "anchor": "r03-history-permission",
+          "title": "历史不证明当前，版本一致不证明适用"
+        },
+        {
+          "sourceId": "sfde-b03-r03-v1",
+          "revision": "B03-R03-2027.01",
+          "file": "sources/sfde-b03-r03-v1.md",
+          "anchor": "r03-stop-and-handoff",
+          "title": "停止条件与交给 08B/C 的依据"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "s04",
+          "title": "决定补什么、由谁正式维护"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "granularity",
+          "title": "会员来源表要留到什么粒度"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "request",
+          "title": "一次提交最小供给需求"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "gap",
+          "title": "只有分月汇总时怎样答复"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "handoff",
+          "title": "让下一位 FDE 独立接手"
+        },
+        {
+          "sourceId": "fde-methodology-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/fde-methodology-v2.md",
+          "anchor": "part-3",
+          "title": "领域资产需求推导与建设"
+        }
+      ],
+      "fragmentIds": [
+        "frag-r03-scope-and-regional-count"
+      ],
+      "applicability": "从当前用途、第一项可验收结果、已核候选、权限与消费期限推导最小建设范围：已有可用权威查询时零建设，只缺最小映射时按需补关联，只有原始表时先做可复算临时结果，第一项验收确需才最小建模；每项新增建议要能指出删去后哪个结果失败。比较直接消费、临时试算、受控保留与长期供给，正式化结合重复成本、错误代价、不可恢复性和维护责任，不规定使用次数门槛。分店汇总相同不等于地区人数相同：先核会员身份、归店时点、归属口径与覆盖。活动店口径按人活动过的店归地区，同一人可进多个地区，跨区域不能直接相加当全域去重（华东 3、华南 1，全域 3）；责任店口径按已裁决的唯一责任店归地区，可相加（华东 2、华南 1，合计 3）。两种口径都合法，报告写明且不混用；先筛店再在地区内去重是活动店口径的合法算法，责任店未裁决不按名称或行序硬定。已核互斥且覆盖完整才可按店加总，重叠时用获准原端去重，只有两店人数时不推定地区人数或比较两期。已有专业仓由产品 PMA 统一提交供给需求，无仓在授权隔离区做候选，只缺计算交 S05（包内有则转交，没有则保留缺口，不要求先有 S05 才做范围判断）；无人接手只交候选，不承诺新批可用。历史记录不证明当前，版本一致不证明业务适用；无权不旁路；S10 仅确需获准留存，不新增资产库。",
+      "counterexamples": [
+        "已有同范围、同版本、用途适配的权威查询，仍重建一套资产或计算",
+        "只拿到 3 人和 2 人两个分店汇总，未核互斥与覆盖就报地区总人数 5",
+        "用本月归店关系回填上月，或两期比较混用活动店口径与责任店口径",
+        "把活动店口径的华东 3 加华南 1 报成全域去重 4，或责任店未裁决就按名称、行序或“最近一次”硬定",
+        "把未匹配门店当零、按名称硬归某店，或在覆盖不全时宣称地区总数完整",
+        "以出现第二次、第三次作为建服务或建库的理由，而不比较重复成本与维护责任",
+        "交付后无人接手仍承诺新批可用，或把历史记录、版本一致当作当前业务适用",
+        "无权时从缓存、其他位置、路径枚举或数量差异旁路，或泄露受限详情",
+        "没有留存需求却写入 S10、新建资产库，或把教学例注册为企业真实资产"
+      ],
+      "teachingScope": "mixed",
+      "externalAuthorityRequired": false,
+      "excludes": [
+        "企业当前归店规则、地区映射、统计时点、权限与维护责任回当次授权原端核实",
+        "本页不决定企业规则，不替代原端数据，也不实施 08B 数据工程、08C 知识工程或 08D 本体工程"
+      ]
+    },
+    {
       "topicId": "topic-r01-action-to-requirement",
       "title": "R01 从用户动作反推工程需求",
       "skillRef": "S02",
@@ -1849,6 +2000,140 @@
       "excludes": [
         "企业当前入口、版本、权限与维护责任回当次授权原端核实",
         "计算等价性与能否进入产品结果交 S05，不在本专题决定"
+      ]
+    },
+    {
+      "topicId": "topic-r07-compute-reuse",
+      "title": "R07 计算等价、同一返回与复用证据",
+      "skillRef": "S05",
+      "aliases": [
+        "等价范围",
+        "同一受控返回",
+        "两端消费",
+        "报告和问答同一返回",
+        "上游改了",
+        "迟到旧缓存",
+        "调用后弃用",
+        "撤回无旧值",
+        "字段升级不兼容",
+        "复用证据",
+        "值流"
+      ],
+      "primarySource": {
+        "sourceId": "sfde-b03-r07-v1",
+        "revision": "B03-R07-2027.01",
+        "file": "sources/sfde-b03-r07-v1.md",
+        "anchor": "r07-overview",
+        "title": "R07 实践归纳：计算等价、归属与真实复用"
+      },
+      "sections": [
+        {
+          "sourceId": "sfde-b03-r07-v1",
+          "revision": "B03-R07-2027.01",
+          "file": "sources/sfde-b03-r07-v1.md",
+          "anchor": "r07-equivalence",
+          "title": "等价范围：对象、窗口、归属、版本"
+        },
+        {
+          "sourceId": "sfde-b03-r07-v1",
+          "revision": "B03-R07-2027.01",
+          "file": "sources/sfde-b03-r07-v1.md",
+          "anchor": "r07-two-ends-one-return",
+          "title": "两个入口消费同一受控返回"
+        },
+        {
+          "sourceId": "sfde-b03-r07-v1",
+          "revision": "B03-R07-2027.01",
+          "file": "sources/sfde-b03-r07-v1.md",
+          "anchor": "r07-revocation-upgrade",
+          "title": "撤回、无权与字段升级"
+        },
+        {
+          "sourceId": "sfde-b03-r07-v1",
+          "revision": "B03-R07-2027.01",
+          "file": "sources/sfde-b03-r07-v1.md",
+          "anchor": "r07-e03-teaching",
+          "title": "E03 隔离教学产品"
+        },
+        {
+          "sourceId": "fde-methodology-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/fde-methodology-v2.md",
+          "anchor": "cross-product",
+          "title": "跨产品复用与消费证据"
+        },
+        {
+          "sourceId": "sfde-handbook-v2",
+          "revision": "V2.0定稿",
+          "file": "sources/sfde-handbook-v2.md",
+          "anchor": "reuse",
+          "title": "向另一个产品核实能否复用"
+        }
+      ],
+      "fragmentIds": [
+        "frag-r07-two-ends-one-return"
+      ],
+      "applicability": "先核同一范围、同一批次的有效结果；用能区分实现的输入核对象、窗口、归属、版本与异常；改变上游后看两个入口是否同向变化；初值同值不能证明复用，旧缓存、调用后弃用与重复计算分别定位。",
+      "counterexamples": [
+        "按名称相同判定等价，或把 90 天窗口当作自然月",
+        "调用原端后丢弃返回并自行重算，初值碰巧相同就宣称复用",
+        "迟到旧缓存或撤回前的旧值继续进入报告或问答"
+      ],
+      "teachingScope": "mixed",
+      "externalAuthorityRequired": false,
+      "excludes": [
+        "企业当前入口、版本与权限回当次授权原端核实",
+        "建设判断与新增计算交 09B/S04，不在本专题决定"
+      ]
+    },
+    {
+      "topicId": "topic-e03-reuse-consumption",
+      "title": "E03 隔离教学：同一返回的消费与故障识别",
+      "skillRef": "S05",
+      "aliases": [
+        "E03",
+        "E03 隔离教学",
+        "隔离教学产品",
+        "两个入口同一返回",
+        "故意错误分支",
+        "跨产品复用教学",
+        "E03 离线检查"
+      ],
+      "primarySource": {
+        "sourceId": "sfde-b03-r07-v1",
+        "revision": "B03-R07-2027.01",
+        "file": "sources/sfde-b03-r07-v1.md",
+        "anchor": "r07-e03-teaching",
+        "title": "E03 隔离教学产品"
+      },
+      "sections": [
+        {
+          "sourceId": "sfde-b03-r07-v1",
+          "revision": "B03-R07-2027.01",
+          "file": "sources/sfde-b03-r07-v1.md",
+          "anchor": "r07-two-ends-one-return",
+          "title": "两个入口消费同一受控返回"
+        },
+        {
+          "sourceId": "sfde-b03-r07-v1",
+          "revision": "B03-R07-2027.01",
+          "file": "sources/sfde-b03-r07-v1.md",
+          "anchor": "r07-revocation-upgrade",
+          "title": "撤回、无权与字段升级"
+        }
+      ],
+      "fragmentIds": [
+        "frag-r07-two-ends-one-return"
+      ],
+      "applicability": "用 E03 隔离教学产品核对原端调用参数、版本、返回及两个消费位置；默认正确分支，故障只显式触发；不连接真实企业系统，不把教学结果当企业成果。",
+      "counterexamples": [
+        "用预期文件或分支标签代替实际消费证据",
+        "把 E03 隔离教学结果当作企业现场结论"
+      ],
+      "teachingScope": "synthetic-teaching",
+      "externalAuthorityRequired": false,
+      "excludes": [
+        "真实企业接入、真实 AO 与 E02 算法不在本教学产品范围"
       ]
     }
   ]

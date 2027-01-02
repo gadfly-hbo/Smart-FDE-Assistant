@@ -1,0 +1,13 @@
+{
+  "format": "sfde-e03-local-fallback",
+  "formatVersion": 1,
+  "syntheticIdentity": "synthetic-e03-original-product",
+  "teachingScope": "synthetic-teaching",
+  "note": "Only used by the explicit discard-after-call fault branch; never used by the correct branch.",
+  "rows": [
+    { "storeCode": "A", "storeName": "甲", "counts": { "2026-10": 8, "2026-11": 10 } },
+    { "storeCode": "B", "storeName": "乙", "counts": { "2026-10": 12, "2026-11": 12 } },
+    { "storeCode": "C", "storeName": "丙", "counts": { "2026-10": null, "2026-11": 5 } },
+    { "storeCode": "D", "storeName": "丁", "counts": { "2026-10": 6, "2026-11": null } }
+  ]
+}

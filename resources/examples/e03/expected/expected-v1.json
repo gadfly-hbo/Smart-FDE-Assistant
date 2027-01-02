@@ -1,0 +1,8 @@
+[
+  { "storeCode": "A", "period": "2026-10", "count": 8 },
+  { "storeCode": "A", "period": "2026-11", "count": 10 },
+  { "storeCode": "B", "period": "2026-10", "count": 12 },
+  { "storeCode": "B", "period": "2026-11", "count": 12 },
+  { "storeCode": "C", "period": "2026-11", "count": 5 },
+  { "storeCode": "D", "period": "2026-10", "count": 6 }
+]

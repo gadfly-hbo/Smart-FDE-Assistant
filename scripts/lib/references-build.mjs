@@ -29,6 +29,16 @@ export const DOCS = {
 // practice synthesis apart from the two authoritative documents.
 export const PRACTICE_SOURCES = [
   {
+    // B03-2A (08A): R03 practice synthesis, independently revised; S04-A planning and formalization.
+    sourceId: "sfde-b03-r03-v1",
+    kind: "practice-synthesis",
+    title: "SFDE B03 实践归纳 R03：范围、粒度与正式化决策",
+    revision: "B03-R03-2027.01",
+    repoRel: "references/practice/r03-scope-and-formalization.md",
+    refsRel: "practice/r03-scope-and-formalization.md",
+    distName: "sfde-b03-r03-v1.md",
+  },
+  {
     sourceId: "sfde-b03-r01-v1",
     kind: "practice-synthesis",
     title: "SFDE B03 实践归纳 R01：从用户动作反推工程需求",
@@ -64,6 +74,18 @@ export const PRACTICE_SOURCES = [
     repoRel: "references/practice/r02-reference-discovery.md",
     refsRel: "practice/r02-reference-discovery.md",
     distName: "sfde-b03-r02-v1.md",
+  },
+  {
+    // B03-2F (09A): R07 practice synthesis for compute equivalence, same-return consumption and
+    // the E03 isolated teaching product. Independently revised; never published under the two
+    // authoritative document revisions.
+    sourceId: "sfde-b03-r07-v1",
+    kind: "practice-synthesis",
+    title: "SFDE B03 实践归纳 R07：计算等价、归属与真实复用",
+    revision: "B03-R07-2027.01",
+    repoRel: "references/practice/r07-compute-reuse.md",
+    refsRel: "practice/r07-compute-reuse.md",
+    distName: "sfde-b03-r07-v1.md",
   },
 ];
 

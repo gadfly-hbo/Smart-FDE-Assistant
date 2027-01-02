@@ -1,0 +1,42 @@
+{
+  "format": "sfde-e03-teaching-product",
+  "formatVersion": 1,
+  "exampleId": "e03-cross-product-reuse",
+  "teachingScope": "synthetic-teaching",
+  "syntheticIdentity": "synthetic-e03-original-product",
+  "declaredScope": "E03 隔离教学：合成门店月度汇总、合成版本与合成授权；真实企业系统不在范围内；不复刻 E02；不登记为正式连接。",
+  "entry": "run.mjs",
+  "selfCheck": "run.mjs --self-check",
+  "comparison": "compare.mjs",
+  "cacheFormat": "sfde-e03-cache",
+  "defaultEnabled": false,
+  "enableFlag": "--enable-isolated-teaching",
+  "explicitFaults": ["discard-after-call", "late-cache"],
+  "publicDependencies": [
+    { "path": "package.json", "purpose": "包根标识" },
+    { "path": "release/release-record.json", "purpose": "包根标识" },
+    { "path": "tools/lib/result/render.mjs", "purpose": "10A 最小展示渲染" },
+    { "path": "tools/sfde.mjs", "purpose": "T05 verify.compare" },
+    { "path": "schemas/", "purpose": "T05 输入 Schema" },
+    { "path": "resources/build-templates/comparison-view/template.json", "purpose": "10A 模板声明" }
+  ],
+  "runtime": {
+    "node": ">=24.21.0",
+    "offline": true,
+    "network": false
+  },
+  "inputs": [
+    "input/upstream-v1.json",
+    "input/upstream-90d.json",
+    "input/upstream-v2-incompatible.json",
+    "input/upstream-v2-compatible.json",
+    "input/upstream-revoked.json",
+    "input/upstream-denied.json",
+    "input/upstream-empty.json",
+    "input/local-fallback.json"
+  ],
+  "expectations": [
+    "expected/expected-v1.json",
+    "expected/rules.json"
+  ]
+}

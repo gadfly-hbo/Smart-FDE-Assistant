@@ -3,6 +3,28 @@
   "title": "SFDE-B01/B02 分发允许清单（独立于构建结果；未声明文件/目录/越界链接均阻断）",
   "files": [
     {
+      "source": "skills/sfde-assets/SKILL.md",
+      "target": "skills/sfde-assets/SKILL.md",
+      "kind": "static-copy",
+      "purpose": "skill",
+      "spec": "SFDE-08",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "references/fragments/r03-scope-and-regional-count.md",
+      "target": "references/fragments/r03-scope-and-regional-count.md",
+      "kind": "static-copy",
+      "purpose": "derived-reference-fragment",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
       "source": "references/fragments/r01-action-to-requirement.md",
       "target": "references/fragments/r01-action-to-requirement.md",
       "kind": "static-copy",
@@ -1540,9 +1562,251 @@
         "minimal",
         "full"
       ]
+    },
+    {
+      "source": "skills/sfde-reuse/SKILL.md",
+      "target": "skills/sfde-reuse/SKILL.md",
+      "kind": "static-copy",
+      "purpose": "skill",
+      "spec": "SFDE-09",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "references/fragments/r07-two-ends-one-return.md",
+      "target": "references/fragments/r07-two-ends-one-return.md",
+      "kind": "static-copy",
+      "purpose": "derived-reference-fragment",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e03/README.md",
+      "target": "resources/examples/e03/README.md",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-09",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e03/ask.mjs",
+      "target": "resources/examples/e03/ask.mjs",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-09",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e03/consumer.mjs",
+      "target": "resources/examples/e03/consumer.mjs",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-09",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e03/compare.mjs",
+      "target": "resources/examples/e03/compare.mjs",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-09",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e03/endpoint.mjs",
+      "target": "resources/examples/e03/endpoint.mjs",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-09",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e03/manifest.json",
+      "target": "resources/examples/e03/manifest.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-09",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e03/report.mjs",
+      "target": "resources/examples/e03/report.mjs",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-09",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e03/run.mjs",
+      "target": "resources/examples/e03/run.mjs",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-09",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e03/self-check.mjs",
+      "target": "resources/examples/e03/self-check.mjs",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-09",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e03/expected/expected-v1.json",
+      "target": "resources/examples/e03/expected/expected-v1.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-09",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e03/expected/rules.json",
+      "target": "resources/examples/e03/expected/rules.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-09",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e03/input/local-fallback.json",
+      "target": "resources/examples/e03/input/local-fallback.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-09",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e03/input/upstream-denied.json",
+      "target": "resources/examples/e03/input/upstream-denied.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-09",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e03/input/upstream-revoked.json",
+      "target": "resources/examples/e03/input/upstream-revoked.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-09",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e03/input/upstream-v1.json",
+      "target": "resources/examples/e03/input/upstream-v1.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-09",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e03/input/upstream-90d.json",
+      "target": "resources/examples/e03/input/upstream-90d.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-09",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e03/input/upstream-empty.json",
+      "target": "resources/examples/e03/input/upstream-empty.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-09",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e03/input/upstream-v2-compatible.json",
+      "target": "resources/examples/e03/input/upstream-v2-compatible.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-09",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "source": "resources/examples/e03/input/upstream-v2-incompatible.json",
+      "target": "resources/examples/e03/input/upstream-v2-incompatible.json",
+      "kind": "static-copy",
+      "purpose": "isolated-teaching-product",
+      "spec": "SFDE-09",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
     }
   ],
   "generated": [
+    {
+      "target": "references/sources/sfde-b03-r03-v1.md",
+      "source": "references/practice/r03-scope-and-formalization.md",
+      "kind": "generated-practice-source",
+      "purpose": "practice-reference",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
     {
       "target": "references/sources/sfde-b03-r01-v1.md",
       "source": "references/practice/r01-action-to-requirement.md",
@@ -1644,6 +1908,17 @@
       "kind": "generated-shared-manifest",
       "purpose": "shared-content-manifest",
       "spec": "SFDE-01",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "target": "references/sources/sfde-b03-r07-v1.md",
+      "source": "references/practice/r07-compute-reuse.md",
+      "kind": "generated-practice-source",
+      "purpose": "practice-reference",
+      "spec": "SFDE-02",
       "profiles": [
         "minimal",
         "full"

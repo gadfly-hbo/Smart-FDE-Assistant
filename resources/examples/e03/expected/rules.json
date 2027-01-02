@@ -1,0 +1,12 @@
+{
+  "rulesVersion": 1,
+  "fieldTypes": {
+    "storeCode": { "type": "string", "required": true },
+    "period": { "type": "string", "required": true },
+    "count": { "type": "integer", "required": true }
+  },
+  "stringIdentity": "exact",
+  "ordering": "unordered",
+  "nullRules": { "missingEqualsZero": false, "distinctStates": true },
+  "requiredChecks": ["schema", "keys", "set", "fields"]
+}
