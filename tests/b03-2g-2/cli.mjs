@@ -1,10 +1,11 @@
 // B03-2G-2（09B-2）· 包外可独立调用入口（验收侧，不随插件分发）。
 // 用法：
 //   node tests/b03-2g-2/cli.mjs --raw <08B 原料.json> --rule-version r1 [--as-of YYYY-MM-DD]
-//        [--rules-dir <含 r*.json 的目录>] [--rules-file <规则数组.json>] --request <req.json> --authorization <auth.json>
+//        [--rules-dir <含 r*.json 的目录>] [--rules-file <规则数组.json>] [--constraints <必要语义约束集.json>] --request <req.json> --authorization <auth.json>
 //        [--consumer both|report|ask] [--out out.json] [--render-out report.html] [--package-root <包根>] [--question "..."]
-// 许可未获准或请求形状无效时不读原料与规则（不泄露；无效请求先于原料 INPUT_UNREADABLE 拒绝）；
-// --rules-dir（显式或默认）实际读取的每个规则文件纳入冲突预检与提交前保护（含别名/硬链接/软链接），不得被 --out/--render-out 覆盖；
+// 许可未获准或请求形状无效时不读原料、规则与约束（不泄露；无效请求先于原料 INPUT_UNREADABLE 拒绝）；
+// 指定 --constraints 时接同一 pipeline.mjs 的 runC1JointPipeline（联合入口），否则保持原 runC1Pipeline 独立入口；
+// --rules-dir（显式或默认）实际读取的每个规则文件及 --constraints 文件纳入冲突预检与提交前保护（含别名/硬链接/软链接），不得被 --out/--render-out 覆盖；
 // 只有两端均为 ok 才原子写 --out/--render-out 并退出 0；
 // limited/stopped/denied/error 与写入失败均退出 2，不建新文件、既有文件字节不变。输出别名与冲突检查、原子写出复用 09B-1 实现。
 import { readdirSync } from "node:fs";
@@ -15,14 +16,14 @@ import { ComputeError, validateRequest } from "../b03-2g-1/lab/compute.mjs";
 import { authorizationCheck } from "../b03-2g-1/lab/session.mjs";
 import { assertNoOutputConflicts, commitOutputsAtomically, loadRenderer, parseArgs, readJsonInput } from "../b03-2g-1/lab/cli.mjs";
 import { loadRules } from "../b03-2c/c/local-rules.mjs";
-import { PIPELINE_VERSION, runC1Pipeline } from "./pipeline.mjs";
+import { PIPELINE_VERSION, runC1JointPipeline, runC1Pipeline } from "./pipeline.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_RULES_DIR = resolve(here, "../b03-2c/c/rules");
 
 export async function runCli(argv, { cwd = process.cwd() } = {}) {
   const args = parseArgs(argv);
-  for (const key of ["raw", "rules-dir", "rules-file", "rule-version", "as-of", "request", "authorization", "consumer", "out", "render-out", "package-root", "question"]) {
+  for (const key of ["raw", "rules-dir", "rules-file", "constraints", "rule-version", "as-of", "request", "authorization", "consumer", "out", "render-out", "package-root", "question"]) {
     if (args[key] !== undefined && (typeof args[key] !== "string" || args[key].length === 0)) {
       throw new ComputeError("ARGS_INVALID", `--${key} 必须带非空路径或字符串值`);
     }
@@ -40,6 +41,7 @@ export async function runCli(argv, { cwd = process.cwd() } = {}) {
   const abs = (p) => (isAbsolute(p) ? p : resolve(cwd, p));
   const inputPaths = { raw: abs(args.raw), request: abs(args.request), authorization: abs(args.authorization) };
   if (typeof args["rules-file"] === "string") inputPaths.rules = abs(args["rules-file"]);
+  const constraintsPath = typeof args["constraints"] === "string" ? abs(args["constraints"]) : null;
   const rulesDir = typeof args["rules-dir"] === "string" ? abs(args["rules-dir"]) : DEFAULT_RULES_DIR;
   const packageRootDir = typeof args["package-root"] === "string" ? abs(args["package-root"]) : null;
   const earlyRequested = [];
@@ -64,8 +66,10 @@ export async function runCli(argv, { cwd = process.cwd() } = {}) {
   }
   let raw;
   let rules;
+  let constraints;
   const protectedPaths = Object.values(inputPaths);
   if (preliminary.ok && !requestError) {
+    if (constraintsPath) protectedPaths.push(constraintsPath);
     if (!inputPaths.rules) {
       // loadRules 实际读取的是 rulesDir 下全部 r<数字>*.json；先把这些原件路径纳入冲突预检，再读规则内容。
       const ruleFiles = readdirSync(rulesDir)
@@ -75,6 +79,7 @@ export async function runCli(argv, { cwd = process.cwd() } = {}) {
       protectedPaths.push(...ruleFiles);
     }
     assertNoOutputConflicts(earlyRequested, protectedPaths, packageRootDir);
+    if (constraintsPath) constraints = readJsonInput(constraintsPath, "constraints");
     raw = readJsonInput(inputPaths.raw, "raw");
     rules = inputPaths.rules ? readJsonInput(inputPaths.rules, "rules") : loadRules(rulesDir);
   } else if (requestError && preliminary.code !== "SCOPE_REVOKED") {
@@ -93,7 +98,7 @@ export async function runCli(argv, { cwd = process.cwd() } = {}) {
   }
   assertNoOutputConflicts(earlyRequested, protectedPaths, packageRootDir);
 
-  const res = runC1Pipeline({
+  const pipelineArgs = {
     raw,
     rules,
     ruleVersion: typeof args["rule-version"] === "string" ? args["rule-version"] : null,
@@ -103,9 +108,14 @@ export async function runCli(argv, { cwd = process.cwd() } = {}) {
     render: renderer ? renderer.render : null,
     question: typeof args.question === "string" ? args.question : "明天可复用的同一批数：甲、乙两日净额与退货展示各是多少？",
     consumers,
-  });
+  };
+  const res = constraintsPath ? runC1JointPipeline({ ...pipelineArgs, constraints }) : runC1Pipeline(pipelineArgs);
   const outputs = Object.values(res.entries);
-  const ok = outputs.length > 0 && outputs.every((output) => output.status === "ok") && (res.verification === null || res.verification.ok);
+  const ok =
+    outputs.length > 0 &&
+    outputs.every((output) => output.status === "ok") &&
+    (res.verification === null || res.verification.ok) &&
+    (!res.joint || res.joint.gate === "computed");
   let written = [];
   if (ok) {
     const items = [];
@@ -122,6 +132,7 @@ export async function runCli(argv, { cwd = process.cwd() } = {}) {
               ask: res.entries.ask,
               verification: res.verification,
               decision: res.decision,
+              ...(res.joint ? { joint: res.joint, semantic: res.semantic } : {}),
             }
           : res.entries[consumers];
       items.push({ flag: "--out", target: abs(args.out), content: `${JSON.stringify(payload, null, 2)}\n` });

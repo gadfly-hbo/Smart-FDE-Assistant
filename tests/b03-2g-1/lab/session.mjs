@@ -13,10 +13,28 @@ export const CONSUMPTION_TOKEN = Symbol("b03-2g-1-consumption-token");
 // - 不传该 Symbol 时键、入参对象与冻结流程与原契约完全一致。
 export const CONSUMPTION_OVERLAY = Symbol("b03-2g-1-consumption-overlay");
 const tokenRecords = new WeakMap();
+const sessionRecordLists = new WeakMap();
 export function lookupConsumptionRecord(output) {
   if (!output || (typeof output !== "object" && typeof output !== "function")) return null;
   const token = output[CONSUMPTION_TOKEN];
   return token ? tokenRecords.get(token) ?? null : null;
+}
+/** R03 只读支持：返回本会话内部实际签发记录数（整数），不暴露内部记录、token 或可变字段；非本会话实例返回 -1。 */
+export function sessionIssuedRecordCount(session) {
+  const records = sessionRecordLists.get(session);
+  return records ? records.length : -1;
+}
+/**
+ * R03 只读核验：output 凭据对应的内部 record 须为本次消费唯一新增（位于 previousCount 位置）、本端且未撤销的签发记录。
+ * 仅返回布尔结论，不向外暴露 token 或可变内部记录。
+ */
+export function isSessionIssuedConsumptionAt(session, output, consumer, previousCount) {
+  const records = sessionRecordLists.get(session);
+  if (!records || !Number.isInteger(previousCount) || previousCount < 0) return false;
+  if (records.length !== previousCount + 1) return false;
+  const issued = records[previousCount];
+  if (!issued || issued.session !== session || issued.consumer !== consumer || issued.revoked) return false;
+  return lookupConsumptionRecord(output) === issued;
 }
 export function attachConsumptionReceipt(output, consumed) {
   const token = consumed && consumed[CONSUMPTION_TOKEN];
@@ -192,5 +210,6 @@ export function createComputeSession({ compute = computeDailyNet } = {}) {
     };
   }
   const api = { consume, metrics };
+  sessionRecordLists.set(api, state.records);
   return api;
 }

@@ -1,4 +1,4 @@
-// B03-2D（08D）· 场景 C 最小语义检查（验收侧材料，不随包分发，不接 08E/09B）。
+// B03-2D（08D）· 场景 C 最小语义检查（验收侧材料，不随包分发；08E 经 evaluateSemanticProjection 复用同一判定实现）。
 // 只做：C 身份与日期绑定、角色/规则版本合法并存、同一身份互斥归属、事实字段与知识修订双锚点、
 // 实际加载核对（不信自报标记）、同名不兼容与演进影响/恢复。
 // 只读复用：08B 转换（tests/b03-2b/c1）形成事实，08C 裁决（tests/b03-2c/c）加载规则与适用裁决。
@@ -61,6 +61,7 @@ const MACHINE_CHECK_ANCHORS = Object.freeze({
   "S4-version-distinct": { aspects: ASPECTS, consumesBinding: false, requiredFields: () => ["id", "revision"] },
   "S5-date-binding": { aspects: ["returnBasis"], consumesBinding: true, requiredFields: (objs) => [...new Set(objs.map((o) => o.dateBinding.field))] },
 });
+export const MACHINE_CHECKED_CONSTRAINT_IDS = Object.freeze(Object.keys(MACHINE_CHECK_ANCHORS));
 
 function readJsonFile(path, label) {
   const st = lstatSync(path);
@@ -87,8 +88,10 @@ export function validateConstraintSet(c) {
       seen.add(ot.objectType);
       if (!ROLES.includes(ot.role)) errors.push(`ROLE_INVALID:${String(ot.role)}`);
       if (!Array.isArray(ot.identity) || !["scope", "eventId", "revision"].every((f) => ot.identity.includes(f))) errors.push(`IDENTITY_INCOMPLETE:${ot.objectType}`);
-      for (const f of ot.identity ?? []) if (!IDENTITY_SOURCES.includes(f)) errors.push(`IDENTITY_FIELD_UNKNOWN:${ot.objectType}:${f}`);
-      if (ot.role === "net" && ot.identity?.includes("basis")) errors.push(`IDENTITY_BASIS_ON_NET:${ot.objectType}`);
+      if (Array.isArray(ot.identity)) {
+        for (const f of ot.identity) if (!IDENTITY_SOURCES.includes(f)) errors.push(`IDENTITY_FIELD_UNKNOWN:${ot.objectType}:${f}`);
+        if (ot.role === "net" && ot.identity.includes("basis")) errors.push(`IDENTITY_BASIS_ON_NET:${ot.objectType}`);
+      }
       if (!isPlainObject(ot.factAnchor) || !Array.isArray(ot.factAnchor.fields) || ot.factAnchor.fields.length === 0) errors.push(`FACT_ANCHOR_INVALID:${ot.objectType}`);
       if (!isPlainObject(ot.knowledgeAnchor) || !ASPECTS.includes(ot.knowledgeAnchor.aspect)) errors.push(`KNOWLEDGE_ANCHOR_INVALID:${ot.objectType}`);
       else if ((ot.role === "net") !== (ot.knowledgeAnchor.aspect === "netBasis")) errors.push(`KNOWLEDGE_ANCHOR_ASPECT_ROLE_MISMATCH:${ot.objectType}`);
@@ -105,6 +108,21 @@ export function validateConstraintSet(c) {
     }
   }
   return errors;
+}
+
+function validateInlineRules(rules) {
+  if (!Array.isArray(rules)) throw new RuleError("RULES_INVALID", "规则集合须为数组");
+  const seen = new Set();
+  const loaded = rules.map((r) => {
+    const c = validateRule(r);
+    if (!c.ok) throw new RuleError("RULE_SHAPE_INVALID", c.errors.join("; "));
+    return r;
+  });
+  for (const r of loaded) {
+    if (seen.has(r.ruleVersion)) throw new RuleError("RULE_VERSION_DUPLICATE", r.ruleVersion);
+    seen.add(r.ruleVersion);
+  }
+  return loaded;
 }
 
 function identityValue(field, ctx) {
@@ -166,16 +184,7 @@ export function runSemanticCheck({ factsInput, rules = null, rulesDir = null, ru
   try {
     if (Array.isArray(rules)) {
       rulesSource = "inline";
-      const seen = new Set();
-      loadedRules = rules.map((r) => {
-        const c = validateRule(r);
-        if (!c.ok) throw new RuleError("RULE_SHAPE_INVALID", c.errors.join("; "));
-        return r;
-      });
-      for (const r of loadedRules) {
-        if (seen.has(r.ruleVersion)) throw new RuleError("RULE_VERSION_DUPLICATE", r.ruleVersion);
-        seen.add(r.ruleVersion);
-      }
+      loadedRules = validateInlineRules(rules);
     } else {
       fileDigests = {};
       for (const f of readdirSync(rulesDir ?? DEFAULT_RULES_DIR).filter((n) => /^r[0-9]+.*\.json$/.test(n)).sort()) {
@@ -191,23 +200,132 @@ export function runSemanticCheck({ factsInput, rules = null, rulesDir = null, ru
   }
   const rulesLoaded = loadedRules.length > 0 && checks.at(-1).verdict === "pass";
 
-  // ── 按显式规则版本：08C 适用裁决 → 从实际事实与实际规则推导对象 ─────
-  // 同一规则版本重复请求不重复物化对象（同键同内容按重发只计一次）。
   const uniqueRequested = [...new Set(ruleVersions)];
   const repeatedRuleRequests = ruleVersions.length - uniqueRequested.length;
+  const selections = uniqueRequested.map((requested) => {
+    if (!rulesLoaded) return { requested, res: null, rule: null };
+    const res = resolveApplicableRule(loadedRules, facts, { ruleVersion: requested });
+    return { requested, res, rule: loadedRules.find((r) => r.ruleVersion === res.ruleVersion) ?? null };
+  });
+  return finishSemanticEvaluation({
+    facts,
+    inputSha256: sha256(JSON.stringify(factsInput)),
+    constraints,
+    candidates,
+    priorReport,
+    checks,
+    selfReportedClaimsNotTrusted,
+    loadedRules,
+    ruleDigests,
+    rulesSource,
+    fileDigests,
+    rulesLoaded,
+    repeatedRuleRequests,
+    selections,
+  });
+}
+
+/**
+ * 供 08E 联合编排调用的共享投影：输入已完成限域的事实（非原料）、实际加载规则与本次实际选中的 08C 裁决。
+ * 不重新 transformC1Facts、不重新选版；传入 decision/rule 时原样采用当次裁决，避免二次裁决口径漂移。
+ * 与 runSemanticCheck 共用对象物化、双锚点、并存/互斥、候选和演进判定；报告仍恒标 computationVerified/consumptionVerified = false。
+ */
+export function evaluateSemanticProjection({
+  facts,
+  rules,
+  requested = null,
+  asOf = null,
+  decision = null,
+  rule = null,
+  constraints,
+  candidates = [],
+  priorReport = null,
+  scopeContext = null,
+}) {
+  const constraintErrors = validateConstraintSet(constraints);
+  if (constraintErrors.length) throw new SemanticCheckError("CONSTRAINT_SET_INVALID", constraintErrors.join("; "));
+  if (!isPlainObject(facts) || !Array.isArray(facts.events)) throw new SemanticCheckError("FACTS_REQUIRED", "共享投影须传入已限域的 08B 事实对象");
+  if (!Array.isArray(candidates)) throw new SemanticCheckError("CANDIDATES_INVALID", "candidates 须为数组");
+  if (decision !== null && (!isPlainObject(decision) || decision.factVersion !== facts.factVersion || decision.scope !== facts.scope)) {
+    throw new SemanticCheckError("DECISION_FACT_MISMATCH", "传入裁决不属于本次限域事实，禁止跨事实拼接");
+  }
+  if (rule !== null && (!isPlainObject(rule) || (decision !== null && rule.ruleVersion !== decision.ruleVersion))) {
+    throw new SemanticCheckError("RULE_DECISION_MISMATCH", "传入规则与当次裁决选中版本不一致");
+  }
+
+  const checks = [];
+  const add = (id, verdict, detail, evidence = []) => checks.push({ id, verdict, detail, evidence });
+  const selfReportedClaimsNotTrusted = { constraints: isPlainObject(constraints.claims) ? constraints.claims : null, candidates: [] };
+
+  const shapeErrors = checkFactShape(facts);
+  add("S0-facts-shape", shapeErrors.length ? "reject" : "pass", shapeErrors.length ? `08B 事实形状不兼容: ${shapeErrors.join("; ")}` : `08B 事实形状兼容，事实版本 ${facts.factVersion}`, shapeErrors);
+  const scopeOk = facts.scope === constraints.scope && (constraints.batch === undefined || facts.batch === constraints.batch);
+  add("S0-scope-binding", scopeOk ? "pass" : "reject", scopeOk ? `事实范围 ${facts.scope}/${facts.batch} 与约束集一致` : `事实范围 ${facts.scope}/${facts.batch} 与约束集 ${constraints.scope}/${constraints.batch ?? "-"} 不一致`);
+
+  let loadedRules = [];
+  const ruleDigests = {};
+  try {
+    loadedRules = validateInlineRules(rules);
+    for (const r of loadedRules) ruleDigests[r.ruleVersion] = sha256(JSON.stringify(r));
+    add("S0-rules-load", "pass", `实际加载 ${loadedRules.length} 个规则版本`, loadedRules.map((r) => `${r.ruleVersion}:${r.status}`));
+  } catch (err) {
+    add("S0-rules-load", "reject", `${err.code ?? "RULES_LOAD_FAILED"}: ${err.message}`, []);
+    loadedRules = [];
+  }
+  const rulesLoaded = loadedRules.length > 0 && checks.at(-1).verdict === "pass";
+  const res = rulesLoaded ? (decision ?? resolveApplicableRule(loadedRules, facts, { ruleVersion: requested, asOf })) : null;
+  const selectedRule = res ? (rule ?? loadedRules.find((r) => r.ruleVersion === res.ruleVersion) ?? null) : null;
+  return finishSemanticEvaluation({
+    facts,
+    inputSha256: sha256(JSON.stringify(facts)),
+    constraints,
+    candidates,
+    priorReport,
+    checks,
+    selfReportedClaimsNotTrusted,
+    loadedRules,
+    ruleDigests,
+    rulesSource: "inline",
+    fileDigests: null,
+    rulesLoaded,
+    repeatedRuleRequests: 0,
+    selections: [{ requested, res, rule: selectedRule }],
+    scopeContext,
+  });
+}
+
+function finishSemanticEvaluation({
+  facts,
+  inputSha256,
+  constraints,
+  candidates,
+  priorReport,
+  checks,
+  selfReportedClaimsNotTrusted,
+  loadedRules,
+  ruleDigests,
+  rulesSource,
+  fileDigests,
+  rulesLoaded,
+  repeatedRuleRequests,
+  selections,
+  scopeContext = null,
+}) {
+  const add = (id, verdict, detail, evidence = []) => checks.push({ id, verdict, detail, evidence });
+  // ── 按显式规则版本：08C 适用裁决 → 从实际事实与实际规则推导对象 ─────
+  // 同一规则版本重复请求不重复物化对象（同键同内容按重发只计一次）。
   const objects = [];
   const objectByCanonical = new Map();
   const duplicateResends = [];
   const limitedObjects = [];
   const selected = [];
   const byId = new Map(facts.events.map((e) => [e.id, e]));
-  for (const requested of uniqueRequested) {
-    if (!rulesLoaded) {
+  for (const { requested, res, rule: loadedRule } of selections) {
+    if (!rulesLoaded || !res) {
       selected.push({ requested, ruleVersion: null, status: "stopped", batchStopped: true, stopped: [{ scope: "rule", code: "RULES_NOT_LOADED", eventIds: [] }], basis: null, effective: null });
       add(`S6-rule:${requested ?? "auto"}`, "reject", "规则未加载，不能推导对象");
       continue;
     }
-    const res = resolveApplicableRule(loadedRules, facts, { ruleVersion: requested });
     selected.push({
       requested,
       ruleVersion: res.ruleVersion,
@@ -218,11 +336,11 @@ export function runSemanticCheck({ factsInput, rules = null, rulesDir = null, ru
       effective: res.effective,
       stopped: res.stopped.map((s) => ({ scope: s.scope, code: s.code, eventIds: s.eventIds, column: s.column ?? null })),
     });
-    if (res.batchStopped || !res.basis || !res.ruleVersion) {
+    if (res.batchStopped || !res.basis || !res.ruleVersion || !loadedRule) {
       add(`S6-rule:${requested ?? "auto"}`, "reject", `没有可用的已确认规则版本: ${res.stopped.map((s) => s.code).join(",") || res.status}`, res.stopped.flatMap((s) => s.candidates ?? []));
       continue;
     }
-    const rule = loadedRules.find((r) => r.ruleVersion === res.ruleVersion);
+    const rule = loadedRule;
     add(`S6-rule:${res.ruleVersion}`, "pass", `实际选中 ${res.ruleVersion}（${res.ruleStatus}），净额依据 ${res.basis.net}，退货展示依据 ${res.basis.returnDisplay}`, [`effective ${res.effective.from}..${res.effective.to}`, `rules digest ${ruleDigests[res.ruleVersion].slice(0, 12)}`]);
 
     for (const ot of constraints.objectTypes) {
@@ -452,58 +570,99 @@ export function runSemanticCheck({ factsInput, rules = null, rulesDir = null, ru
   const objDigest = (o) => sha256(stableStringify([o.objectType, o.factAnchor, o.dateBinding, o.knowledgeAnchor, o.identity]));
   let evolution = null;
   if (priorReport) {
-    const pf = priorReport.loaded?.facts;
-    const pr = priorReport.loaded?.rules;
-    const priorDigests = isPlainObject(pf?.eventDigests) ? pf.eventDigests : null;
-    const prevEntries = (Array.isArray(pf?.eventKeys) ? pf.eventKeys : []).map((k) => { const s = String(k); const i = s.lastIndexOf("@"); return i > 0 ? [s.slice(0, i), s.slice(i + 1)] : null; }).filter(Boolean);
-    const prevRev = new Map(prevEntries);
-    const curKeys = new Map(facts.events.map((e) => [e.id, e.revision]));
-    const hasPriorDigest = (id) => Boolean(priorDigests && typeof priorDigests[id] === "string" && priorDigests[id] !== "");
-    const missingPriorDigestEvents = [...prevRev.keys()].filter((id) => !hasPriorDigest(id)).sort();
-    const evidenceComplete = isPlainObject(pf) && Array.isArray(pf.eventKeys) && priorDigests !== null && missingPriorDigestEvents.length === 0 && typeof pf.issueDigest === "string" && pf.issueDigest !== "" && Array.isArray(priorReport.objects) && typeof priorReport.status === "string";
-    const missingDigestSet = new Set(missingPriorDigestEvents);
-    const changedEvents = [...curKeys.keys()].filter((id) => prevRev.has(id) && (prevRev.get(id) !== curKeys.get(id) || (hasPriorDigest(id) && priorDigests[id] !== curEventDigests[id]))).sort();
-    const newEvents = [...curKeys.keys()].filter((id) => !prevRev.has(id)).sort();
-    const removedEvents = [...prevRev.keys()].filter((id) => !curKeys.has(id)).sort();
-    const rulesChanged = stableStringify(pr?.ruleDigests ?? null) !== stableStringify(ruleDigests);
+    const pf = isPlainObject(priorReport) && isPlainObject(priorReport.loaded) ? priorReport.loaded.facts : null;
+    const priorScope = isPlainObject(pf) ? pf.evaluationScope : null;
     const constraintsSha = sha256(stableStringify(constraints));
-    const constraintsChanged = priorReport.loaded?.constraints?.sha256 !== constraintsSha;
-    const factVersionChanged = (pf?.factVersion ?? null) !== facts.factVersion;
-    const issuesChanged = pf?.issueDigest !== issueDigest;
-    const priorObjByCk = new Map((Array.isArray(priorReport.objects) ? priorReport.objects : []).map((o) => [canonicalIdentityKey(o.identity ?? {}), { key: o.key, digest: objDigest(o), eventId: o.identity?.eventId }]));
-    const curObjByCk = new Map(objects.map((o) => [canonicalIdentityKey(o.identity), { key: o.key, digest: objDigest(o), eventId: o.identity?.eventId }]));
-    const newObjects = [...curObjByCk.entries()].filter(([k]) => !priorObjByCk.has(k)).map(([, v]) => v.key).sort();
-    const removedObjects = [...priorObjByCk.entries()].filter(([k]) => !curObjByCk.has(k)).map(([, v]) => v.key).sort();
-    const changedObjects = [...curObjByCk.entries()].filter(([k, v]) => priorObjByCk.has(k) && priorObjByCk.get(k).digest !== v.digest).map(([, v]) => v.key).sort();
-    const canCertifyUnchanged = Array.isArray(priorReport.objects) && Array.isArray(pf?.eventKeys) && priorDigests !== null;
-    const unchangedObjectKeys = canCertifyUnchanged
-      ? [...curObjByCk.entries()].filter(([k, v]) => priorObjByCk.has(k) && priorObjByCk.get(k).digest === v.digest && !missingDigestSet.has(String(v.eventId))).map(([, v]) => v.key).sort()
-      : [];
-    const priorStatus = priorReport.status ?? null;
-    const priorNotPass = priorStatus !== "pass";
-    const requiresRevalidation = !evidenceComplete || changedEvents.length + newEvents.length + removedEvents.length > 0 || changedObjects.length + newObjects.length + removedObjects.length > 0 || rulesChanged || constraintsChanged || factVersionChanged || issuesChanged || priorNotPass;
-    evolution = {
-      priorFactVersion: pf?.factVersion ?? null,
-      currentFactVersion: facts.factVersion,
-      sameNames: { scope: pf?.scope === facts.scope, batch: pf?.batch === facts.batch },
-      changedEvents,
-      newEvents,
-      removedEvents,
-      rulesChanged,
-      constraintsChanged,
-      factVersionChanged,
-      issuesChanged,
-      missingPriorDigestEvents,
-      newObjects,
-      removedObjects,
-      changedObjects,
-      unchangedObjectKeys,
-      requiresRevalidation,
-      compatibilityBasis: evidenceComplete ? "rederived-from-actual-load" : "insufficient-prior-evidence-rederived",
-      evidenceIncomplete: !evidenceComplete,
-      priorStatus,
-    };
-    add("S9-evolution", "pass", requiresRevalidation ? `检测到变化或上次证据不足（事件 ${changedEvents.length + newEvents.length + removedEvents.length}，缺上次摘要事件 ${missingPriorDigestEvents.length}${missingPriorDigestEvents.length ? ":" + missingPriorDigestEvents.join("/") : ""}，同键对象内容/绑定变 ${changedObjects.length}，规则 ${rulesChanged ? "变" : "未变"}，对象 +${newObjects.length}/-${removedObjects.length}${evidenceComplete ? "" : "，上次报告证据不全保守重验"}），已按当前实际输入重新推导；同名不等于兼容，旧结论不自动沿用` : `事实内容、绑定、规则、约束与对象集合均未变化（未变对象 ${unchangedObjectKeys.length} 个）`, [`prior ${pf?.factVersion ?? "?"} status ${priorStatus ?? "?"}`]);
+    const scopeComparable =
+      scopeContext !== null &&
+      isPlainObject(priorScope) &&
+      stableStringify(priorScope) === stableStringify(scopeContext);
+    if (scopeContext !== null && !scopeComparable) {
+      // 联合路径：历史报告未携带同版有效范围凭据，或有效投影域（请求门店/日期、许可日期、跨日基准）与本次不一致。
+      // 不读取也不输出 prior 的事件键、摘要键、对象键或越域计数，不把限域裁剪当成业务删除，仅标证据不足需重验；
+      // 当次计算仍按本次实际限域输入继续，不由历史对照阻断。
+      const pr = isPlainObject(priorReport.loaded) && isPlainObject(priorReport.loaded.rules) ? priorReport.loaded.rules : null;
+      const priorStatus = typeof priorReport.status === "string" ? priorReport.status : null;
+      evolution = {
+        priorFactVersion: isPlainObject(pf) && typeof pf.factVersion === "string" ? pf.factVersion : null,
+        currentFactVersion: facts.factVersion,
+        sameNames: { scope: isPlainObject(pf) && pf.scope === facts.scope, batch: isPlainObject(pf) && pf.batch === facts.batch },
+        changedEvents: [],
+        newEvents: [],
+        removedEvents: [],
+        rulesChanged: stableStringify(pr?.ruleDigests ?? null) !== stableStringify(ruleDigests),
+        constraintsChanged: priorReport.loaded?.constraints?.sha256 !== constraintsSha,
+        factVersionChanged: (isPlainObject(pf) ? pf.factVersion ?? null : null) !== facts.factVersion,
+        issuesChanged: isPlainObject(pf) && typeof pf.issueDigest === "string" ? pf.issueDigest !== issueDigest : true,
+        missingPriorDigestEvents: [],
+        newObjects: [],
+        removedObjects: [],
+        changedObjects: [],
+        unchangedObjectKeys: [],
+        requiresRevalidation: true,
+        compatibilityBasis: "insufficient-prior-evidence-rederived",
+        evidenceIncomplete: true,
+        scopeComparable: false,
+        priorStatus,
+      };
+      add(
+        "S9-evolution",
+        "pass",
+        "历史证据与当前有效范围不可证同域，不据此判定事件或对象增删；当前结果已按本次实际限域输入重新推导，需重验且旧结论不自动沿用",
+        [],
+      );
+    } else {
+      const pr = priorReport.loaded?.rules;
+      const priorDigests = isPlainObject(pf?.eventDigests) ? pf.eventDigests : null;
+      const prevEntries = (Array.isArray(pf?.eventKeys) ? pf.eventKeys : []).map((k) => { const s = String(k); const i = s.lastIndexOf("@"); return i > 0 ? [s.slice(0, i), s.slice(i + 1)] : null; }).filter(Boolean);
+      const prevRev = new Map(prevEntries);
+      const curKeys = new Map(facts.events.map((e) => [e.id, e.revision]));
+      const hasPriorDigest = (id) => Boolean(priorDigests && typeof priorDigests[id] === "string" && priorDigests[id] !== "");
+      const missingPriorDigestEvents = [...prevRev.keys()].filter((id) => !hasPriorDigest(id)).sort();
+      const evidenceComplete = isPlainObject(pf) && Array.isArray(pf.eventKeys) && priorDigests !== null && missingPriorDigestEvents.length === 0 && typeof pf.issueDigest === "string" && pf.issueDigest !== "" && Array.isArray(priorReport.objects) && typeof priorReport.status === "string";
+      const missingDigestSet = new Set(missingPriorDigestEvents);
+      const changedEvents = [...curKeys.keys()].filter((id) => prevRev.has(id) && (prevRev.get(id) !== curKeys.get(id) || (hasPriorDigest(id) && priorDigests[id] !== curEventDigests[id]))).sort();
+      const newEvents = [...curKeys.keys()].filter((id) => !prevRev.has(id)).sort();
+      const removedEvents = [...prevRev.keys()].filter((id) => !curKeys.has(id)).sort();
+      const rulesChanged = stableStringify(pr?.ruleDigests ?? null) !== stableStringify(ruleDigests);
+      const constraintsChanged = priorReport.loaded?.constraints?.sha256 !== constraintsSha;
+      const factVersionChanged = (pf?.factVersion ?? null) !== facts.factVersion;
+      const issuesChanged = pf?.issueDigest !== issueDigest;
+      const priorObjByCk = new Map((Array.isArray(priorReport.objects) ? priorReport.objects : []).map((o) => [canonicalIdentityKey(o.identity ?? {}), { key: o.key, digest: objDigest(o), eventId: o.identity?.eventId }]));
+      const curObjByCk = new Map(objects.map((o) => [canonicalIdentityKey(o.identity), { key: o.key, digest: objDigest(o), eventId: o.identity?.eventId }]));
+      const newObjects = [...curObjByCk.entries()].filter(([k]) => !priorObjByCk.has(k)).map(([, v]) => v.key).sort();
+      const removedObjects = [...priorObjByCk.entries()].filter(([k]) => !curObjByCk.has(k)).map(([, v]) => v.key).sort();
+      const changedObjects = [...curObjByCk.entries()].filter(([k, v]) => priorObjByCk.has(k) && priorObjByCk.get(k).digest !== v.digest).map(([, v]) => v.key).sort();
+      const canCertifyUnchanged = Array.isArray(priorReport.objects) && Array.isArray(pf?.eventKeys) && priorDigests !== null;
+      const unchangedObjectKeys = canCertifyUnchanged
+        ? [...curObjByCk.entries()].filter(([k, v]) => priorObjByCk.has(k) && priorObjByCk.get(k).digest === v.digest && !missingDigestSet.has(String(v.eventId))).map(([, v]) => v.key).sort()
+        : [];
+      const priorStatus = priorReport.status ?? null;
+      const priorNotPass = priorStatus !== "pass";
+      const requiresRevalidation = !evidenceComplete || changedEvents.length + newEvents.length + removedEvents.length > 0 || changedObjects.length + newObjects.length + removedObjects.length > 0 || rulesChanged || constraintsChanged || factVersionChanged || issuesChanged || priorNotPass;
+      evolution = {
+        priorFactVersion: pf?.factVersion ?? null,
+        currentFactVersion: facts.factVersion,
+        sameNames: { scope: pf?.scope === facts.scope, batch: pf?.batch === facts.batch },
+        changedEvents,
+        newEvents,
+        removedEvents,
+        rulesChanged,
+        constraintsChanged,
+        factVersionChanged,
+        issuesChanged,
+        missingPriorDigestEvents,
+        newObjects,
+        removedObjects,
+        changedObjects,
+        unchangedObjectKeys,
+        requiresRevalidation,
+        compatibilityBasis: evidenceComplete ? "rederived-from-actual-load" : "insufficient-prior-evidence-rederived",
+        evidenceIncomplete: !evidenceComplete,
+        priorStatus,
+      };
+      add("S9-evolution", "pass", requiresRevalidation ? `检测到变化或上次证据不足（事件 ${changedEvents.length + newEvents.length + removedEvents.length}，缺上次摘要事件 ${missingPriorDigestEvents.length}${missingPriorDigestEvents.length ? ":" + missingPriorDigestEvents.join("/") : ""}，同键对象内容/绑定变 ${changedObjects.length}，规则 ${rulesChanged ? "变" : "未变"}，对象 +${newObjects.length}/-${removedObjects.length}${evidenceComplete ? "" : "，上次报告证据不全保守重验"}），已按当前实际输入重新推导；同名不等于兼容，旧结论不自动沿用` : `事实内容、绑定、规则、约束与对象集合均未变化（未变对象 ${unchangedObjectKeys.length} 个）`, [`prior ${pf?.factVersion ?? "?"} status ${priorStatus ?? "?"}`]);
+    }
   }
 
   const status = checks.some((c) => c.verdict === "reject") ? "rejected" : checks.some((c) => c.verdict === "limited") ? "limited" : "pass";
@@ -521,8 +680,9 @@ export function runSemanticCheck({ factsInput, rules = null, rulesDir = null, ru
         eventKeys: facts.events.map((e) => `${e.id}@${e.revision}`),
         eventDigests: curEventDigests,
         issueDigest,
-        inputSha256: sha256(JSON.stringify(factsInput)),
+        inputSha256,
         reconciliation: facts.reconciliation ?? null,
+        ...(scopeContext !== null ? { evaluationScope: scopeContext } : {}),
       },
       rules: {
         source: rulesSource,

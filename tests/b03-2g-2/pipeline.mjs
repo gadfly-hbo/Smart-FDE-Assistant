@@ -1,7 +1,8 @@
 // B03-2G-2（09B-2）· 场景 C 实件接入编排（验收侧，不随插件分发）。
 // 把 08B 的实际原料经唯一转换入口形成事实，经 08C 当地裁决选择与适用性检查，再交给 09B-1 唯一精算，
 // 同一会话内由报告与问答两个入口消费同一实际返回。本模块只做顺序、门控、按请求∩许可的访问/披露限制与按裁决投影，
-// 不清洗、不裁决、不计算金额、不读预期、不读 08D/08E。
+// 不清洗、不裁决、不计算金额、不读预期。runC1Pipeline 保持独立原路径不读 08D/08E；
+// runC1JointPipeline（08E-1 联合入口）在同一内部链路插入 08D 共享投影门控（先限域事实与当次裁决 → 约束门控 → 精算/缓存/双端消费）。
 // 顺序：请求形状与许可同核（撤权必须被会话观察到；未获准或请求无效均不读原料与规则，且惰性取值）
 //   → 按请求门店限制原料行访问（外店行不进清洗/按 id 冲突合并，避免外店改号/重号冲突污染已准门店）
 //   → 08B transformC1Facts → 事实 scope 与请求一致门控
@@ -12,6 +13,11 @@
 import { transformC1Facts } from "../b03-2b/c1/transform-facts.mjs";
 import { resolveApplicableRule, selectRule, RuleError } from "../b03-2c/c/local-rules.mjs";
 import {
+  MACHINE_CHECKED_CONSTRAINT_IDS,
+  evaluateSemanticProjection,
+  validateConstraintSet,
+} from "../b03-2d/c/semantic-check.mjs";
+import {
   COMPUTE_VERSION,
   ComputeError,
   canonical,
@@ -19,14 +25,24 @@ import {
   isPlainObject,
   scopeFactsForRequest,
   sha256Hex,
+  UNIT,
   validateRequest,
 } from "../b03-2g-1/lab/compute.mjs";
-import { CONSUMPTION_OVERLAY, authorizationCheck, createComputeSession } from "../b03-2g-1/lab/session.mjs";
+import {
+  CONSUMPTION_OVERLAY,
+  authorizationCheck,
+  createComputeSession,
+  effectiveAuthorization,
+  isSessionIssuedConsumptionAt,
+  lookupConsumptionRecord,
+  sessionIssuedRecordCount,
+} from "../b03-2g-1/lab/session.mjs";
 import { runReport } from "../b03-2g-1/lab/report.mjs";
 import { runAsk } from "../b03-2g-1/lab/ask.mjs";
 import { verifySharedConsumption } from "../b03-2g-1/lab/verify-shared.mjs";
 
 export const PIPELINE_VERSION = "b03-2g-2-c1-pipeline-v1";
+export const JOINT_VERSION = "b03-2e-1-joint-v1";
 export const ENTRY_POINTS = Object.freeze({
   facts: "tests/b03-2b/c1/transform-facts.mjs#transformC1Facts",
   rules: "tests/b03-2c/c/local-rules.mjs#resolveApplicableRule",
@@ -35,6 +51,11 @@ export const ENTRY_POINTS = Object.freeze({
   ask: "tests/b03-2g-1/lab/ask.mjs#runAsk",
   verify: "tests/b03-2g-1/lab/verify-shared.mjs#verifySharedConsumption",
   compute: `tests/b03-2g-1/lab/compute.mjs#${COMPUTE_VERSION}`,
+});
+export const JOINT_ENTRY_POINTS = Object.freeze({
+  ...ENTRY_POINTS,
+  semantic: "tests/b03-2d/c/semantic-check.mjs#evaluateSemanticProjection",
+  joint: "tests/b03-2g-2/pipeline.mjs#runC1JointPipeline",
 });
 
 function emptyEntry(kind, status, code, message) {
@@ -468,8 +489,8 @@ function decisionLimitations(decision) {
 /**
  * 由本次 08C 裁决构造自包含覆盖计划（纯 JSON 字段，供 compute 当次调用使用，不跨调用闭包保存状态）。
  */
-function buildOverlayPlan(decision, attributionStores, requestDates, allScopedEvents) {
-  if ((!decision || !decision.limited) && attributionStores.length === 0) return null;
+function buildOverlayPlan(decision, attributionStores, requestDates, allScopedEvents, extraLimitations = []) {
+  if ((!decision || !decision.limited) && attributionStores.length === 0 && extraLimitations.length === 0) return null;
   const incompleteStores = new Set(attributionStores);
   const eventStore = new Map((Array.isArray(allScopedEvents) ? allScopedEvents : []).map((e) => [e.id, e.store]));
   for (const item of (decision && decision.stopped) || []) {
@@ -484,6 +505,7 @@ function buildOverlayPlan(decision, attributionStores, requestDates, allScopedEv
     attributionStores: [...attributionStores],
     requestDates: [...requestDates],
     incompleteStores: [...incompleteStores],
+    ...(extraLimitations.length > 0 ? { extraLimitations: structuredClone(extraLimitations) } : {}),
   };
 }
 
@@ -499,6 +521,9 @@ function applyOverlayPlanToResult(base, plan) {
   const extra = (plan.decision ? decisionLimitations(plan.decision) : []).filter((item) => !existing.some((l) => l.code === item.code));
   for (const item of attributionLimitations(plan.attributionStores, plan.requestDates)) {
     if (!existing.some((l) => l.code === item.code && (l.store === item.store || !l.store))) extra.push(item);
+  }
+  for (const item of Array.isArray(plan.extraLimitations) ? plan.extraLimitations : []) {
+    if (!existing.some((l) => l.code === item.code) && !extra.some((l) => l.code === item.code)) extra.push(item);
   }
   const columnStores = new Set(plan.incompleteStores);
   const rows = base.rows.map((row) =>
@@ -579,12 +604,13 @@ function applyOverlayToExternalReport(normalized, limitations, decision, render,
   return typeof render === "function" ? { normalized: next, html: render(next) } : { normalized: next, html: null };
 }
 
-function visibleDecisionProblems(entries, decision, attributionStores, renderAvailable) {
+function visibleDecisionProblems(entries, decision, attributionStores, renderAvailable, extraCodes = []) {
   const problems = [];
   const codes = [
     ...new Set([
       ...(decision ? decision.stopped.map((item) => item.code) : []),
       ...(attributionStores.length > 0 ? ["RETURN_ATTRIBUTION_SCOPE_LIMITED"] : []),
+      ...extraCodes,
     ]),
   ];
   const needLimited = Boolean(decision && decision.limited) || attributionStores.length > 0;
@@ -612,7 +638,503 @@ function visibleDecisionProblems(entries, decision, attributionStores, renderAva
   return problems;
 }
 
+// ── 08E-1 联合门控辅助（只在 runC1JointPipeline 调用；runC1Pipeline 独立入口不进入以下判定）─────
+
+/** 08D 局部限用项：08C 行/列级停算与 08B 已隔离上游问题；其余 limited（如 S6-anchor 缺依据）属必要依据不足。 */
+function isLocalSemanticLimitId(id) {
+  return id === "S7-fact-status" || (typeof id === "string" && (id.startsWith("S5-column:") || id.startsWith("S5-row:")));
+}
+
+/**
+ * 联合 required 模式对约束集完整性的最小要求（不改动 08D 独立 validateConstraintSet 口径）：
+ * 两个计算角色都有对象类型、身份含 ruleVersion、声明批次锚点、声明 08D 全部 5 项机器约束，防止删列/删检查降级绕过。
+ */
+function jointConstraintCoverageErrors(constraints) {
+  const errors = [];
+  if (typeof constraints.batch !== "string" || constraints.batch.trim() === "") errors.push("BATCH_ANCHOR_MISSING");
+  for (const role of ["net", "returnDisplay"]) {
+    if (!constraints.objectTypes.some((ot) => ot.role === role)) errors.push(`OBJECT_ROLE_MISSING:${role}`);
+  }
+  for (const ot of constraints.objectTypes) {
+    if (!Array.isArray(ot.identity) || !ot.identity.includes("ruleVersion")) {
+      errors.push(`IDENTITY_RULE_VERSION_MISSING:${ot.objectType}`);
+    }
+  }
+  for (const id of MACHINE_CHECKED_CONSTRAINT_IDS) {
+    if (!constraints.constraints.some((k) => k.id === id)) errors.push(`MACHINE_CONSTRAINT_UNDECLARED:${id}`);
+  }
+  return errors;
+}
+
+/** 由本次共享投影报告中的上游拦截生成可见限制项（按码聚合、只含限域内事件 ID），便于两端看到准确原因而非笼统 FACTS_ISSUES。 */
+function semanticExtraLimitations(report) {
+  const byCode = new Map();
+  for (const item of Array.isArray(report?.upstreamInterception) ? report.upstreamInterception : []) {
+    if (!isPlainObject(item) || typeof item.code !== "string" || item.code === "") continue;
+    if (!byCode.has(item.code)) byCode.set(item.code, new Set());
+    if (typeof item.id === "string" && item.id !== "") byCode.get(item.code).add(item.id);
+  }
+  return [...byCode.keys()].sort().map((code) => {
+    const eventIds = [...byCode.get(code)].sort();
+    return {
+      code,
+      ...(eventIds.length > 0 ? { eventIds } : {}),
+      message: `上游事实问题已隔离/排除（${eventIds.length > 0 ? `范围内事件 ${eventIds.join("、")}` : "无范围内事件标识"}），未把冲突或异常值送入精算，结果仅保留可核部分、不作全量`,
+    };
+  });
+}
+
+const JOINT_RETURN_GUARD_VERSION = "b03-2e-1-return-guard-v1";
+const JOINT_RETURN_INVALID_CODE = "JOINT_COMPUTE_RETURN_INVALID";
+
+// R03 当次消费归属：09B-1 每次真实 session.consume 成功都在会话内部 records 末尾新追加一条本端 record（命中精算缓存亦然）。
+// 联合层在每端消费前后通过 session 只读接口核新增位置与该位置实际 record 身份，识别包装 consume 回交历史载荷或从未交回载荷。
+
+const NATIVE_LIMITATION_SHAPES = Object.freeze({
+  FACTS_ISSUES: Object.freeze({
+    keys: ["code", "message", "issueCount"],
+    message: "事实对象带受限说明，结果不可当作全量",
+  }),
+  RETURN_ATTRIBUTION_SCOPE_LIMITED: Object.freeze({
+    keys: ["code", "message", "store", "dates"],
+    message: "退货跨日归因的事件日期超出获准范围，相关展示限用留空，不以局部值冒充完整",
+  }),
+  RETURN_ORIGINAL_LINK_MISSING: Object.freeze({
+    keys: ["code", "message", "store", "eventIds", "pendingReturnMinor", "attributableReturnMinorByDate"],
+    message: "退货缺原单关联，退货展示完整性待核；净额保留，只给有依据的局部金额",
+  }),
+});
+
+function buildJointScopeContext(request, authorization, rule) {
+  const asSortedUnique = (list) => [...new Set(list)].sort();
+  const authDates = isPlainObject(authorization) && Array.isArray(authorization.dates) ? asSortedUnique(authorization.dates) : null;
+  return {
+    scope: request.scope,
+    requestStores: asSortedUnique(request.stores),
+    requestDates: asSortedUnique(request.dates),
+    authDates,
+    crossDayReturn: rule.returnBasis === "originalSaleDate",
+  };
+}
+
+function netRowStateValid(row) {
+  if (row.netState === "observed") return Number.isSafeInteger(row.netMinor);
+  if (row.netState === "missing") return row.netMinor === null;
+  return false;
+}
+
+function displayRowStateValid(row) {
+  if (row.returnDisplayState === "observed") {
+    return Number.isSafeInteger(row.returnDisplayMinor) && row.returnDisplayMinor >= 0;
+  }
+  if (row.returnDisplayState === "empty" || row.returnDisplayState === "incomplete") {
+    return row.returnDisplayMinor === null;
+  }
+  return false;
+}
+
+function hasExactOwnKeys(obj, keys) {
+  if (Object.keys(obj).length !== keys.length) return false;
+  return keys.every((key) => Object.prototype.hasOwnProperty.call(obj, key));
+}
+
+function sameStringSetExact(list, expectedSet) {
+  if (!Array.isArray(list) || list.length !== expectedSet.size) return false;
+  const seen = new Set();
+  for (const value of list) {
+    if (typeof value !== "string" || !expectedSet.has(value) || seen.has(value)) return false;
+    seen.add(value);
+  }
+  return seen.size === expectedSet.size;
+}
+
+function isInScopeDateList(list, reqDateSet) {
+  if (!Array.isArray(list) || list.length === 0) return false;
+  const seen = new Set();
+  for (const value of list) {
+    if (typeof value !== "string" || !reqDateSet.has(value) || seen.has(value)) return false;
+    seen.add(value);
+  }
+  return true;
+}
+
+function canonicalKeySafe(value) {
+  try {
+    return JSON.stringify(canonical(value));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 原生 limitations 按 09B-1 computeDailyNet 既有三种固定结构核验供给归属（不解析自由文本、不重算金额）：
+ * 字段集合与固定原生 message 必须精确匹配（防夹带 store/eventIds/关联门店/额外范围字段及篡改说明）；
+ * 门店须在请求有效集合内，日期列表须在请求日期集合内且无重复，
+ * 缺原单 eventIds 须为本店本次计算范围内真实缺原销售日的退货事件（授权跨日/被排除项由对应原生或 overlay 来源各自核验）；
+ * attributableReturnMinorByDate 的日期键集合须与本店本次限域事实按实际规则可归因到请求日且未跨日限用的退货键集合精确一致（不算金额）。
+ */
+function isNativeLimitationValid(item, limContext) {
+  if (!isPlainObject(item) || typeof item.code !== "string") return false;
+  const shape = NATIVE_LIMITATION_SHAPES[item.code];
+  if (!shape || !hasExactOwnKeys(item, shape.keys) || item.message !== shape.message) return false;
+  if (item.code === "FACTS_ISSUES") {
+    return Number.isSafeInteger(item.issueCount) && item.issueCount >= 0 && item.issueCount === limContext.factsIssueCount;
+  }
+  if (item.code === "RETURN_ATTRIBUTION_SCOPE_LIMITED") {
+    if (typeof item.store !== "string" || !limContext.reqStoreSet.has(item.store)) return false;
+    return isInScopeDateList(item.dates, limContext.reqDateSet);
+  }
+  if (item.code === "RETURN_ORIGINAL_LINK_MISSING") {
+    if (typeof item.store !== "string" || !limContext.reqStoreSet.has(item.store)) return false;
+    if (!Array.isArray(item.eventIds) || item.eventIds.length === 0) return false;
+    const allowedIds = limContext.unlinkedIdsByStore.get(item.store);
+    if (!allowedIds || allowedIds.size === 0) return false;
+    const seenIds = new Set();
+    for (const id of item.eventIds) {
+      if (typeof id !== "string" || !allowedIds.has(id) || seenIds.has(id)) return false;
+      seenIds.add(id);
+    }
+    if (!Number.isSafeInteger(item.pendingReturnMinor) || item.pendingReturnMinor < 0) return false;
+    if (!isPlainObject(item.attributableReturnMinorByDate)) return false;
+    const supportedKeys = limContext.attributableKeysByStore.get(item.store) ?? new Set();
+    const mappingEntries = Object.entries(item.attributableReturnMinorByDate);
+    if (mappingEntries.length !== supportedKeys.size) return false;
+    for (const [dateKey, amount] of mappingEntries) {
+      if (!supportedKeys.has(dateKey) || !Number.isSafeInteger(amount) || amount < 0) return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+/**
+ * 只核真实返回的元数据绑定、有效门店/日期集合、规则生效窗口、限用归属、单位与结果粒度/身份约束，
+ * 不重算金额、不读预期金额、不回显行值或越域门店/日期/事件/金额。
+ * includePipelineOverlay=false 用于 session 冻结前（原生 compute 返回，尚未叠加管线裁决限制）；
+ * includePipelineOverlay=true 用于冻结后凭据复核（额外允许与本次 overlayPlan 精确同构的管线局部补充项）。
+ */
+function inspectJointComputeReturn(candidate, context, includePipelineOverlay = false) {
+  const problems = [];
+  const push = (code) => {
+    if (!problems.includes(code)) problems.push(code);
+  };
+  if (!isPlainObject(candidate)) return ["RETURN_NOT_OBJECT"];
+  if (candidate.status !== "ok" && candidate.status !== "limited") push("RETURN_STATUS_INVALID");
+  if (candidate.scope !== context.facts.scope || candidate.scope !== context.request.scope) push("SCOPE_MISMATCH");
+  if (candidate.batch !== context.facts.batch) push("BATCH_MISMATCH");
+  if (candidate.factVersion !== context.facts.factVersion) push("FACT_VERSION_MISMATCH");
+  if (candidate.ruleVersion !== context.rule.ruleVersion) push("RULE_VERSION_MISMATCH");
+  if (candidate.netBasis !== context.rule.netBasis || candidate.returnBasis !== context.rule.returnBasis) push("BASIS_MISMATCH");
+  if (candidate.unit !== UNIT) push("UNIT_MISMATCH");
+  if (candidate.currency !== context.facts.currency) push("CURRENCY_MISMATCH");
+
+  const reqStores = Array.isArray(context.request.stores) ? context.request.stores : [];
+  const reqDates = Array.isArray(context.request.dates) ? context.request.dates : [];
+  const reqStoreSet = new Set(reqStores);
+  const reqDateSet = new Set(reqDates);
+  if (!sameStringSetExact(candidate.stores, reqStoreSet)) push("STORES_SET_MISMATCH");
+  if (!sameStringSetExact(candidate.dates, reqDateSet)) push("DATES_SET_MISMATCH");
+  if (
+    !isPlainObject(candidate.ruleEffective) ||
+    candidate.ruleEffective.from !== context.rule.effectiveFrom ||
+    candidate.ruleEffective.to !== context.rule.effectiveTo
+  ) {
+    push("RULE_EFFECTIVE_MISMATCH");
+  }
+
+  if (!Array.isArray(candidate.limitations)) {
+    push("LIMITATIONS_INVALID");
+  } else {
+    const unlinkedIdsByStore = new Map();
+    const attributableKeysByStore = new Map();
+    let eventsForCompute = [];
+    try {
+      const scopedForCompute = scopeFactsForRequest(context.facts, context.request, context.rule, context.authorization);
+      if (isPlainObject(scopedForCompute) && Array.isArray(scopedForCompute.events)) eventsForCompute = scopedForCompute.events;
+    } catch {
+      eventsForCompute = [];
+    }
+    if (context.rule && context.rule.returnBasis === "originalSaleDate") {
+      for (const event of eventsForCompute) {
+        if (!isPlainObject(event) || event.type !== "return" || event.originalSaleDate !== null) continue;
+        if (typeof event.store !== "string" || !reqStoreSet.has(event.store) || typeof event.id !== "string" || event.id.length === 0) continue;
+        if (!unlinkedIdsByStore.has(event.store)) unlinkedIdsByStore.set(event.store, new Set());
+        unlinkedIdsByStore.get(event.store).add(event.id);
+      }
+    }
+    // R02 归属键：本店 type=return 按实际规则取 displayDate（originalSaleDate 规则核实原日，否则发生日），
+    // 须落在请求日期内且不属于许可窗口未覆盖的跨日限用日；与映射键做精确集合相等核对，不读也不重算金额。
+    const authDates = isPlainObject(context.authorization) && Array.isArray(context.authorization.dates) ? new Set(context.authorization.dates) : null;
+    const scopeLimitedDates = new Set();
+    if (context.rule && context.rule.returnBasis === "originalSaleDate" && authDates !== null) {
+      for (const date of reqDates) {
+        if (!coversWindowTo(date, context.rule.effectiveTo, authDates)) scopeLimitedDates.add(date);
+      }
+    }
+    for (const store of reqStoreSet) attributableKeysByStore.set(store, new Set());
+    for (const event of eventsForCompute) {
+      if (!isPlainObject(event) || event.type !== "return" || typeof event.store !== "string" || !reqStoreSet.has(event.store)) continue;
+      const displayDate = context.rule && context.rule.returnBasis === "originalSaleDate" ? event.originalSaleDate : event.date;
+      if (typeof displayDate !== "string" || !reqDateSet.has(displayDate) || scopeLimitedDates.has(displayDate)) continue;
+      attributableKeysByStore.get(event.store).add(displayDate);
+    }
+    const limContext = {
+      reqStoreSet,
+      reqDateSet,
+      unlinkedIdsByStore,
+      attributableKeysByStore,
+      factsIssueCount: isPlainObject(context.facts) && Array.isArray(context.facts.issues) ? context.facts.issues.length : 0,
+    };
+    const overlayKeys = new Set();
+    if (includePipelineOverlay && isPlainObject(context.overlayPlan)) {
+      const plan = context.overlayPlan;
+      const addOverlay = (item) => {
+        const key = canonicalKeySafe(item);
+        if (key !== null) overlayKeys.add(key);
+      };
+      if (isPlainObject(plan.decision)) {
+        for (const item of decisionLimitations(plan.decision)) addOverlay(item);
+      }
+      const planStores = Array.isArray(plan.attributionStores) ? plan.attributionStores : [];
+      const planDates = Array.isArray(plan.requestDates) ? plan.requestDates : [];
+      for (const item of attributionLimitations(planStores, planDates)) addOverlay(item);
+      if (Array.isArray(plan.extraLimitations)) {
+        for (const item of plan.extraLimitations) addOverlay(item);
+      }
+    }
+    for (const item of candidate.limitations) {
+      if (isNativeLimitationValid(item, limContext)) continue;
+      const key = includePipelineOverlay ? canonicalKeySafe(item) : null;
+      if (key !== null && overlayKeys.has(key)) continue;
+      push("LIMITATION_SUPPLY_INVALID");
+    }
+  }
+
+  if (!Array.isArray(candidate.rows)) {
+    push("ROWS_INVALID");
+    return problems;
+  }
+
+  const expectedPairs = reqStores.length * reqDates.length;
+  const seenPairs = new Set();
+  let rowShapeBad = false;
+  let netBad = false;
+  let displayBad = false;
+  let outOfScopeStore = false;
+  let outOfScopeDate = false;
+  let duplicatePair = false;
+
+  for (const row of candidate.rows) {
+    if (!isPlainObject(row)) {
+      rowShapeBad = true;
+      continue;
+    }
+    const storeOk = typeof row.store === "string" && reqStoreSet.has(row.store);
+    const dateOk = typeof row.date === "string" && reqDateSet.has(row.date);
+    if (!storeOk) outOfScopeStore = true;
+    if (!dateOk) outOfScopeDate = true;
+    if (storeOk && dateOk) {
+      const pairKey = `${row.store}\u0000${row.date}`;
+      if (seenPairs.has(pairKey)) duplicatePair = true;
+      seenPairs.add(pairKey);
+    }
+    if (!netRowStateValid(row)) netBad = true;
+    if (!displayRowStateValid(row)) displayBad = true;
+  }
+
+  if (rowShapeBad) push("ROW_SHAPE_INVALID");
+  if (outOfScopeStore) push("OUT_OF_SCOPE_STORE");
+  if (outOfScopeDate) push("OUT_OF_SCOPE_DATE");
+  if (duplicatePair) push("STORE_DATE_KEY_CONFLICT");
+  if (candidate.rows.length !== expectedPairs || seenPairs.size !== expectedPairs) push("STORE_DATE_SET_INCOMPLETE");
+  if (netBad) push("NET_VALUE_STATE_INVALID");
+  if (displayBad) push("DISPLAY_VALUE_STATE_INVALID");
+  return problems;
+}
+
+function makeJointReturnOverlay(overlayPlan, context) {
+  const planKey = overlayPlan ? sha256Hex(JSON.stringify(canonical(overlayPlan))) : "base";
+  const key = sha256Hex(`${JOINT_RETURN_GUARD_VERSION}:${planKey}`);
+  return {
+    key,
+    apply: (base) => {
+      const problems = inspectJointComputeReturn(base, context);
+      if (problems.length > 0) {
+        throw new ComputeError(JOINT_RETURN_INVALID_CODE, `联合计算返回未通过本次供给与粒度核验（${problems.join(",")}），未冻结、未写入有效缓存、未产生消费凭据`);
+      }
+      return overlayPlan ? applyOverlayPlanToResult(base, overlayPlan) : base;
+    },
+  };
+}
+
+function jointReceiptNeedsRejection(output, kind, session, context) {
+  const record = lookupConsumptionRecord(output);
+  if (!record) return true;
+  if (record.session !== session) return true;
+  if (record.revoked) return true;
+  if (record.consumer !== kind) return true;
+  if (output.callId !== record.callId) return true;
+  if (output.computeDigest !== record.computeDigest) return true;
+  return inspectJointComputeReturn(record.result, context, true).length > 0;
+}
+
+function buildRejectedJointEntry(kind, output) {
+  const msg = "冻结返回或消费凭据未通过本次联合核验，已阻止展示与写出";
+  const safe = emptyEntry(kind, "error", JOINT_RETURN_INVALID_CODE, msg);
+  const prov = Object.assign({}, output.provenance);
+  prov.stage = "compute";
+  prov.returnGuardRejected = true;
+  safe.provenance = prov;
+  return safe;
+}
+
+function pushJointIssue(list, code, kind, message) {
+  const item = {};
+  item.code = code;
+  item.message = message;
+  if (kind) item.kind = kind;
+  list.push(item);
+}
+
+function evaluateJointConsumptionState(result, session, jointPlan, request, expectedCalls, visibleProblems, consumersBefore, context, reusedReceiptEntries) {
+  const kinds = Array.isArray(result.consumers) ? result.consumers : [];
+  const reusedEntries = reusedReceiptEntries instanceof Set ? reusedReceiptEntries : new Set();
+  const bothEndsRequested = kinds.includes("report") && kinds.includes("ask");
+  const shared = verifyJointShared(result, session, expectedCalls);
+  const loadedInfo = result.semantic && result.semantic.loaded ? result.semantic.loaded : null;
+  const loadedConstraints = loadedInfo ? loadedInfo.constraints : null;
+  const currentSha = loadedConstraints ? loadedConstraints.sha256 : null;
+  const requiredMode = jointPlan.mode === "required";
+  const expectedSetId = requiredMode && jointPlan.constraints ? (jointPlan.constraints.constraintSetId || null) : null;
+  const newLogs = session.metrics().consumers.slice(consumersBefore);
+  const displayIssues = [];
+  const bindingIssues = [];
+  for (const kind of ["report", "ask"]) {
+    if (!kinds.includes(kind)) continue;
+    const entry = result.entries[kind];
+    let shown = false;
+    if (kind === "report" && entry && typeof entry.html === "string" && entry.html.trim().length > 0) shown = true;
+    if (kind === "ask" && entry && typeof entry.answer === "string" && entry.answer.trim().length > 0) shown = true;
+    if (!shown) {
+      const msg = kind === "report" ? "报告未产生可见渲染 HTML，不能认定报告已展示" : "问答未产生可见回答文本，不能认定问答已展示";
+      pushJointIssue(displayIssues, "JOINT_DISPLAY_MISSING", kind, msg);
+    }
+    if (!entry || (entry.status !== "ok" && entry.status !== "limited")) {
+      pushJointIssue(bindingIssues, "JOINT_ENTRY_NOT_OK", kind, `${kind} 未返回可用消费结果`);
+      continue;
+    }
+    if (jointReceiptNeedsRejection(entry, kind, session, context)) {
+      pushJointIssue(bindingIssues, "JOINT_RECEIPT_INVALID", kind, `${kind} 消费凭据或冻结返回无效`);
+      continue;
+    }
+    const record = lookupConsumptionRecord(entry);
+    let hasFreshLog = false;
+    for (const log of newLogs) {
+      if (!log) continue;
+      if (log.consumer !== kind) continue;
+      if (log.callId === record.callId && log.computeDigest === record.computeDigest) hasFreshLog = true;
+    }
+    if (!hasFreshLog || reusedEntries.has(entry)) {
+      pushJointIssue(bindingIssues, "JOINT_RECEIPT_NOT_CURRENT", kind, `${kind} 消费凭据并非本次调用新产生`);
+    }
+    const prov = entry.provenance || {};
+    const res = record.result || {};
+    let bound = true;
+    if (prov.constraintMode !== jointPlan.mode) bound = false;
+    if (prov.constraintSetId !== expectedSetId) bound = false;
+    if (prov.constraintsSha256 !== currentSha) bound = false;
+    if (prov.batch !== context.facts.batch) bound = false;
+    if (prov.ruleVersion !== context.rule.ruleVersion) bound = false;
+    if (res.batch !== context.facts.batch) bound = false;
+    if (res.factVersion !== context.facts.factVersion) bound = false;
+    if (res.ruleVersion !== context.rule.ruleVersion) bound = false;
+    if (!bound) {
+      pushJointIssue(bindingIssues, "JOINT_CONSTRAINT_BINDING_MISMATCH", kind, `${kind} 消费返回或溯源与本次约束、批次、规则版本不一致`);
+    }
+  }
+  if (!bothEndsRequested) {
+    pushJointIssue(bindingIssues, "JOINT_DOUBLE_END_REQUIRED", null, "本次未同时请求报告与问答双端，不形成双端联合通过结论");
+  }
+  const merged = [];
+  if (Array.isArray(shared.issues)) merged.push(...shared.issues);
+  for (const message of visibleProblems) merged.push({ code: "DECISION_NOT_VISIBLE", message });
+  merged.push(...displayIssues, ...bindingIssues);
+  const seenKeys = new Set();
+  const issues = [];
+  for (const item of merged) {
+    const key = JSON.stringify(item);
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    issues.push(item);
+  }
+  const jointOk = Boolean(shared.ok) && visibleProblems.length === 0 && displayIssues.length === 0 && bindingIssues.length === 0;
+  const verification = Object.assign({}, shared);
+  verification.ok = jointOk;
+  verification.issues = issues;
+  result.verification = verification;
+  const hasErrorEntry = Object.values(result.entries).some((e) => Boolean(e && e.status === "error"));
+  const summary = {};
+  summary.gate = jointOk ? "computed" : hasErrorEntry ? "error" : "incomplete";
+  summary.sharedConsumptionOk = Boolean(shared.ok);
+  summary.displayOk = displayIssues.length === 0;
+  summary.bindingOk = bindingIssues.length === 0 && bothEndsRequested;
+  return summary;
+}
+
+function verifyJointShared(result, session, expectedCalls) {
+  return verifySharedConsumption({
+    session,
+    expectedCalls,
+    outputs: [result.entries.report || null, result.entries.ask || null],
+  });
+}
+
+function summarizeConsumption(entry) {
+  const record = lookupConsumptionRecord(entry);
+  if (!record) return null;
+  return {
+    consumer: record.consumer,
+    scope: record.scope,
+    callId: record.callId,
+    computeDigest: record.computeDigest,
+    revoked: record.revoked,
+    frozen: Object.isFrozen(record.result),
+  };
+}
+
+function consumptionEvidence(entries) {
+  const reportRec = lookupConsumptionRecord(entries.report);
+  const askRec = lookupConsumptionRecord(entries.ask);
+  return {
+    report: summarizeConsumption(entries.report),
+    ask: summarizeConsumption(entries.ask),
+    distinctReceipts: Boolean(reportRec && askRec && reportRec !== askRec),
+    sharedFrozenObject: reportRec && askRec ? reportRec.result === askRec.result && Object.isFrozen(reportRec.result) : null,
+  };
+}
+
+function checkSummaryItems(checks, predicate) {
+  return (Array.isArray(checks) ? checks : [])
+    .filter((c) => predicate(c))
+    .map((c) => ({ id: c.id, verdict: c.verdict, detail: c.detail }));
+}
+
 export function runC1Pipeline(input = {}) {
+  return runC1PipelineInternal(input, false);
+}
+
+/**
+ * 08E-1 显式联合入口（复用 runC1Pipeline 同一条 08B 转换 → 08C 裁决 → 09B-1 会话/精算 → 报告问答 → verifySharedConsumption 链路）：
+ * - 请求与许可先核，未获准/撤权/请求无效不读 raw/rules/constraints（撤权仍先通知 session 失效旧返回与凭据）；
+ * - 默认 requiresConstraints !== false 必须给完整有效约束；缺件/形状无效在读原料前停止；约束/候选矛盾或不兼容、必要锚点依据不足在精算与缓存读取前整批阻断；
+ * - 只有显式 requiresConstraints: false 且给出非空 constraintNotRequiredReason 时才走合法无约束说明分支（M17）；
+ * - 局部限用（行/列停算、已隔离上游问题）只保留裁决可算部分并在两端可见文本披露准确原因；08D 报告自身仍不宣称计算/消费已验。
+ */
+export function runC1JointPipeline(input = {}) {
+  return runC1PipelineInternal(input, true);
+}
+
+function runC1PipelineInternal(input = {}, jointMode = false) {
   const options = isPlainObject(input) ? input : {};
   // 只先取请求、许可与纯标量选项；raw/rules 在请求与许可门控通过后惰性读取（防 getter 提前读取原料）。
   const request = options.request;
@@ -647,19 +1169,37 @@ export function runC1Pipeline(input = {}) {
     verification: null,
     session,
   };
+  let jointPlan = null;
+  if (jointMode) {
+    result.entryPoints = JOINT_ENTRY_POINTS;
+    result.semantic = null;
+    result.joint = { version: JOINT_VERSION, entryPoint: JOINT_ENTRY_POINTS.joint, gate: "not-computed" };
+  }
   const put = (output) => {
     result.entries[output.kind] = output;
     return output;
   };
   const finishStopped = (code, message, stage, extra = {}) => {
+    if (jointMode) {
+      result.joint = {
+        version: JOINT_VERSION,
+        entryPoint: JOINT_ENTRY_POINTS.joint,
+        ...(result.joint ?? {}),
+        gate: "stopped",
+        stage,
+        code,
+        semanticStatus: result.semantic?.status ?? null,
+      };
+    }
     for (const kind of kinds) {
       put({
         ...emptyEntry(kind, "stopped", code, message),
         provenance: {
           pipelineVersion: PIPELINE_VERSION,
           stage,
-          entryPoints: ENTRY_POINTS,
+          entryPoints: jointMode ? JOINT_ENTRY_POINTS : ENTRY_POINTS,
           rawTouched: stage !== "request" && stage !== "authorization",
+          ...(jointMode ? { jointVersion: JOINT_VERSION, semanticStatus: result.semantic?.status ?? null } : {}),
           ...extra,
         },
       });
@@ -669,15 +1209,27 @@ export function runC1Pipeline(input = {}) {
   const finishError = (err, stage, extra = {}) => {
     const code = err instanceof ComputeError || err instanceof RuleError ? err.code : "PIPELINE_INPUT_INVALID";
     const message = err && typeof err.message === "string" ? err.message : "编排输入无效";
+    if (jointMode) {
+      result.joint = {
+        version: JOINT_VERSION,
+        entryPoint: JOINT_ENTRY_POINTS.joint,
+        ...(result.joint ?? {}),
+        gate: "error",
+        stage,
+        code,
+        semanticStatus: result.semantic?.status ?? null,
+      };
+    }
     for (const kind of kinds) {
       put({
         ...emptyEntry(kind, "error", code, message),
         provenance: {
           pipelineVersion: PIPELINE_VERSION,
           stage,
-          entryPoints: ENTRY_POINTS,
+          entryPoints: jointMode ? JOINT_ENTRY_POINTS : ENTRY_POINTS,
           rawTouched: false,
           rulesTouched: false,
+          ...(jointMode ? { jointVersion: JOINT_VERSION, semanticStatus: result.semantic?.status ?? null } : {}),
           ...extra,
         },
       });
@@ -699,6 +1251,7 @@ export function runC1Pipeline(input = {}) {
     preliminary = { ok: false, code: "AUTHORIZATION_INVALID" };
   }
   if (!preliminary.ok) {
+    if (jointMode) result.joint = { ...result.joint, gate: "denied", stage: "authorization" };
     if (kinds.length === 0) {
       try {
         session.consume({ facts: undefined, rule: undefined, request, authorization, consumer: "report" });
@@ -729,6 +1282,96 @@ export function runC1Pipeline(input = {}) {
   }
   if (requestError) {
     return finishError(requestError, "request");
+  }
+
+  // 1b. 08E 联合前置门控：只在许可与请求均通过后读取约束选项；缺件/形状无效不读原料与规则、不读缓存。
+  if (jointMode) {
+    const requiresConstraints = options.requiresConstraints !== false;
+    if (!requiresConstraints) {
+      const reason = typeof options.constraintNotRequiredReason === "string" ? options.constraintNotRequiredReason.trim() : "";
+      if (!reason) {
+        result.semantic = { status: "not-required", required: false, valid: false, computationVerified: false, consumptionVerified: false };
+        return finishStopped(
+          "CONSTRAINT_NOT_REQUIRED_REASON_MISSING",
+          "声明无需必要语义约束时必须给出非空 constraintNotRequiredReason，拒绝无说明降级为无约束计算",
+          "constraints",
+          { rawTouched: false, rulesTouched: false, constraintMode: "not-required" },
+        );
+      }
+      jointPlan = { mode: "not-required", reason };
+      result.semantic = { status: "not-required", required: false, reason, computationVerified: false, consumptionVerified: false };
+      result.joint = { ...result.joint, mode: "not-required", necessityReason: reason, constraintSetId: null, constraintsSha256: null };
+    } else {
+      const constraints = options.constraints;
+      if (!isPlainObject(constraints)) {
+        result.semantic = { status: "invalid", required: true, code: "SEMANTIC_CONSTRAINTS_MISSING", computationVerified: false, consumptionVerified: false };
+        return finishStopped(
+          "SEMANTIC_CONSTRAINTS_MISSING",
+          "联合请求默认需要必要语义约束，未提供约束集（缺件不得降级为无约束计算）",
+          "constraints",
+          { rawTouched: false, rulesTouched: false, constraintMode: "required" },
+        );
+      }
+      const shapeErrors = validateConstraintSet(constraints);
+      if (shapeErrors.length > 0) {
+        result.semantic = {
+          status: "invalid",
+          required: true,
+          code: "SEMANTIC_CONSTRAINTS_INVALID",
+          errors: shapeErrors,
+          computationVerified: false,
+          consumptionVerified: false,
+        };
+        return finishStopped("SEMANTIC_CONSTRAINTS_INVALID", `必要语义约束形状无效：${shapeErrors.join("; ")}`, "constraints", {
+          rawTouched: false,
+          rulesTouched: false,
+          constraintMode: "required",
+        });
+      }
+      const candidatesOpt = options.candidates;
+      const candidates = candidatesOpt === undefined ? [] : candidatesOpt;
+      if (!Array.isArray(candidates)) {
+        result.semantic = {
+          status: "invalid",
+          required: true,
+          code: "SEMANTIC_CANDIDATES_OR_PRIOR_INVALID",
+          errors: ["CANDIDATES_INVALID"],
+          computationVerified: false,
+          consumptionVerified: false,
+        };
+        return finishStopped("SEMANTIC_CANDIDATES_OR_PRIOR_INVALID", "必要语义约束输入无效：CANDIDATES_INVALID", "constraints", {
+          rawTouched: false,
+          rulesTouched: false,
+          constraintMode: "required",
+        });
+      }
+      const priorReportOpt = options.priorReport;
+      const priorReport = priorReportOpt === undefined ? null : priorReportOpt;
+      if (priorReport !== null && !isPlainObject(priorReport)) {
+        result.semantic = {
+          status: "invalid",
+          required: true,
+          code: "SEMANTIC_CANDIDATES_OR_PRIOR_INVALID",
+          errors: ["PRIOR_REPORT_INVALID"],
+          computationVerified: false,
+          consumptionVerified: false,
+        };
+        return finishStopped("SEMANTIC_CANDIDATES_OR_PRIOR_INVALID", "必要语义约束输入无效：PRIOR_REPORT_INVALID", "constraints", {
+          rawTouched: false,
+          rulesTouched: false,
+          constraintMode: "required",
+        });
+      }
+      jointPlan = { mode: "required", constraints, candidates, priorReport };
+      result.semantic = {
+        status: "not-evaluated",
+        required: true,
+        constraintSetId: constraints.constraintSetId ?? null,
+        computationVerified: false,
+        consumptionVerified: false,
+      };
+      result.joint = { ...result.joint, mode: "required", constraintSetId: constraints.constraintSetId ?? null };
+    }
   }
 
   // 2. 门控通过后才读取原料与规则。原料先按可证门店、解析日期与请求∩许可限域（在冲突/修订合并前），再由 08B 唯一转换。
@@ -811,6 +1454,85 @@ export function runC1Pipeline(input = {}) {
     });
   }
   result.rule = rule;
+  // 5b. 必要语义约束：在同一 scopedFacts 与本次实际 decision/rule 上做 08D 共享投影，先于 computeFacts 投影与任何 session.consume。
+  let extraLimitations = [];
+  if (jointMode && jointPlan.mode === "required") {
+    let report;
+    try {
+      report = evaluateSemanticProjection({
+        facts: scopedFacts,
+        rules: rulesInput,
+        requested: ruleVersion,
+        asOf,
+        decision,
+        rule,
+        constraints: jointPlan.constraints,
+        candidates: jointPlan.candidates,
+        priorReport: jointPlan.priorReport,
+        scopeContext: buildJointScopeContext(request, authorization, rule),
+      });
+    } catch (err) {
+      result.semantic = {
+        status: "error",
+        required: true,
+        code: err?.code ?? "SEMANTIC_CHECK_FAILED",
+        message: err?.message ?? String(err),
+        computationVerified: false,
+        consumptionVerified: false,
+      };
+      return finishStopped(
+        "SEMANTIC_CHECK_FAILED",
+        `必要语义约束执行失败，整批停止且未触发计算或缓存读取：${err?.message ?? String(err)}`,
+        "constraints",
+        { rawTouched: true, rulesTouched: true, factTransform: factLineage, ruleDecision: decisionLineage },
+      );
+    }
+    result.semantic = report;
+    const coverageErrors = jointConstraintCoverageErrors(jointPlan.constraints);
+    const rejectChecks = checkSummaryItems(report.checks, (c) => c.verdict === "reject");
+    const insufficientChecks = checkSummaryItems(
+      report.checks,
+      (c) => c.verdict === "limited" && !isLocalSemanticLimitId(c.id),
+    );
+    if (rejectChecks.length > 0 || coverageErrors.length > 0 || insufficientChecks.length > 0) {
+      const code =
+        rejectChecks.length > 0
+          ? "SEMANTIC_CONSTRAINT_REJECTED"
+          : coverageErrors.length > 0
+            ? "SEMANTIC_CONSTRAINTS_INCOMPLETE"
+            : "SEMANTIC_BASIS_INSUFFICIENT";
+      const reasonSummary =
+        rejectChecks.length > 0
+          ? rejectChecks.slice(0, 3).map((c) => `${c.id}: ${c.detail}`).join("；")
+          : coverageErrors.length > 0
+            ? coverageErrors.join("；")
+            : insufficientChecks.slice(0, 3).map((c) => `${c.id}: ${c.detail}`).join("；");
+      result.joint = {
+        ...result.joint,
+        constraintSetId: report.constraintSetId ?? null,
+        constraintsSha256: report.loaded?.constraints?.sha256 ?? null,
+        coverageErrors,
+        rejectChecks,
+        insufficientChecks,
+      };
+      return finishStopped(
+        code,
+        `必要语义约束${code === "SEMANTIC_BASIS_INSUFFICIENT" ? "必要依据不足" : code === "SEMANTIC_CONSTRAINTS_INCOMPLETE" ? "声明不完整" : "矛盾/不兼容"}，整批阻断，未消费、未读取缓存：${reasonSummary}`,
+        "constraints",
+        {
+          rawTouched: true,
+          rulesTouched: true,
+          factTransform: factLineage,
+          ruleDecision: decisionLineage,
+          constraintSetId: report.constraintSetId ?? null,
+          constraintsSha256: report.loaded?.constraints?.sha256 ?? null,
+          semanticStatus: report.status,
+          coverageErrors,
+        },
+      );
+    }
+    if (report.status === "limited") extraLimitations = semanticExtraLimitations(report);
+  }
   // 6. 按裁决 computable 投影（只筛选不改值）。
   const computableIds = new Set([...decision.computable.net, ...decision.computable.returnDisplay]);
   if (computableIds.size === 0) {
@@ -837,18 +1559,40 @@ export function runC1Pipeline(input = {}) {
   // 真实缺失与已知越窗严格区分：computeFacts 保留真实 originalSaleDate（仅真实缺失为 null，不置 null 伪造越窗），
   // 由会话自身 compute（默认 computeDailyNet，或调用方注入 compute）原生只对真实缺原单产出 RETURN_ORIGINAL_LINK_MISSING；
   // 已知越窗与当次裁决限制经 overlayPlan 在同一 session 内、冻结与缓存前叠加（planKey 入会话缓存键）。
-  const overlayPlan = buildOverlayPlan(decision, attributionStores, request.dates, scopedFacts.events);
-  const hasLimits = decision.limited || attributionStores.length > 0;
+  const overlayPlan = buildOverlayPlan(decision, attributionStores, request.dates, scopedFacts.events, extraLimitations);
+  const hasLimits = decision.limited || attributionStores.length > 0 || extraLimitations.length > 0;
+  const guardContext = {
+    facts: computeFacts,
+    rule,
+    request: { ...request, stores: [...request.stores], dates: [...request.dates] },
+    authorization,
+    overlayPlan,
+  };
   let factsForSession = computeFacts;
-  if (overlayPlan) {
+  if (jointMode) {
+    factsForSession = { ...computeFacts, [CONSUMPTION_OVERLAY]: makeJointReturnOverlay(overlayPlan, guardContext) };
+  } else if (overlayPlan) {
     const planKey = sha256Hex(JSON.stringify(canonical(overlayPlan)));
     factsForSession = {
       ...computeFacts,
       [CONSUMPTION_OVERLAY]: { key: planKey, apply: (base) => applyOverlayPlanToResult(base, overlayPlan) },
     };
   }
+  const consumersBefore = session.metrics().consumers.length;
+  const reusedReceiptEntries = new Set();
+  let jointReturnGuardAborted = false;
+  const putGuardSkippedJointEntry = (targetKind) => {
+    const skipped = emptyEntry(targetKind, "error", JOINT_RETURN_INVALID_CODE, "本次联合计算返回未通过核验，同批次其余入口不再消费或展示");
+    skipped.provenance = { stage: "compute", entryPoints: JOINT_ENTRY_POINTS, returnGuardRejected: true };
+    put(skipped);
+  };
   // 7. 同一 session 两端消费同一冻结返回（report 与 ask 各自真实 consume 同一缓存项）；可见说明同步裁决限制。
   for (const kind of kinds) {
+    if (jointMode && jointReturnGuardAborted) {
+      putGuardSkippedJointEntry(kind);
+      continue;
+    }
+    const issuedCountBefore = jointMode ? sessionIssuedRecordCount(session) : -1;
     const output =
       kind === "report"
         ? runReport({ session, facts: factsForSession, rule, request, authorization, render })
@@ -867,7 +1611,7 @@ export function runC1Pipeline(input = {}) {
     output.provenance = {
       pipelineVersion: PIPELINE_VERSION,
       stage: output.status === "ok" || output.status === "limited" ? "computed" : "compute",
-      entryPoints: ENTRY_POINTS,
+      entryPoints: jointMode ? JOINT_ENTRY_POINTS : ENTRY_POINTS,
       rawTouched: true,
       rulesTouched: true,
       ruleVersionRequested: ruleVersion,
@@ -877,21 +1621,130 @@ export function runC1Pipeline(input = {}) {
       computeInput: { eventIds: computeFacts.events.map((event) => event.id), excludedByDecision },
       computeCalls: session.metrics().computeCalls,
     };
+    if (jointMode) {
+      output.provenance.jointVersion = JOINT_VERSION;
+      output.provenance.constraintMode = jointPlan.mode;
+      output.provenance.constraintSetId = jointPlan.mode === "required" ? (jointPlan.constraints.constraintSetId ?? null) : null;
+      output.provenance.constraintsSha256 = result.semantic?.loaded?.constraints?.sha256 ?? null;
+      output.provenance.semanticStatus = result.semantic?.status ?? null;
+      output.provenance.batch = scopedFacts.batch;
+      output.provenance.ruleVersion = rule.ruleVersion;
+      output.provenance.basis = { net: rule.netBasis, returnDisplay: rule.returnBasis };
+    }
+    if (jointMode) {
+      if (
+        (output.status === "ok" || output.status === "limited") &&
+        !isSessionIssuedConsumptionAt(session, output, kind, issuedCountBefore)
+      ) {
+        reusedReceiptEntries.add(output);
+      }
+      if (output.status === "error" && output.code === JOINT_RETURN_INVALID_CODE) jointReturnGuardAborted = true;
+      if (output.status === "ok" || output.status === "limited") {
+        if (jointReceiptNeedsRejection(output, kind, session, guardContext)) {
+          put(buildRejectedJointEntry(kind, output));
+          jointReturnGuardAborted = true;
+          continue;
+        }
+      }
+    }
     put(output);
   }
   // 8. 同源核验 + 裁决限制实际可见性核验。
-  const visibleProblems = visibleDecisionProblems(result.entries, decision, attributionStores, render !== null);
-  if (kinds.includes("report") && kinds.includes("ask")) {
-    const shared = verifySharedConsumption({
-      session,
-      expectedCalls,
-      outputs: [result.entries.report, result.entries.ask],
-    });
-    result.verification = visibleProblems.length
-      ? { ...shared, ok: false, issues: [...shared.issues, ...visibleProblems.map((message) => ({ code: "DECISION_NOT_VISIBLE", message }))] }
-      : shared;
-  } else if (visibleProblems.length > 0) {
-    result.verification = { ok: false, issues: visibleProblems.map((message) => ({ code: "DECISION_NOT_VISIBLE", message })) };
+  const visibleProblems = visibleDecisionProblems(
+    result.entries,
+    decision,
+    attributionStores,
+    render !== null,
+    extraLimitations.map((item) => item.code),
+  );
+  if (!jointMode) {
+    if (kinds.includes("report") && kinds.includes("ask")) {
+      const shared = verifySharedConsumption({
+        session,
+        expectedCalls,
+        outputs: [result.entries.report, result.entries.ask],
+      });
+      result.verification = visibleProblems.length
+        ? { ...shared, ok: false, issues: [...shared.issues, ...visibleProblems.map((message) => ({ code: "DECISION_NOT_VISIBLE", message }))] }
+        : shared;
+    } else if (visibleProblems.length > 0) {
+      result.verification = { ok: false, issues: visibleProblems.map((message) => ({ code: "DECISION_NOT_VISIBLE", message })) };
+    }
+  }
+  const jointState = jointMode ? evaluateJointConsumptionState(result, session, jointPlan, request, expectedCalls, visibleProblems, consumersBefore, guardContext, reusedReceiptEntries) : null;
+  if (jointMode) {
+    result.joint = {
+      ...result.joint,
+      version: JOINT_VERSION,
+      entryPoint: JOINT_ENTRY_POINTS.joint,
+      gate: jointState.gate,
+      mode: jointPlan.mode,
+      necessityReason: jointPlan.mode === "not-required" ? jointPlan.reason : null,
+      purpose: authorization.purpose ?? null,
+      scope: request.scope,
+      stores: [...request.stores],
+      dates: [...request.dates],
+      effectiveAuthorization: effectiveAuthorization(authorization),
+      batch: scopedFacts.batch,
+      factVersion: scopedFacts.factVersion,
+      rule: {
+        ruleVersion: rule.ruleVersion,
+        ruleStatus: rule.status,
+        basis: decision.basis ? { ...decision.basis } : null,
+        effective: decision.effective ? { ...decision.effective } : null,
+        sha256: result.semantic?.loaded?.rules?.ruleDigests?.[rule.ruleVersion] ?? sha256Hex(JSON.stringify(canonical(rule))),
+        evidence: Array.isArray(rule.evidence) ? [...rule.evidence] : [],
+        adjudicator: typeof rule.adjudicator === "string" ? rule.adjudicator : null,
+        decidedOn: typeof rule.decidedOn === "string" ? rule.decidedOn : null,
+      },
+      inputEventKeys: computeFacts.events.map((e) => `${e.id}@${e.revision}`),
+      inputEventIds: computeFacts.events.map((e) => e.id),
+      excluded: {
+        byDecision: [...excludedByDecision],
+        stops: decision.stopped.map((s) => ({ scope: s.scope, code: s.code, column: s.column ?? null, eventIds: [...(s.eventIds ?? [])] })),
+        upstreamInterception: result.semantic?.upstreamInterception
+          ? result.semantic.upstreamInterception.map((u) => ({ code: u.code, id: u.id ?? null, reason: u.reason ?? null }))
+          : scopedFacts.issues.map((i) => ({ code: i.code, id: i.id ?? null })),
+        attributionScopeLimitedStores: [...attributionStores],
+      },
+      constraints: result.semantic?.loaded?.constraints
+        ? {
+            constraintSetId: result.semantic.constraintSetId ?? null,
+            sha256: result.semantic.loaded.constraints.sha256,
+            content: {
+              objectTypes: structuredClone(jointPlan.constraints.objectTypes),
+              constraints: structuredClone(jointPlan.constraints.constraints),
+            },
+            checkedObjectKeys: result.semantic.objects.map((o) => o.key),
+            checkedObjectCount: result.semantic.objects.length,
+            semanticStatus: result.semantic.status,
+            nonPassChecks: checkSummaryItems(result.semantic.checks, (c) => c.verdict !== "pass"),
+            evolution: result.semantic.evolution ?? null,
+          }
+        : { mode: "not-required", reason: jointPlan.reason },
+      consumption: consumptionEvidence(result.entries),
+      sharedConsumptionOk: jointState.sharedConsumptionOk,
+      displayOk: jointState.displayOk,
+      bindingOk: jointState.bindingOk,
+      verificationOk: result.verification ? result.verification.ok : null,
+      semanticSelfClaim: result.semantic?.loaded?.constraints
+        ? { computationVerified: result.semantic.computationVerified, consumptionVerified: result.semantic.consumptionVerified }
+        : null,
+    };
+    result.joint.binding = {
+      mode: jointPlan.mode,
+      constraintSetId: jointPlan.mode === "required" ? (jointPlan.constraints.constraintSetId ?? null) : null,
+      constraintsSha256: result.semantic?.loaded?.constraints?.sha256 ?? null,
+      scope: request.scope,
+      stores: [...request.stores],
+      dates: [...request.dates],
+      batch: scopedFacts.batch,
+      factVersion: scopedFacts.factVersion,
+      ruleVersion: rule.ruleVersion,
+      reportReceipt: summarizeConsumption(result.entries.report),
+      askReceipt: summarizeConsumption(result.entries.ask),
+      ok: jointState.bindingOk && jointState.sharedConsumptionOk,
+    };
   }
   return result;
 }
