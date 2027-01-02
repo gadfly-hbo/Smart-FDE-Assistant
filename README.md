@@ -15,19 +15,25 @@
 
 离线阅读时，将三份 HTML 下载到同一目录，用浏览器打开即可搜索、跳转和打印。要跟随手册中的方法论原文链接，请一并保留同目录的 Markdown 定稿。
 
-[B2 与 07B 离线验收及工程基线](docs/engineering/b03/SFDE-B03-1C-02-B2-及07B离线验收归档.md) · [第三批定稿及两版历史稿](#b03) · [工程设计与 12 份 Spec](#engineering) · [版本与专题索引](#archive) · [产品定位与设计原则](#plugin) · [独立立项决策回顾](#decision)
+[08A 与 09A 离线验收及统一工程基线](docs/engineering/b03/SFDE-B03-2A-2F-离线验收与返修复盘.md) · [第三批定稿及两版历史稿](#b03) · [工程设计与 12 份 Spec](#engineering) · [版本与专题索引](#archive) · [产品定位与设计原则](#plugin) · [独立立项决策回顾](#decision)
 
 <a id="b03"></a>
 
 ## 第三批工程文档与 Spec · SFDE-B03
 
-**B03-1C-02-B2 及整个 07B 已通过离线工程验收。** 统一基线位于 `feat/sfde-b03`。旧报告里的查询改名后，先用 S03 找回历史引用和指定修订，再按需核对原端。能定位、版本匹配和适合本次业务是三个独立判断。只有需要跨会话交接且获得写权限时，才把核验事实作为候选留在 FDE 工作空间。
+**B03-2A（08A）和 B03-2F（09A）已通过离线工程验收。** 统一基线位于 `feat/sfde-b03`。从用户要交付的结果出发，先用 S03 核对已有成果，再按需要用 S04 判断最小建设范围、用 S05 判断能否复用计算。
 
-统一 CLI 的 32 项操作均已实现。MCP 默认开放 12 项工作空间工具，可信宿主接入受控原端后才增加 3 项引用工具。每次调用须由一份有效的专项批准完整覆盖，范围和期限内可复用。本次使用合成原端和模拟批准。本批真实 Qoder 行为、真人确认、企业接入及独立留出尚未验证，完整 SFDE-07 与八组专题完整分发仍待验收。
+- **分店各有 3 人和 2 人，地区有几人？** 两店人群互斥时是 5 人，重叠 1 人时是 4 人。只有分店合计时，保留分店结果，说明还缺什么依据才能给出地区人数。
+- **报告和问答都要比较两个月的变化，能否只算一次？** E03 用合成原端演示同一批次如何共用一次查询和一次比较。改变上游返回后，检查两个入口是否都采用了新结果。
+
+07B 已通过离线工程验收。统一 CLI 已实现 32 项操作。MCP 默认开放 12 项工作空间工具，可信宿主接入受控原端后才增加 3 项引用工具。每次调用须由一份有效的专项批准完整覆盖，范围和期限内可复用。第三批真实 Qoder 行为、真人确认、企业接入、独立留出与跨域迁移均待验证，完整 SFDE-07、08、09 及八组专题完整分发仍待验收。
 
 | 查阅目的 | 入口 |
 | --- | --- |
-| 检出当前工程基线，复验 07A、07B 和候选交接 | [B2 及 07B 整体验收](docs/engineering/b03/SFDE-B03-1C-02-B2-及07B离线验收归档.md) · [Codex CLI 独立检出](docs/engineering/b03/SFDE-B03-1C-02-B2-及07B离线验收归档.md#checkout) · [剩余风险与未验范围](docs/engineering/b03/SFDE-B03-1C-02-B2-及07B离线验收归档.md#limits) |
+| 检出 08A 与 09A 统一工程基线 | [验收归档](docs/engineering/b03/SFDE-B03-2A-2F-离线验收与返修复盘.md) · [Codex CLI 独立检出](docs/engineering/b03/SFDE-B03-2A-2F-离线验收与返修复盘.md#checkout) · [返修复盘](docs/engineering/b03/SFDE-B03-2A-2F-离线验收与返修复盘.md#review) · [剩余边界](docs/engineering/b03/SFDE-B03-2A-2F-离线验收与返修复盘.md#limits) |
+| 判断要不要建资产、建到什么粒度 | [S04 领域资产规划](skills/sfde-assets/SKILL.md) · [R03 范围、粒度与正式化](references/practice/r03-scope-and-formalization.md) · [地区去重算例](references/fragments/r03-scope-and-regional-count.md) |
+| 判断两项计算能否共用，验证返回值进入报告和问答 | [S05 计算复用](skills/sfde-reuse/SKILL.md) · [R07 计算等价与复用](references/practice/r07-compute-reuse.md) · [E03 可运行示例](resources/examples/e03/README.md) |
+| 回查 07B 工程基线，复验 07A、07B 和候选交接 | [B2 及 07B 整体验收](docs/engineering/b03/SFDE-B03-1C-02-B2-及07B离线验收归档.md) · [Codex CLI 独立检出](docs/engineering/b03/SFDE-B03-1C-02-B2-及07B离线验收归档.md#checkout) · [剩余风险与未验范围](docs/engineering/b03/SFDE-B03-1C-02-B2-及07B离线验收归档.md#limits) |
 | 检出 B1 工程基线，核对批量授权、版本与撤权 | [B1 验收归档](docs/engineering/b03/SFDE-B03-1C-02-B1-验收归档与授权边界.md) · [独立检出与复验](docs/engineering/b03/SFDE-B03-1C-02-B1-验收归档与授权边界.md#checkout) · [授权边界与剩余限制](docs/engineering/b03/SFDE-B03-1C-02-B1-验收归档与授权边界.md#limits) |
 | 从用户要完成的动作推导需求与验收例 | [S02 需求推导](skills/sfde-requirements/SKILL.md) · [R01 从动作反推工程需求](references/practice/r01-action-to-requirement.md) |
 | 旧报告中的查询改名了，如何确认还能复用 | [S03 资源发现](skills/sfde-discovery/SKILL.md) · [R02 资源发现与引用核验](references/practice/r02-reference-discovery.md) · [同名工具只加载内置例](references/fragments/r02-same-name-built-in-sample.md) |
