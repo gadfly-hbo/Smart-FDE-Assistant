@@ -15,18 +15,19 @@
 
 离线阅读时，将三份 HTML 下载到同一目录，用浏览器打开即可搜索、跳转和打印。要跟随手册中的方法论原文链接，请一并保留同目录的 Markdown 定稿。
 
-[B03-1C-02-A 验收与授权边界](docs/engineering/b03/SFDE-B03-1C-02-A-验收归档与授权边界.md) · [第三批定稿及两版历史稿](#b03) · [工程设计与 12 份 Spec](#engineering) · [版本与专题索引](#archive) · [产品定位与设计原则](#plugin) · [独立立项决策回顾](#decision)
+[B03-1C-02-B1 验收与授权边界](docs/engineering/b03/SFDE-B03-1C-02-B1-验收归档与授权边界.md) · [第三批定稿及两版历史稿](#b03) · [工程设计与 12 份 Spec](#engineering) · [版本与专题索引](#archive) · [产品定位与设计原则](#plugin) · [独立立项决策回顾](#decision)
 
 <a id="b03"></a>
 
 ## 第三批工程文档与 Spec · SFDE-B03
 
-**B03-1C-02-A（07B 的单条引用核验）已通过离线工程验收。** 当前统一基线位于 `feat/sfde-b03`，包含已验收的 1A、1B 和 1C-01。统一 CLI 已实现 32 项声明中的 30 项。新增的 `reference.inspect` 仅在可信专项批准范围内查询一条引用的维护方、版本与限制。工作空间读写授权不包含这项能力。
+**B03-1C-02-B1 已通过离线工程验收。** 统一基线位于 `feat/sfde-b03`，包含已验收的 1A、1B、1C-01 和 1C-02-A。统一 CLI 的 32 项操作均已实现。复用旧成果前，可用 `reference.check` 批量检查引用能否定位，用 `reference.verify` 比较预期版本。需要查看维护方和版本原值时，须另有 `reference.inspect` 权限。
 
-受控原端默认关闭，MCP 仍提供原有 12 项工作空间工具。接入受控原端后才增加 `reference_inspect`。本阶段使用合成原端，跨项目并行批准不在通过范围内。B1、B2 和本批真实 Qoder 行为验收均未启动，完整 SFDE-07 与八组专题完整分发仍待验收。
+受控原端默认关闭，MCP 保留 12 项工作空间工具。可信宿主接入受控原端后才增加 3 项引用工具。引用操作须经专项批准，每个会话同时限一个企业、一个具体项目。B1 使用合成原端。[验收记录与待同步项](docs/engineering/b03/SFDE-B03-1C-02-B1-验收归档与授权边界.md#results)列明 07A 旧断言、S03 和 R02 的适用范围。B2 和本批真实 Qoder 行为验收尚未启动，完整 SFDE-07 与八组专题完整分发仍待验收。
 
 | 查阅目的 | 入口 |
 | --- | --- |
+| 检出 B1 工程基线，核对批量授权、版本与撤权 | [B1 验收归档](docs/engineering/b03/SFDE-B03-1C-02-B1-验收归档与授权边界.md) · [独立检出与复验](docs/engineering/b03/SFDE-B03-1C-02-B1-验收归档与授权边界.md#checkout) · [授权边界与剩余限制](docs/engineering/b03/SFDE-B03-1C-02-B1-验收归档与授权边界.md#limits) |
 | 从用户要完成的动作推导需求与验收例 | [S02 需求推导](skills/sfde-requirements/SKILL.md) · [R01 从动作反推工程需求](references/practice/r01-action-to-requirement.md) |
 | 旧报告中的查询改名了，如何确认还能复用 | [S03 资源发现](skills/sfde-discovery/SKILL.md) · [R02 同名工具只加载内置例](references/fragments/r02-same-name-built-in-sample.md) |
 | 范围变化后，哪些结果可以交接 | [S01 综合规划](skills/sfde/SKILL.md) · [R08 交付、接续与责任](references/practice/r08-delivery-handoff.md) |
