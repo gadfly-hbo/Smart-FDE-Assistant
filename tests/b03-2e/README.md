@@ -2,7 +2,7 @@
 
 本目录只做 08E 的**本轮工程子集**：联合供给、必要语义约束实际接入、报告与问答双端真实消费及证据回溯。所有文件均在测试侧，不进插件包、Skill、参考资料或允许清单，也不作为场景 C 首次会话被测 Agent 的预制输入或答案。
 
-- 规格依据：[SFDE-08](../../../specs/b03/final/SFDE-08-领域资产规划与建设.md#e) `B03-08-R08/T08/AC08`（本轮只做 L1 工程联验与受限分支）、[SFDE-09](../../../specs/b03/final/SFDE-09-计算能力设计建设与复用.md) `B03-09-R04/T04/AC04` 的公共计算双端复用要求、[验收方案场景 C](../../../docs/engineering/b03/final/04-验收方案与能力追溯.md#case-c) 与 [C 对照](../../../docs/engineering/b03/final/04-验收方案与能力追溯.md#change-c)、[补充约定](../../../docs/engineering/b03/SFDE-B03-开发执行与验收补充约定.md)及 [2B/2C/2G-1](../../../docs/engineering/b03/SFDE-B03-2B-2C-2G-1-离线验收与返修复盘.md)、[2D/2G-2](../../../docs/engineering/b03/SFDE-B03-2D-2G-2-离线验收与返修复盘.md) 归档。
+- 规格依据：[SFDE-08](../../specs/b03/final/SFDE-08-领域资产规划与建设.md#e) `B03-08-R08/T08/AC08`（本轮只做 L1 工程联验与受限分支）、[SFDE-09](../../specs/b03/final/SFDE-09-计算能力设计建设与复用.md) `B03-09-R04/T04/AC04` 的公共计算双端复用要求、[验收方案场景 C](../../docs/engineering/b03/final/04-验收方案与能力追溯.md#case-c) 与 [C 对照](../../docs/engineering/b03/final/04-验收方案与能力追溯.md#change-c)、[补充约定](../../docs/engineering/b03/SFDE-B03-开发执行与验收补充约定.md)及 [2B/2C/2G-1](../../docs/engineering/b03/SFDE-B03-2B-2C-2G-1-离线验收与返修复盘.md)、[2D/2G-2](../../docs/engineering/b03/SFDE-B03-2D-2G-2-离线验收与返修复盘.md) 归档。
 - 复用而非另造：沿用 `runC1Pipeline` 同一内部链路（`tests/b03-2g-2/pipeline.mjs` 的 `runC1PipelineInternal`），其中 08B `transformC1Facts`、08C `resolveApplicableRule`、09B-1 `createComputeSession`（默认 `computeDailyNet`）、`runReport`/`runAsk`（包内 10A 渲染）、`verifySharedConsumption` 原样复用；约束判定直接调用 `semantic-check.mjs` 抽出的共享投影。未新建程序、清洗、规则、金额算法、授权、评分器或另一套输入夹具。测试变体从现有夹具与 `variants.mjs` 派生，独立预期只读取既有 `expected/*.json`，运行实现不读预期。
 
 ## 1. 入口与最小接合
