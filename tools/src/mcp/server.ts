@@ -18,6 +18,7 @@ import {
   normalizeReferenceTargets,
   referenceApprovalScopeKey,
   validateReferenceApprovalScope,
+  type ContextGrant,
   type GrantPresetName,
   type ReferenceApproval,
 } from "../approval/context.ts";
@@ -36,7 +37,17 @@ import {
   type ChooseFolderRunner,
   type DialogRunner,
 } from "../approval/native-dialog.ts";
-import { blockedEnvelope, buildMcpToolDefinitions, findMcpOperationSpec, runAuthorizedMcpOperation, wrapMcpEnvelope } from "./tool-adapter.ts";
+import {
+  blockedEnvelope,
+  buildMcpToolDefinitions,
+  findMcpOperationSpec,
+  grantCoversAccessRequest,
+  runAuthorizedMcpOperation,
+  validateWorkspaceInspectMcpArgs,
+  wrapMcpEnvelope,
+  type McpTextToolResult,
+  type WorkspaceAccessRequestIntent,
+} from "./tool-adapter.ts";
 import type { ReferenceOperation } from "../core/binding.ts";
 
 export function defaultControlDir(): string {
@@ -78,6 +89,20 @@ interface ApprovalAttemptOutcome {
   committedGrantId?: string;
   committedInitId?: string;
   committedPreset?: GrantPresetName;
+}
+
+interface AccessRequestOutcome {
+  ok: boolean;
+  reason: string;
+  grantId?: string;
+  message?: string;
+}
+
+interface PendingAccessRequest {
+  requestAccess: "history_read" | "project_write";
+  projectScope: string;
+  epoch: number;
+  promise: Promise<AccessRequestOutcome>;
 }
 
 interface ReferenceApprovalOutcome {
@@ -133,6 +158,7 @@ export class WorkspaceMcpServer {
   private metaPath = "";
   private openSockets = new Set<Socket>();
   private inflightLazy = new Map<string, { epoch: number; promise: Promise<ApprovalAttemptOutcome> }>();
+  private inflightAccessRequests = new Map<string, PendingAccessRequest>();
   /**
    * Pending reference confirmations per context. Targeted revoke can identify a waiting confirmation by
    * its target (and context) and cancel it, so a late dialog result never commits.
@@ -353,6 +379,288 @@ export class WorkspaceMcpServer {
       if (!match) this.store.invalidateContextGrant(contextKey);
     }
     return this.store.publicStatus(contextKey);
+  }
+
+  /* ---- AUTH-UX-02: explicit project access request on workspace_inspect (MCP layer only) ---- */
+
+  private runWorkspaceInspectNow(contextKey: string): Promise<McpTextToolResult> {
+    return runAuthorizedMcpOperation({
+      mcpName: "workspace_inspect",
+      args: {},
+      contextKey,
+      store: this.store,
+      registry: this.registry,
+      packageRoot: this.packageRoot,
+      referenceEndpoints: this.referenceEndpoints,
+    });
+  }
+
+  private buildAccessRequestSuccess(
+    baseResult: McpTextToolResult,
+    grant: ContextGrant,
+    intent: WorkspaceAccessRequestIntent,
+    reusedExisting: boolean,
+  ): McpTextToolResult {
+    const body = JSON.parse(baseResult.content[0].text) as Record<string, any>;
+    const presetLabel = GRANT_PRESET_SPECS[grant.preset]?.label ?? grant.preset;
+    body.authorization = {
+      ...body.authorization,
+      granted: true,
+      scope: "workspace.read",
+      preset: grant.preset,
+      presetLabel,
+      projectScope: grant.projectScope,
+      allowedRoot: grant.allowedRoots[0],
+      approvedOperations: [...grant.approvedOperations],
+      note: `本次申请已满足，当前真实持有的持续授权类别为 ${presetLabel}（preset=${grant.preset}），项目范围为 ${grant.projectScope}；本工具 workspace.inspect 本身以 workspace.read 执行，后续业务操作仍按 approvedOperations 与项目范围逐项校验。data.writable 仅为磁盘可写状态。`,
+    };
+    body.accessOutcome = {
+      requestedAccess: intent.requestAccess,
+      requestedProjectScope: intent.projectScope,
+      granted: true,
+      reusedExisting,
+      preset: grant.preset,
+      projectScope: grant.projectScope,
+      allowedRoot: grant.allowedRoots[0],
+      approvedOperations: [...grant.approvedOperations],
+      expiresAt: grant.expiresAt,
+      note: "以上 preset/projectScope/approvedOperations 均为本上下文当前真实持有且有效的授权（projectScope 为 * 表示既有批准本就覆盖全部项目）；未声明超出实际批准的范围。",
+    };
+    return { content: [{ type: "text", text: JSON.stringify(body) }], isError: baseResult.isError };
+  }
+
+  /** Failure for an explicit request: never reports the old/different grant as success of this request. */
+  private buildAccessRequestFailure(
+    contextKey: string,
+    intent: WorkspaceAccessRequestIntent,
+    reason: string,
+    baseMessage: string,
+  ): McpTextToolResult {
+    const current = this.store.getActiveGrant(contextKey);
+    const canPrompt = this.store.canAutoPrompt(contextKey);
+    const st = this.store.publicStatus(contextKey);
+    let suppressionNote = "";
+    if (!canPrompt) {
+      if (st.state === "revoked_or_denied") {
+        suppressionNote = " 当前上下文已处于既有防重弹抑制状态（未获确认/取消、撤销或身份失效后不再自动弹窗）；如需重新授权，须由用户在 Mac 终端使用 mcp-control approve/switch 管理/应急入口显式确认，或在新会话中重新发起，Agent 不要自动重试。";
+      } else {
+        suppressionNote = " 当前处于既有防重弹冷却期（默认约 60 秒），冷却期内不自动重弹；用户可立即通过 mcp-control 管理入口显式处理，或在冷却结束后再次明确委托，Agent 不自行重试或升级。";
+      }
+    }
+    const message = `${baseMessage}${suppressionNote}`;
+    const extraAuth = { requestedAccess: intent.requestAccess, requestedProjectScope: intent.projectScope };
+    const extraBody = {
+      accessOutcome: {
+        requestedAccess: intent.requestAccess,
+        requestedProjectScope: intent.projectScope,
+        granted: false,
+        reason,
+        message,
+        currentGrant: current
+          ? {
+              preset: current.preset,
+              projectScope: current.projectScope,
+              approvedOperations: [...current.approvedOperations],
+              note: "仅为本上下文当前仍有效的既有内存授权信息，不代表本次申请的级别或项目已获准，也不改变原有有效授权。",
+            }
+          : null,
+      },
+    };
+    return wrapMcpEnvelope(
+      blockedEnvelope("SCOPE_DENIED", message, "workspace.inspect"),
+      3,
+      true,
+      "workspace.inspect",
+      null,
+      extraAuth,
+      extraBody,
+    );
+  }
+
+  private failureMessageForAccessOutcome(intent: WorkspaceAccessRequestIntent, reason: string, outcomeMessage?: string): string {
+    const label = intent.requestAccess === "project_write" ? "项目读写（查询+日常登记/修订）" : "项目历史只读查阅";
+    const scope = `（项目 ${intent.projectScope}）`;
+    switch (reason) {
+      case "denied":
+        return `本次原生确认未获同意（可能是取消、关闭或未点击确认按钮，不一定为本人明确点击“拒绝”），本次${label}${scope}申请未获准；原有仍合法有效的授权（如有）保持不变，不以旧权冒充本次成功。`;
+      case "canceled":
+        return `本次确认或目录选择未完成（取消、关闭或未选择目录），本次${label}${scope}申请未获准；原有仍合法有效的授权（如有）保持不变，不以旧权冒充本次成功。`;
+      case "timeout":
+        return `本次原生确认超时未获用户同意，${label}${scope}授权未建立；原有仍合法有效的授权（如有）保持不变。`;
+      case "unavailable":
+        return `macOS 原生确认框不可用或确认环境异常，本次${label}${scope}授权未建立；原有仍合法有效的授权（如有）保持不变。`;
+      case "superseded":
+        return `本次${label}${scope}申请在等待确认或处理期间已被更新的撤销、切换或授权操作取代，未按本次申请建立目标授权，不以任何既有授权冒充本次成功。`;
+      case "invalid_candidate":
+        return "候选工作空间目录不可用，未弹出确认框、未读取受保护身份文件、未改变现有授权。";
+      default:
+        return `${outcomeMessage ?? `本次${label}${scope}未获得有效的用户确认或授权在返回前失效（原因：${reason}），未建立/未确认本次目标授权，不以旧权冒充本次成功。`}`;
+    }
+  }
+
+  private async respondToAccessOutcome(
+    contextKey: string,
+    intent: WorkspaceAccessRequestIntent,
+    outcome: AccessRequestOutcome,
+    reusedExisting: boolean,
+  ): Promise<McpTextToolResult> {
+    if (outcome.ok) {
+      const result = await this.runWorkspaceInspectNow(contextKey);
+      const body = JSON.parse(result.content[0].text) as Record<string, any>;
+      const cur = this.store.getActiveGrant(contextKey);
+      const stillMatches = Boolean(
+        !result.isError
+        && body?.status === "ok"
+        && body?.authorization?.granted === true
+        && cur
+        && (!outcome.grantId || cur.grantId === outcome.grantId)
+        && grantCoversAccessRequest(cur, intent),
+      );
+      if (stillMatches && cur) return this.buildAccessRequestSuccess(result, cur, intent, reusedExisting);
+      return this.buildAccessRequestFailure(
+        contextKey,
+        intent,
+        "grant_invalidated_before_delivery",
+        "授权或工作空间身份在返回前已失效、被撤销或发生变化，本次结果不予交付，不以旧上下文数据冒充成功。",
+      );
+    }
+    return this.buildAccessRequestFailure(
+      contextKey,
+      intent,
+      outcome.reason,
+      this.failureMessageForAccessOutcome(intent, outcome.reason, outcome.message),
+    );
+  }
+
+  /**
+   * Explicit `{requestAccess, projectScope}` request on workspace_inspect. MCP-only intent: never sent
+   * to C04. Pre-dialog checks read only in-memory store state and directory lstat (no identity file
+   * content read before the user clicks approve). Reuses runDialogApprovalFlow (epoch, post-approval
+   * identity verification, failure cooldown/denial rules) unchanged.
+   */
+  private async handleWorkspaceAccessRequest(contextKey: string, args: Record<string, unknown>): Promise<McpTextToolResult> {
+    const checked = validateWorkspaceInspectMcpArgs(args);
+    if (!checked.ok || !checked.intent) {
+      // Shared validator produces the exact INVALID_INPUT envelope without touching store/dialog.
+      return runAuthorizedMcpOperation({
+        mcpName: "workspace_inspect",
+        args,
+        contextKey,
+        store: this.store,
+        registry: this.registry,
+        packageRoot: this.packageRoot,
+        referenceEndpoints: this.referenceEndpoints,
+      });
+    }
+    const intent = checked.intent;
+    if (this.stopped) {
+      return this.buildAccessRequestFailure(contextKey, intent, "server_stopped", "MCP 服务已停止，本次申请未执行。");
+    }
+
+    // 1) Same or covering tier already active on an already-in-scope project: no dialog. Identity and
+    //    grant currency are verified by the real C04 execution before reporting success.
+    const active = this.store.getActiveGrant(contextKey);
+    if (active && grantCoversAccessRequest(active, intent)) {
+      return this.respondToAccessOutcome(contextKey, intent, { ok: true, reason: "already_covered", grantId: active.grantId }, true);
+    }
+
+    // 2) Concurrent requests on this context: identical scope joins the one in-flight dialog; a
+    //    different scope never silently cancels/supersedes a confirmation already shown to the user.
+    const inflight = this.inflightAccessRequests.get(contextKey);
+    if (inflight && this.store.isRequestCurrent(contextKey, inflight.epoch)) {
+      if (inflight.requestAccess === intent.requestAccess && inflight.projectScope === intent.projectScope) {
+        const outcome = await inflight.promise;
+        return this.respondToAccessOutcome(contextKey, intent, outcome, false);
+      }
+      return this.buildAccessRequestFailure(
+        contextKey,
+        intent,
+        "request_in_flight",
+        "本上下文已有一项不同范围的项目授权申请正在等待用户确认；本次申请未发起、未弹新框、未取代原确认，也未改变现有授权。",
+      );
+    }
+
+    // 3) Never let a new workspace epoch bump silently invalidate an unclaimed one-time init token or
+    //    supersede a waiting dedicated reference confirmation. Refuse before beginApprovalRequest.
+    if (this.store.getActiveInitApproval(contextKey)) {
+      return this.buildAccessRequestFailure(
+        contextKey,
+        intent,
+        "init_approval_pending",
+        "本上下文存在尚未领取的一次性初始化批准；为避免按既有代次规则使其意外失效或被消费，本次申请未发起、未改 epoch、未触碰该令牌。请先完成该初始化或由用户显式处理/撤销后再申请，也可由用户通过终端 mcp-control 显式管理。",
+      );
+    }
+    const pendingRef = this.pendingReferenceRequests.get(contextKey);
+    if (pendingRef && !pendingRef.canceled) {
+      return this.buildAccessRequestFailure(
+        contextKey,
+        intent,
+        "reference_confirmation_pending",
+        "本上下文已有正在等待用户确认的引用专项批准；本次工作空间授权申请未发起、未改 epoch、未取代该确认。请待其完成或由用户显式处理后再申请。",
+      );
+    }
+
+    // 4) Respect existing anti-reprompt suppression and post-failure cooldowns.
+    if (!this.store.canAutoPrompt(contextKey)) {
+      const st = this.store.publicStatus(contextKey);
+      if (st.state === "revoked_or_denied") {
+        return this.buildAccessRequestFailure(
+          contextKey,
+          intent,
+          "auto_prompt_suppressed",
+          "本上下文此前未获确认/取消、被撤销或身份失效，按既有防重弹保护本次不再自动弹出确认框，未改变现有授权。",
+        );
+      }
+      return this.buildAccessRequestFailure(
+        contextKey,
+        intent,
+        "cooldown_active",
+        "上一次授权申请尚未获得确认，仍处于既有防重弹冷却期内，本次未重复弹窗、未改变现有授权。",
+      );
+    }
+
+    // 5) Candidate root: current verified workspace root when this context has an active grant,
+    //    otherwise initial session directory (never a model-supplied path). Human folder choice in
+    //    the native dialog remains available via runDialogApprovalFlow ("选择其他目录").
+    const candidateRootInput = active?.allowedRoots?.[0] ?? this.pendingCandidateRoot ?? this.sessionCwd;
+    const cand = inspectCandidateWorkspace(candidateRootInput);
+    if (!cand.ok || !cand.realRoot) {
+      return this.buildAccessRequestFailure(contextKey, intent, "invalid_candidate", this.failureMessageForAccessOutcome(intent, "invalid_candidate"));
+    }
+
+    // Synchronous epoch bump + registration before any await so concurrent same-scope callers coalesce.
+    const epoch = this.store.beginApprovalRequest(contextKey);
+    this.inflightLazy.delete(contextKey);
+    const preset = intent.requestAccess;
+    const projectScope = intent.projectScope;
+    const flowPromise = this.runDialogApprovalFlow(
+      contextKey,
+      this.candidateInfoFromInspection(cand),
+      epoch,
+      undefined,
+      preset,
+      projectScope,
+    );
+    const promise = (async (): Promise<AccessRequestOutcome> => {
+      const outcome = await flowPromise;
+      if (!outcome.committed || !this.isEpochLive(contextKey, epoch)) {
+        return { ok: false, reason: outcome.reason };
+      }
+      // Post-approval only: verifiedStatusFor re-reads identity to confirm the committed grant is usable.
+      const st = this.verifiedStatusFor(contextKey);
+      const g = this.store.getActiveGrant(contextKey);
+      if (st.state !== "active" || !g || g.grantId !== outcome.committedGrantId || g.allowedRoots[0] !== outcome.committedRoot || !grantCoversAccessRequest(g, intent)) {
+        return { ok: false, reason: "grant_not_effective_after_commit" };
+      }
+      return { ok: true, reason: "approved", grantId: g.grantId };
+    })();
+    const entry: PendingAccessRequest = { requestAccess: preset, projectScope, epoch, promise };
+    this.inflightAccessRequests.set(contextKey, entry);
+    void promise.finally(() => {
+      if (this.inflightAccessRequests.get(contextKey) === entry) this.inflightAccessRequests.delete(contextKey);
+    });
+    const outcome = await promise;
+    return this.respondToAccessOutcome(contextKey, intent, outcome, false);
   }
 
   /* ---- SFDE-07 (B03-1C-02-A / B1): controlled reference capability lifecycle and dedicated approval ---- */
@@ -851,6 +1159,12 @@ export class WorkspaceMcpServer {
         return { jsonrpc: "2.0", id: msg.id, result: wrapMcpEnvelope(blockedEnvelope("INVALID_INPUT", "工具参数必须为 JSON 对象", spec.c04Operation), 3, true, spec.c04Operation, null) };
       }
       const contextKey = this.store.contextKeyForMeta(msg.params?._meta);
+      // AUTH-UX-02: non-empty workspace_inspect is the explicit project access request form, handled
+      // exclusively at MCP layer. The `{}` default branch below is unchanged.
+      if (spec.mcpName === "workspace_inspect" && Object.keys(args).length > 0) {
+        const accessResult = await this.handleWorkspaceAccessRequest(contextKey, args);
+        return { jsonrpc: "2.0", id: msg.id, result: accessResult };
+      }
       let result = await runAuthorizedMcpOperation({
         mcpName: spec.mcpName, args, contextKey, store: this.store, registry: this.registry, packageRoot: this.packageRoot,
         referenceEndpoints: this.referenceEndpoints,
@@ -951,6 +1265,14 @@ export class WorkspaceMcpServer {
   }
 }
 
+function isExplicitWorkspaceAccessMessage(msg: any): boolean {
+  if (!msg || typeof msg !== "object" || msg.method !== "tools/call") return false;
+  if (msg.params?.name !== "workspace_inspect") return false;
+  const args = msg.params?.arguments;
+  if (!args || typeof args !== "object" || Array.isArray(args) || Object.keys(args).length === 0) return false;
+  return validateWorkspaceInspectMcpArgs(args).ok;
+}
+
 export async function main(): Promise<void> {
   const server = new WorkspaceMcpServer();
   const cleanupSync = () => { terminateActiveDialogs(); server.stop(); };
@@ -963,6 +1285,7 @@ export async function main(): Promise<void> {
   const send = (obj: unknown) => process.stdout.write(`${JSON.stringify(obj)}\n`);
   const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
   let chain = Promise.resolve();
+  const pendingExplicitAccess = new Set<Promise<void>>();
   let exiting = false;
   const shutdown = (exitCode = 0) => {
     if (exiting) return;
@@ -972,11 +1295,29 @@ export async function main(): Promise<void> {
   };
   rl.on("line", (line) => {
     if (!line.trim()) return;
+    let msg: any;
+    try { msg = JSON.parse(line); } catch { return; }
+    // Only valid explicit {requestAccess, projectScope} requests bypass the serial queue so an
+    // overlapping request is judged at arrival by handleWorkspaceAccessRequest (same scope joins
+    // the one in-flight dialog; different scope gets request_in_flight without a delayed dialog).
+    if (isExplicitWorkspaceAccessMessage(msg)) {
+      const p: Promise<void> = (async () => {
+        if (exiting) return;
+        const resp = await server.handleMessage(msg);
+        if (resp && !exiting) send(resp);
+      })().catch(() => {});
+      pendingExplicitAccess.add(p);
+      void p.then(() => { pendingExplicitAccess.delete(p); });
+      return;
+    }
+    // Ordinary business, {} inspect and other messages stay strictly serial and still run after
+    // all explicit requests that arrived before them (explicit handlers never await chain).
+    const priorExplicit = [...pendingExplicitAccess];
     chain = chain.then(async () => {
-      let msg: any;
-      try { msg = JSON.parse(line); } catch { return; }
+      if (priorExplicit.length) await Promise.allSettled(priorExplicit);
+      if (exiting) return;
       const resp = await server.handleMessage(msg);
-      if (resp) send(resp);
+      if (resp && !exiting) send(resp);
     }).catch(() => {});
   });
   process.stdin.on("end", () => shutdown(0));

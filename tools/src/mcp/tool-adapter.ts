@@ -6,7 +6,9 @@ import { WorkspaceIssueError, WORKSPACE_LAYOUT_VERSION, WORKSPACE_SCHEMA_VERSION
 import { runWithCommitBoundary } from "../workspace/store.ts";
 import { identityBindingMatches, readIdentityBinding } from "../approval/native-dialog.ts";
 import {
+  DAILY_WRITE_C04_OPS,
   GRANT_PRESET_SPECS,
+  READ_HISTORY_C04_OPS,
   REFERENCE_CHECK_OPERATION,
   REFERENCE_INSPECT_OPERATION,
   REFERENCE_VERIFY_OPERATION,
@@ -38,7 +40,7 @@ export const MCP_OPERATION_SPECS: readonly McpOperationSpec[] = [
     mcpName: "workspace_inspect",
     title: "工作空间只读检查",
     description:
-      "在已获得用户本机原生确认且处于有效期的当前上下文授权下，检查已批准企业工作空间的身份匹配、初始化、可读性、布局与 Schema 版本等真实状态。只接受空对象 {}，不接受任何目录、企业、权限、bindingRef 或身份参数。授权动作仅为 workspace.read；返回 data.writable 仅表示底层文件系统可写状态，不代表允许写入，本工具不执行任何写入、初始化、备份或恢复。未获授权时可按默认“仅检查工作空间”弹出原生确认。",
+      "默认只传空对象 {}：在已获得用户本机原生确认且处于有效期的当前上下文授权下，检查已批准企业工作空间的身份匹配、初始化、可读性、布局与 Schema 版本等真实状态；未获授权时可按默认“仅检查工作空间”弹出原生确认。{} 时不含任何项目参数，本调用授权动作仅为 workspace.read，返回 data.writable 仅表示底层文件系统可写状态，不代表允许写入，本工具自身不执行写入、初始化、备份或恢复。仅在用户明确委托历史查阅或持久化登记/修订时，可显式传且仅传 {requestAccess:\"history_read\"|\"project_write\", projectScope:\"单一具体项目\"} 发起一次 MCP 层项目授权申请（history_read 含检查与历史只读查询，project_write 另含日常登记与修订且覆盖 history_read；不用于 workspace.init）。该申请意图仅由 MCP 层解释，传给 C04 workspace.inspect 的 input 恒为 {}，不透传 requestAccess 或 projectScope。只接受单一具体项目（拒绝空、*、首尾空白、控制/换行、不可见或双向文本等危险显示歧义字符），拒绝任何额外字段（尤其目录路径、root、session/sessionId、context、身份或授权参数），不接受模型指定目录、企业或身份，确认前不读取受保护身份文件。候选目录取当前有效授权目录或初次会话目录，原生框内保留可信人工选择其他目录；同范围已有效（读写覆盖只读、已有范围覆盖申请项目）免对话框。仅明确申请且本人在 macOS 原生框批准才建立/扩权/切换该上下文持续授权；拒绝、取消、超时或被取代均返回 SCOPE_DENIED，不以旧权冒充本次成功，原有仍合法有效的授权保留。同会话相同级别与项目连续查询/登记/修订复用该授权不重复弹 S-FDE 框（宿主自身的工具菜单另属工具许可）。拒绝或撤销后的防重弹/冷却期间不自动重弹，可能须由用户在终端用 mcp-control 管理入口显式确认或开启新会话。普通咨询与现有材料分析不探测、不串行逐档申请、不因拒绝自动升级或重试；task_find、task_register 等业务工具授权不足时仍直接拒绝、不弹 S-FDE 授权框。宿主工具许可（如按精确工具名配置的 --allowed-tools）与本项目授权严格分开：YOLO、整服务放行、宿主普通权限或批准命令本身都不是项目授权，本工具也不修改任何宿主设置。",
     c04Operation: "workspace.inspect",
     cli: ["workspace", "inspect"],
     category: "inspect",
@@ -51,7 +53,7 @@ export const MCP_OPERATION_SPECS: readonly McpOperationSpec[] = [
   {
     mcpName: "task_find",
     title: "检索历史任务",
-    description: "按业务键/用途等关键字检索已批准工作空间指定项目范围内的历史任务。需用户已通过 mcp-control approve --preset history-read 或 --preset write 并指定 --project 批准历史查阅或日常写入范围；未获批不自动弹窗扩权。返回 C04 原契约 items/nextCursor/coverage，合法空结果与无权访问严格区分。",
+    description: "按业务键/用途等关键字检索已批准工作空间指定项目范围内的历史任务。需已批准 history_read 或 project_write 对应项目范围；权限不足时本工具不自动弹 S-FDE 授权框。仅当用户明确需要查阅该项目历史且未处于防重弹/冷却限制时，Agent 可用 workspace_inspect({requestAccess:\"history_read\",projectScope:\"具体项目\"}) 申请一次对应项目级别并经本人原生确认（需日常写入则申请 project_write），拒绝或未获确认后不自动重试；mcp-control 仅为管理/应急入口。返回 C04 原契约 items/nextCursor/coverage，合法空结果与无权访问严格区分。",
     c04Operation: "task.find",
     cli: ["task", "find"],
     category: "history_read",
@@ -253,11 +255,42 @@ function deepClone<T>(v: T): T {
   return JSON.parse(JSON.stringify(v)) as T;
 }
 
+export type WorkspaceAccessRequestKind = "history_read" | "project_write";
+
+export interface WorkspaceAccessRequestIntent {
+  requestAccess: WorkspaceAccessRequestKind;
+  projectScope: string;
+}
+
+export const WORKSPACE_INSPECT_INPUT_SCHEMA: Record<string, unknown> = {
+  type: "object",
+  properties: {
+    requestAccess: {
+      type: "string",
+      enum: ["history_read", "project_write"],
+      description:
+        "可选显式授权申请级别：history_read 为指定单项目历史只读查阅（含检查），project_write 为指定单项目查询与日常登记/修订（含 history_read）。必须与 projectScope 成对出现；申请意图由 MCP 层解释，C04 workspace.inspect 收到的 input 恒为 {}。",
+    },
+    projectScope: {
+      type: "string",
+      minLength: 1,
+      maxLength: 256,
+      description:
+        "申请目标单一具体项目标识（非目录路径；拒绝空、*、首尾空白、控制/换行、不可见分隔或双向文本等显示歧义字符）。目录、企业与身份由原生确认和批准后核验决定。",
+    },
+  },
+  additionalProperties: false,
+  oneOf: [
+    { maxProperties: 0 },
+    { required: ["requestAccess", "projectScope"], minProperties: 2, maxProperties: 2 },
+  ],
+};
+
 export const WORKSPACE_INSPECT_TOOL = {
   name: "workspace_inspect",
   title: "工作空间只读检查",
   description: MCP_OPERATION_SPECS[0].description,
-  inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  inputSchema: deepClone(WORKSPACE_INSPECT_INPUT_SCHEMA),
   annotations: {
     title: "工作空间只读检查",
     readOnlyHint: true,
@@ -266,6 +299,72 @@ export const WORKSPACE_INSPECT_TOOL = {
     openWorldHint: false,
   },
 };
+
+/**
+ * AUTH-UX-02: MCP-layer validation of workspace_inspect arguments. Accepts exactly `{}` (default
+ * behavior unchanged) or `{requestAccess, projectScope}` with a single concrete project. Pure string
+ * and key checks only: never touches store, filesystem or identity files, never opens a dialog.
+ */
+export function validateWorkspaceInspectMcpArgs(
+  args: Record<string, unknown>,
+): { ok: true; intent: WorkspaceAccessRequestIntent | null } | { ok: false; message: string } {
+  if (!args || typeof args !== "object" || Array.isArray(args)) {
+    return { ok: false, message: "workspace_inspect 参数必须是 JSON 对象（{} 或 {requestAccess, projectScope}）" };
+  }
+  const keys = Object.keys(args);
+  if (keys.length === 0) return { ok: true, intent: null };
+  if (keys.length !== 2 || !Object.prototype.hasOwnProperty.call(args, "requestAccess") || !Object.prototype.hasOwnProperty.call(args, "projectScope")) {
+    const extra = keys.filter((k) => k !== "requestAccess" && k !== "projectScope");
+    const detail = extra.length > 0 ? `（不允许的额外字段：${extra.map((k) => k.slice(0, 40)).join("、")}）` : "（requestAccess 与 projectScope 必须同时提供）";
+    return {
+      ok: false,
+      message: `workspace_inspect 仅接受空对象 {} 或精确的 {requestAccess, projectScope} 两字段组合${detail}；不接受目录、路径、session、身份或权限参数，未发起确认`,
+    };
+  }
+  const req = args.requestAccess;
+  if (req !== "history_read" && req !== "project_write") {
+    return {
+      ok: false,
+      message: "requestAccess 只接受精确字面量 history_read 或 project_write（不支持 inspect_only、one_time_init 或其他值），未发起确认",
+    };
+  }
+  const ps = args.projectScope;
+  if (typeof ps !== "string" || ps.length === 0 || ps.length > 256) {
+    return { ok: false, message: "projectScope 必须是 1～256 字符的单一具体项目标识，不能为空或超长；未发起确认" };
+  }
+  if (ps !== ps.trim()) {
+    return { ok: false, message: "projectScope 不能含首尾空白字符（存在显示歧义）；未发起确认、未改变现有授权" };
+  }
+  if (ps.includes("*")) {
+    return { ok: false, message: "projectScope 只接受单一具体项目，拒绝 * 或含 * 的通配范围；未发起确认、未改变现有授权" };
+  }
+  if (
+    /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(ps)
+    || /[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000\ufdd0-\ufdef\ufffe\uffff]/i.test(ps)
+    || /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(ps)
+  ) {
+    return {
+      ok: false,
+      message: "projectScope 含控制/换行字符、不可见分隔符、双向文本控制符或其他危险显示歧义字符；未发起确认、未改变现有授权",
+    };
+  }
+  return { ok: true, intent: { requestAccess: req, projectScope: ps } };
+}
+
+/** True when an active workspace grant genuinely covers the requested tier and project (never widens it). */
+export function grantCoversAccessRequest(
+  grant: ContextGrant | null | undefined,
+  intent: WorkspaceAccessRequestIntent,
+): boolean {
+  if (!grant) return false;
+  if (grant.projectScope !== "*" && grant.projectScope !== intent.projectScope) return false;
+  const coversRead = grant.actions.includes("workspace.read")
+    && READ_HISTORY_C04_OPS.every((op) => grant.approvedOperations.includes(op));
+  if (!coversRead) return false;
+  if (intent.requestAccess === "history_read") return true;
+  return grant.actions.includes("workspace.write")
+    && DAILY_WRITE_C04_OPS.every((op) => grant.approvedOperations.includes(op));
+}
 
 /**
  * Single source of truth for MCP tool list: derives schemas from C04 OperationRegistry and overlays
@@ -278,7 +377,7 @@ export function buildMcpToolDefinitions(registry: any, opts: { includeReference?
     const c04Def = typeof registry.getByCli === "function" ? registry.getByCli(spec.cli[0], spec.cli[1]) : undefined;
     let schema: Record<string, any> = c04Def?.inputSchema ? deepClone(c04Def.inputSchema) : { type: "object", properties: {} };
     if (spec.mcpName === "workspace_inspect") {
-      schema = { type: "object", properties: {}, additionalProperties: false };
+      schema = deepClone(WORKSPACE_INSPECT_INPUT_SCHEMA);
     } else if (spec.category === "one_time_init") {
       const props = { ...(schema.properties ?? {}), operationKey: { type: "string", minLength: 1, description: "本次初始化幂等键（重试保持不变）" } };
       if (props.layoutVersion) props.layoutVersion = { ...props.layoutVersion, default: WORKSPACE_LAYOUT_VERSION };
@@ -887,6 +986,14 @@ export async function runAuthorizedMcpOperation(opts: {
     return wrapMcpEnvelope(blockedEnvelope("INVALID_INPUT", "工具参数必须是 JSON 对象", spec.c04Operation), 3, true, spec.c04Operation, null);
   }
   const args = opts.args as Record<string, unknown>;
+  let accessIntent: WorkspaceAccessRequestIntent | null = null;
+  if (spec.mcpName === "workspace_inspect") {
+    const checked = validateWorkspaceInspectMcpArgs(args);
+    if (!checked.ok) {
+      return wrapMcpEnvelope(blockedEnvelope("INVALID_INPUT", checked.message, spec.c04Operation), 3, true, spec.c04Operation, null);
+    }
+    accessIntent = checked.intent;
+  }
   const forbidden = findForbiddenModelField(args);
   if (forbidden) {
     return denialEnvelope(store, contextKey, spec.c04Operation, `工具参数禁止携带身份、目录绑定或权限控制字段（${forbidden}）；企业、目录与项目边界只能由可信原生批准过程确定。`);
@@ -932,18 +1039,36 @@ export async function runAuthorizedMcpOperation(opts: {
   }
 
   const grant = store.getActiveGrant(contextKey);
-  if (!grant) return denialEnvelope(store, contextKey, spec.c04Operation);
+  if (!grant) {
+    if (spec.category === "history_read" || spec.category === "daily_write") {
+      const reqHint = spec.category === "history_read"
+        ? "若用户明确需要查阅该项目历史，可在未处于防重弹/冷却限制时用一次 workspace_inspect({requestAccess:\"history_read\",projectScope:\"具体项目\"}) 申请对应项目级别并由本人原生确认；"
+        : "若用户明确需要该项目日常登记/修订，可在未处于防重弹/冷却限制时用一次 workspace_inspect({requestAccess:\"project_write\",projectScope:\"具体项目\"}) 申请对应项目级别并由本人原生确认；";
+      return denialEnvelope(store, contextKey, spec.c04Operation, `${store.denialReason(contextKey)}。${reqHint}拒绝或未获确认后不自动重试，本工具不自动弹授权框；mcp-control 仅为管理/应急入口。`);
+    }
+    return denialEnvelope(store, contextKey, spec.c04Operation);
+  }
+  if (accessIntent && !grantCoversAccessRequest(grant, accessIntent)) {
+    return denialEnvelope(
+      store,
+      contextKey,
+      spec.c04Operation,
+      "当前有效授权未覆盖本次明确申请的级别与具体项目，不以旧授权冒充申请成功；请经 MCP 申请流程由用户原生确认后再执行。",
+    );
+  }
   if (!grant.approvedOperations.includes(spec.c04Operation)) {
     const hint = spec.category === "history_read"
-      ? "当前已批准的授权不包含历史工程记录查阅（例如仅批准了“仅检查工作空间”）。如需查阅历史，请用户运行 mcp-control approve --preset history-read --project <项目> 单独确认，原有未过期授权不会因拒绝扩权而失效。"
-      : "当前授权未批准该日常工程写操作（只读/历史查阅授权不能执行工程登记或初始化）。请用户通过 mcp-control approve --preset write --project <项目> 显式批准日常工程写入。";
+      ? "当前已批准的授权不包含历史工程记录查阅（例如仅批准了“仅检查工作空间”）。若用户明确需要查阅该项目历史且未处于防重弹/冷却限制，可由 Agent 用一次 workspace_inspect({requestAccess:\"history_read\",projectScope:\"具体项目\"}) 申请对应项目级别并经本人原生确认；拒绝或未获确认后不自动重试，原有仍合法有效的授权不会因本次扩权未获确认而失效。mcp-control 仅为管理/应急入口。"
+      : "当前授权未批准该日常工程写操作（只读/历史查阅授权不能执行工程登记，初始化仍须逐次单独批准）。若用户明确需要该项目日常写入且未处于防重弹/冷却限制，可由 Agent 用一次 workspace_inspect({requestAccess:\"project_write\",projectScope:\"具体项目\"}) 申请对应项目级别并经本人原生确认；拒绝或未获确认后不自动重试，原有仍合法有效的授权保留。mcp-control 仅为管理/应急入口。";
     return denialEnvelope(store, contextKey, spec.c04Operation, hint);
   }
   if (!grant.actions.includes(spec.requiredAction)) {
     return denialEnvelope(store, contextKey, spec.c04Operation, "当前授权底层动作集不包含本操作所需动作，已拒绝。");
   }
 
-  const input: Record<string, unknown> = { ...args };
+  // AUTH-UX-02: requestAccess / projectScope are MCP-only intent fields and are NEVER sent to C04;
+  // workspace.inspect always receives the exact C04 contract input `{}`.
+  const input: Record<string, unknown> = spec.mcpName === "workspace_inspect" ? {} : { ...args };
   let operationKey: string | undefined;
   let expectedRevision: number | undefined;
   if (spec.category === "daily_write") {
