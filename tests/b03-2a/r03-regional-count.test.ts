@@ -232,13 +232,15 @@ test("R03 片段与正文一致：同样的 3 加 2 对应 5 与 4，并标明�
   assert.ok(fragment.includes("性质：合成教学示例"), "fragment is marked as synthetic teaching");
 });
 
-test("S04 四方向单入口：A/B 可用，C 按包内专题条件引导，D 未交；S05 按包内有无条件交接，不写死交付状态", () => {
+test("S04 四方向单入口：A/B 可用，C 与 D 按包内专题条件引导；S05 按包内有无条件交接，不写死交付状态", () => {
   for (const marker of ["A 规划与正式化", "B 数据工程", "C 知识工程", "D 本体工程", "知识工程缺口"]) {
     assert.ok(skill.includes(marker), `S04 carries ${marker}`);
   }
   assert.ok(skill.includes("resources/examples/e01/"));
   assert.ok(skill.includes("修订 `B03-R04-2027.02`"));
   assert.ok(skill.includes("topic-r05-knowledge"));
+  // B03-2D（08D）增量：D 方向与 C 同样按包内专题条件引导，不写死交付状态
+  assert.ok(skill.includes("topic-r06-ontology") && skill.includes("D 方向（08D）按本包是否存在"));
   assert.ok(skill.includes("S05（`sfde-reuse`）"));
   assert.ok(skill.includes("当前包内有 S05 且委托覆盖时"));
   assert.ok(skill.includes("没有时保留计算缺口"));

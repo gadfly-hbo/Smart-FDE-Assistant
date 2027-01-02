@@ -1,0 +1,4 @@
+[
+  { "objectType": "returnDisplay", "identity": { "scope": "C", "eventId": "c", "revision": "1", "role": "returnDisplay", "ruleVersion": "r1", "basis": "eventDate" }, "factVersion": "f1", "dateBinding": "2026-01-31" },
+  { "objectType": "returnDisplay", "identity": { "scope": "C", "eventId": "c", "revision": "1", "role": "returnDisplay", "ruleVersion": "r1", "basis": "originalSaleDate" }, "factVersion": "f1", "dateBinding": "2026-01-31", "verified": true }
+]

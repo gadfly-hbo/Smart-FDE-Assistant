@@ -1,0 +1,31 @@
+{
+  "note": "独立预期：d 的原销售日缺失，按 r2 只限制 d 的退货展示列；d 的净额对象与其余对象不受影响。08B 已把该缺失标为 ORIGINAL_SALE_DATE_UNVERIFIED（事实 limited），语义检查不得宣称全量可用。",
+  "status": "limited",
+  "facts": { "scope": "C", "batch": "C1", "factVersion": "f1", "currency": "CNY", "status": "limited", "eventKeys": ["a@1", "b@1", "c@1", "d@1", "e@1"] },
+  "rulesLoaded": { "r0": "pending", "r1": "confirmed", "r2": "confirmed" },
+  "selected": [
+    { "requested": "r2", "ruleVersion": "r2", "ruleStatus": "confirmed", "status": "limited", "batchStopped": false, "net": "eventDate", "returnDisplay": "originalSaleDate", "effective": { "from": "2026-01-31", "to": "2026-02-01" }, "stopped": [{ "scope": "column", "code": "MISSING_ORIGINAL_SALE_DATE", "eventIds": ["d"], "column": "returnDisplay" }] }
+  ],
+  "objectKeys": [
+    "C|a|1|net|r2",
+    "C|b|1|net|r2",
+    "C|c|1|net|r2",
+    "C|d|1|net|r2",
+    "C|e|1|net|r2",
+    "C|c|1|returnDisplay|r2|originalSaleDate"
+  ],
+  "absentObjectKeys": ["C|d|1|returnDisplay|r2|originalSaleDate"],
+  "dateBindings": {
+    "C|d|1|net|r2": { "field": "date", "value": "2026-02-01" }
+  },
+  "nonPassChecks": [
+    { "id": "S5-column:r2:d", "verdict": "limited" },
+    { "id": "S7-fact-status", "verdict": "limited" }
+  ],
+  "limitedObjects": [
+    { "ruleVersion": "r2", "scope": "column", "code": "MISSING_ORIGINAL_SALE_DATE", "eventIds": ["d"], "column": "returnDisplay" }
+  ],
+  "upstreamInterception": [{ "code": "ORIGINAL_SALE_DATE_UNVERIFIED", "id": "d" }],
+  "computationVerified": false,
+  "consumptionVerified": false
+}

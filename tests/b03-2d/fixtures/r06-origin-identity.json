@@ -1,0 +1,33 @@
+{
+  "note": "R06/方法论通用来源归属合成例（分析月份、统计起点、主体标识），独立于场景 C 金额事件；仅证明身份与双锚点，不是企业默认规则。",
+  "factsInput": {
+    "scope": "SYNTH-R06",
+    "batch": "origin-snapshot-1",
+    "factVersion": "f1",
+    "analysisMonth": "2026-11",
+    "subjects": [
+      { "subjectId": "person-A", "activeMonths": ["2024-12", "2026-11"], "firstActiveMonth": "2024-12" },
+      { "subjectId": "person-B", "activeMonths": ["2025-07", "2025-10", "2026-01", "2026-04", "2026-11"], "firstActiveMonth": "2025-07" }
+    ]
+  },
+  "rules": [
+    {
+      "ruleVersion": "k-origin-v1",
+      "status": "confirmed",
+      "effectiveFrom": "2024-01-01",
+      "effectiveTo": "2026-12-31",
+      "ruleValue": "latestActiveInWindowElsePreStart",
+      "preStartLabel": "起点前历史",
+      "pureNewLabel": "纯新客"
+    }
+  ],
+  "ruleVersion": "k-origin-v1",
+  "statisticalStarts": ["2024-01", "2025-01"],
+  "constraints": {
+    "objectType": "originAttribution",
+    "role": "sourceAttribution",
+    "identity": ["scope", "subjectId", "analysisMonth", "statisticalStart", "role", "ruleVersion"],
+    "factAnchor": { "fields": ["subjectId", "activeMonths", "firstActiveMonth"] },
+    "knowledgeAnchor": { "ruleVersion": "k-origin-v1", "ruleValue": "latestActiveInWindowElsePreStart" }
+  }
+}

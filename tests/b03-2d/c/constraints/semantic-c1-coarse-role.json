@@ -1,0 +1,128 @@
+{
+  "constraintSetId": "c1-semantic-coarse-role",
+  "scope": "C",
+  "batch": "C1",
+  "note": "反例：两类对象只用范围、事件、修订、规则版本作结果键，漏掉角色与依据（只用店和周作结果键的同类错误）。净额对象与退货展示对象对同一事件碰撞（不同角色混同），检查器必须报身份碰撞，不得用最新一条合并。",
+  "objectTypes": [
+    {
+      "objectType": "net",
+      "role": "net",
+      "identity": [
+        "scope",
+        "eventId",
+        "revision",
+        "ruleVersion"
+      ],
+      "factAnchor": {
+        "fields": [
+          "id",
+          "revision",
+          "date",
+          "type",
+          "amountMinor"
+        ]
+      },
+      "knowledgeAnchor": {
+        "aspect": "netBasis",
+        "binding": "followRule"
+      }
+    },
+    {
+      "objectType": "returnDisplay",
+      "role": "returnDisplay",
+      "identity": [
+        "scope",
+        "eventId",
+        "revision",
+        "ruleVersion"
+      ],
+      "factAnchor": {
+        "fields": [
+          "id",
+          "revision",
+          "date",
+          "type",
+          "amountMinor",
+          "originalSaleDate"
+        ]
+      },
+      "knowledgeAnchor": {
+        "aspect": "returnBasis",
+        "binding": "followRule"
+      }
+    }
+  ],
+  "constraints": [
+    {
+      "id": "S1-unique-contribution",
+      "knowledgeAnchor": {
+        "aspect": "netBasis",
+        "ruleVersion": "followRule"
+      },
+      "factAnchor": {
+        "fields": [
+          "id",
+          "revision"
+        ]
+      },
+      "statement": "同上"
+    },
+    {
+      "id": "S2-exclusive-binding",
+      "knowledgeAnchor": {
+        "aspect": "returnBasis",
+        "ruleVersion": "followRule"
+      },
+      "factAnchor": {
+        "fields": [
+          "id",
+          "revision"
+        ]
+      },
+      "statement": "同上"
+    },
+    {
+      "id": "S3-role-distinct",
+      "knowledgeAnchor": {
+        "aspect": "netBasis",
+        "ruleVersion": "followRule"
+      },
+      "factAnchor": {
+        "fields": [
+          "id",
+          "revision"
+        ]
+      },
+      "statement": "同上"
+    },
+    {
+      "id": "S4-version-distinct",
+      "knowledgeAnchor": {
+        "aspect": "returnBasis",
+        "ruleVersion": "followRule"
+      },
+      "factAnchor": {
+        "fields": [
+          "id",
+          "revision"
+        ]
+      },
+      "statement": "同上"
+    },
+    {
+      "id": "S5-date-binding",
+      "knowledgeAnchor": {
+        "aspect": "returnBasis",
+        "ruleVersion": "followRule"
+      },
+      "factAnchor": {
+        "fields": [
+          "date",
+          "originalSaleDate"
+        ]
+      },
+      "statement": "同上"
+    }
+  ],
+  "claims": {}
+}

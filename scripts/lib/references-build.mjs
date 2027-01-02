@@ -100,6 +100,18 @@ export const PRACTICE_SOURCES = [
     refsRel: "practice/r05-knowledge-units.md",
     distName: "sfde-b03-r05-v1.md",
   },
+  {
+    // B03-2D (08D): R06 practice synthesis for ontology necessity, object identity across multiple
+    // starting points, role/relations, fact+knowledge dual anchors and minimal executable checks (S04-D).
+    // Independently revised; never published under the two authoritative document revisions.
+    sourceId: "sfde-b03-r06-v1",
+    kind: "practice-synthesis",
+    title: "SFDE B03 实践归纳 R06：本体工程、身份、双锚点与可执行检查",
+    revision: "B03-R06-2027.01",
+    repoRel: "references/practice/r06-ontology-identity.md",
+    refsRel: "practice/r06-ontology-identity.md",
+    distName: "sfde-b03-r06-v1.md",
+  },
 ];
 
 export function extractAnchors(markdown) {

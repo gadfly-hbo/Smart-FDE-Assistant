@@ -1,4 +1,5 @@
-// SFDE-B03-2B（08B）S04 单入口（A/B 可用、C 条件引导、D 未交）与行为观察记录状态。
+// SFDE-B03-2B（08B）S04 单入口（A/B 可用、C 与 D 按包内专题条件引导）与行为观察记录状态。
+// B03-2D（08D）增量同步：D 方向由“未交付、只列交接条件”改为按包内 topic-r06-ontology 条件引导，与 C 方向同一写法。
 import test from "node:test";
 import assert from "node:assert/strict";
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
@@ -10,7 +11,7 @@ import { ensureMinimalPackage } from "./ensure-package.ts";
 
 const pkgRoot = ensureMinimalPackage();
 
-test("S04 单入口：A/B 可用、C 按 topic-r05-knowledge 条件引导、D 未交，并通过编写规范", () => {
+test("S04 单入口：A/B 可用、C 按 topic-r05-knowledge、D 按 topic-r06-ontology 条件引导，并通过编写规范", () => {
   const skillPath = join(pkgRoot, "skills/sfde-assets/SKILL.md");
   const s04 = readFileSync(skillPath, "utf8");
   const valid = validateSkillsInPaths([skillPath], {
@@ -27,7 +28,9 @@ test("S04 单入口：A/B 可用、C 按 topic-r05-knowledge 条件引导、D �
     "D 本体工程",
     "topic-r05-knowledge",
     "知识工程缺口",
-    "D 方向（08D）仍未交付",
+    "topic-r06-ontology",
+    "本体工程缺口",
+    "D 方向（08D）按本包是否存在 `topic-r06-ontology`",
     "修订 `B03-R04-2027.02`",
     "resources/examples/e01/",
     "08B",
@@ -46,7 +49,6 @@ test("S04 单入口：A/B 可用、C 按 topic-r05-knowledge 条件引导、D �
     "08B 已交付",
     "08C 已交付",
     "08D 已交付",
-    "topic-r06",
     "references/practice/r05",
     "S05 已交付",
     "S05 尚未交付",

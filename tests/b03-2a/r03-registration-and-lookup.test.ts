@@ -129,12 +129,14 @@ test("08A S04 sfde-assets 通过 Skills 编写规范：名称唯一、十章齐�
     "skills/sfde-reuse",
     "references/practice/r05",
     "references/practice/r06",
-    "topic-r06",
     "E03",
     "模拟产品",
   ]) {
     assert.equal(s04.includes(forbidden), false, `S04 must not contain ${forbidden}`);
   }
+  // B03-2D（08D）增量：D 方向改为按包内 topic-r06-ontology 条件引导（与 C 方向的 topic-r05-knowledge 同一写法），
+  // 因此不再禁止 "topic-r06"；仍不写死交付状态、不引用实践页路径。
+  assert.ok(s04.includes("topic-r06-ontology") && s04.includes("D 方向（08D）按本包是否存在"), "S04 guides D conditionally by topic-r06-ontology");
   assert.equal(/步骤\s*1[\s\S]*步骤\s*10/.test(s04), false, "no fixed ten-step workflow in S04");
   const fm = parseFrontmatter(s04);
   const whenToUse = Array.isArray(fm.data.when_to_use) ? fm.data.when_to_use : [];

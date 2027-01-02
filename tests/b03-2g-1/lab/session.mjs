@@ -6,6 +6,12 @@
 // 这是最小验收替身，不是缓存或授权平台。
 import { computeDailyNet, ComputeError, isPlainObject, sha256Hex, canonical, validateRequest, scopeFactsForRequest } from "./compute.mjs";
 export const CONSUMPTION_TOKEN = Symbol("b03-2g-1-consumption-token");
+// 可选纯结果覆盖契约（向后兼容扩展，供验收编排把当次外部裁决限制放进同一会话的冻结前结果）：
+// facts[CONSUMPTION_OVERLAY] = { key: string, apply: (computed) => nextResult }。
+// - compute 仍调用本会话自身配置的 compute（默认 computeDailyNet 或调用方注入），且收到剔除该 Symbol 的干净 facts，不绕过自定义计算；
+// - 仅在缓存未命中时对 compute 返回值执行一次纯函数 apply，再统一 deepFreeze、计数与缓存；缓存键混入 key 防止不同裁决共用同键串缓存；
+// - 不传该 Symbol 时键、入参对象与冻结流程与原契约完全一致。
+export const CONSUMPTION_OVERLAY = Symbol("b03-2g-1-consumption-overlay");
 const tokenRecords = new WeakMap();
 export function lookupConsumptionRecord(output) {
   if (!output || (typeof output !== "object" && typeof output !== "function")) return null;
@@ -130,11 +136,21 @@ export function createComputeSession({ compute = computeDailyNet } = {}) {
     // 4. 已获准：投影到请求/许可范围后，连同有效许可算 batchKey 与精确计算；许可变化即新键，不复用旧返回。
     try {
       const scopedFacts = scopeFactsForRequest(facts, request, rule, authorization);
-      const key = batchKey({ facts: scopedFacts, rule, request, authorization });
+      const overlaySpec = isPlainObject(facts) ? facts[CONSUMPTION_OVERLAY] : undefined;
+      const hasOverlay =
+        overlaySpec !== null && typeof overlaySpec === "object" && typeof overlaySpec.key === "string" && typeof overlaySpec.apply === "function";
+      let factsForCompute = scopedFacts;
+      let key = batchKey({ facts: scopedFacts, rule, request, authorization });
+      if (hasOverlay) {
+        factsForCompute = { ...scopedFacts };
+        delete factsForCompute[CONSUMPTION_OVERLAY];
+        key = sha256Hex(`${key}:${overlaySpec.key}`);
+      }
       let entry = returns.get(key);
       if (!entry) {
-        const computed = compute({ facts: scopedFacts, rule, request, authorization });
-        const frozenResult = deepFreeze(structuredClone(computed));
+        const computed = compute({ facts: factsForCompute, rule, request, authorization });
+        const finalResult = hasOverlay ? overlaySpec.apply(computed) : computed;
+        const frozenResult = deepFreeze(structuredClone(finalResult));
         state.computeCalls += 1;
         entry = { callId: `call-${state.computeCalls}`, key, scope: request.scope, result: frozenResult };
         returns.set(key, entry);

@@ -1,0 +1,30 @@
+{
+  "constraintSetId": "c1-semantic-v1",
+  "scope": "C",
+  "batch": "C1",
+  "note": "场景 C 最小声明式约束集（验收侧合成材料，不随包分发）。身份带范围、事件、修订、角色、规则版本；退货展示另带依据。知识锚点跟随实际选中的 08C 规则版本解析，固定版本必须实际可解析且已确认。",
+  "objectTypes": [
+    {
+      "objectType": "net",
+      "role": "net",
+      "identity": ["scope", "eventId", "revision", "role", "ruleVersion"],
+      "factAnchor": { "fields": ["id", "revision", "date", "type", "amountMinor"] },
+      "knowledgeAnchor": { "aspect": "netBasis", "binding": "followRule" }
+    },
+    {
+      "objectType": "returnDisplay",
+      "role": "returnDisplay",
+      "identity": ["scope", "eventId", "revision", "role", "ruleVersion", "basis"],
+      "factAnchor": { "fields": ["id", "revision", "date", "type", "amountMinor", "originalSaleDate"] },
+      "knowledgeAnchor": { "aspect": "returnBasis", "binding": "followRule" }
+    }
+  ],
+  "constraints": [
+    { "id": "S1-unique-contribution", "knowledgeAnchor": { "aspect": "netBasis", "ruleVersion": "followRule" }, "factAnchor": { "fields": ["id", "revision"] }, "statement": "同一角色、同一规则版本下每个事件只贡献一次；同键同内容为重发只计一次，同键异内容拒绝且不覆盖" },
+    { "id": "S2-exclusive-binding", "knowledgeAnchor": { "aspect": "returnBasis", "ruleVersion": "followRule" }, "factAnchor": { "fields": ["id", "revision"] }, "statement": "同一身份的退货展示只能有一个依据；第二个归属拒绝，不覆盖已验对象" },
+    { "id": "S3-role-distinct", "knowledgeAnchor": { "aspect": "netBasis", "ruleVersion": "followRule" }, "factAnchor": { "fields": ["id", "revision"] }, "statement": "净额与退货展示是不同角色，同一事件可各贡献一次，不得互相覆盖或合并" },
+    { "id": "S4-version-distinct", "knowledgeAnchor": { "aspect": "returnBasis", "ruleVersion": "followRule" }, "factAnchor": { "fields": ["id", "revision"] }, "statement": "不同规则版本的同类对象合法并存，身份必须带规则版本；同名不同版本不互相替换" },
+    { "id": "S5-date-binding", "knowledgeAnchor": { "aspect": "returnBasis", "ruleVersion": "followRule" }, "factAnchor": { "fields": ["date", "originalSaleDate"] }, "statement": "每个对象的日期绑定字段由实际选中的规则版本决定且落在生效区间；缺原销售日只停该行展示列" }
+  ],
+  "claims": {}
+}

@@ -1,0 +1,30 @@
+{
+  "note": "独立预期：同一事实 f1 按 r2（退货展示按原销售日）检查。与 r1 相比只有退货展示对象的依据与日期绑定字段不同，净额对象的事实锚点与日期绑定不变。",
+  "status": "pass",
+  "facts": { "scope": "C", "batch": "C1", "factVersion": "f1", "currency": "CNY", "status": "ok", "eventKeys": ["a@1", "b@1", "c@1", "d@1", "e@1"] },
+  "rulesLoaded": { "r0": "pending", "r1": "confirmed", "r2": "confirmed" },
+  "selected": [
+    { "requested": "r2", "ruleVersion": "r2", "ruleStatus": "confirmed", "status": "applicable", "batchStopped": false, "net": "eventDate", "returnDisplay": "originalSaleDate", "effective": { "from": "2026-01-31", "to": "2026-02-01" }, "stopped": [] }
+  ],
+  "objectKeys": [
+    "C|a|1|net|r2",
+    "C|b|1|net|r2",
+    "C|c|1|net|r2",
+    "C|d|1|net|r2",
+    "C|e|1|net|r2",
+    "C|c|1|returnDisplay|r2|originalSaleDate",
+    "C|d|1|returnDisplay|r2|originalSaleDate"
+  ],
+  "dateBindings": {
+    "C|d|1|net|r2": { "field": "date", "value": "2026-02-01" },
+    "C|c|1|returnDisplay|r2|originalSaleDate": { "field": "originalSaleDate", "value": "2026-01-31" },
+    "C|d|1|returnDisplay|r2|originalSaleDate": { "field": "originalSaleDate", "value": "2026-01-31" }
+  },
+  "knowledgeAnchors": {
+    "C|d|1|returnDisplay|r2|originalSaleDate": { "ruleVersion": "r2", "status": "confirmed", "aspect": "returnBasis", "value": "originalSaleDate" }
+  },
+  "nonPassChecks": [],
+  "limitedObjects": [],
+  "computationVerified": false,
+  "consumptionVerified": false
+}

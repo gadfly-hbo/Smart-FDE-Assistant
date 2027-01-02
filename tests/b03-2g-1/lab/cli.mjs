@@ -6,7 +6,7 @@
 // 不区分大小写的卷上，仅大小写不同且均不存在的两个路径是同一目标：按目录实际大小写敏感性判定，不能靠字面比较。
 // 大小写敏感性只做只读判定（目录既有条目的翻转大小写）；目录为空或无可翻转条目时无法判定，按保守策略拒绝，
 // 不再创建瞬时探针，避免独占创建失败（EEXIST）后误删并发写入方的文件。
-import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, rmSync, rmdirSync, statSync, lstatSync, realpathSync, readlinkSync, accessSync, constants, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, openSync, fstatSync, writeSync, closeSync, renameSync, rmdirSync, statSync, lstatSync, realpathSync, readlinkSync, accessSync, constants, readdirSync, unlinkSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ComputeError } from "./compute.mjs";
@@ -166,7 +166,7 @@ function sameFile(a, b) {
   }
   return false;
 }
-function assertNoOutputConflicts(requestedOutputs, protectedPaths, packageRootDir) {
+export function assertNoOutputConflicts(requestedOutputs, protectedPaths, packageRootDir) {
   const identities = requestedOutputs.map((o) => ({ ...o, id: fileIdentity(o.target) }));
   for (let i = 0; i < identities.length; i += 1) {
     for (let j = i + 1; j < identities.length; j += 1) {
@@ -197,7 +197,39 @@ function uniqueSiblingPath(target, tag) {
     if (!pathExistsLstat(candidate)) return candidate;
   }
 }
-function commitOutputsAtomically(items, protectedPaths, packageRootDir) {
+function lstatIfPresent(target) {
+  try {
+    return lstatSync(target);
+  } catch {
+    return null;
+  }
+}
+function pathMatchesIdentity(target, dev, ino) {
+  if (dev === null || ino === null || dev === undefined || ino === undefined) return false;
+  const st = lstatIfPresent(target);
+  return st !== null && st.dev === dev && st.ino === ino;
+}
+function unlinkOwnedPath(target, dev, ino) {
+  if (!pathMatchesIdentity(target, dev, ino)) return false;
+  try {
+    unlinkSync(target);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function writeAllToFd(fd, content) {
+  const buffer = Buffer.from(typeof content === "string" ? content : String(content), "utf8");
+  let offset = 0;
+  while (offset < buffer.length) {
+    const written = writeSync(fd, buffer, offset, buffer.length - offset, null);
+    if (!Number.isInteger(written) || written <= 0) {
+      throw Object.assign(new Error("暂存写入未前进"), { code: "EIO" });
+    }
+    offset += written;
+  }
+}
+export function commitOutputsAtomically(items, protectedPaths, packageRootDir) {
   if (items.length === 0) return [];
   const requested = items.map((item) => ({ flag: item.flag, target: item.target }));
   const staged = [];
@@ -246,39 +278,92 @@ function commitOutputsAtomically(items, protectedPaths, packageRootDir) {
       mkdirSync(dir, { recursive: true });
       for (let i = missing.length - 1; i >= 0; i -= 1) createdDirs.push(missing[i]);
       const tmpPath = uniqueSiblingPath(item.target, "tmp");
-      const entry = { target: item.target, tmpPath, backupPath: null, backedUp: false, installed: false };
+      const entry = { target: item.target, tmpPath, tmpOwned: false, dev: null, ino: null, backupPath: null, backupDev: null, backupIno: null, backedUp: false, installed: false };
       staged.push(entry);
-      writeFileSync(tmpPath, item.content, { encoding: "utf8", flag: "wx" });
+      let fd = null;
+      try {
+        // 独占打开成功即从实际 fd 记录 dev/ino 身份，再向该 fd 写入；不靠 writeFileSync 失败后的错误码反认路径归属。
+        fd = openSync(tmpPath, "wx");
+        const fst = fstatSync(fd);
+        entry.tmpOwned = true;
+        entry.dev = fst.dev;
+        entry.ino = fst.ino;
+        writeAllToFd(fd, item.content);
+        closeSync(fd);
+        fd = null;
+      } catch (writeErr) {
+        if (fd !== null) {
+          try {
+            closeSync(fd);
+          } catch {
+            // fd 已关闭或关闭失败不掩盖原始写入错误。
+          }
+        }
+        throw writeErr;
+      }
+      if (!pathMatchesIdentity(tmpPath, entry.dev, entry.ino)) {
+        throw new ComputeError("OUTPUT_WRITE_FAILED", "暂存文件写入后路径身份已变化，未提交任何输出");
+      }
     }
     // 3. 提交：先备份既有目标再重命名新文件；任一后项失败由 catch 逆序完整回滚。
     assertNoOutputConflicts(requested, protectedPaths, packageRootDir);
     for (const s of staged) {
+      if (!s.tmpOwned || !pathMatchesIdentity(s.tmpPath, s.dev, s.ino)) {
+        throw new ComputeError("OUTPUT_WRITE_FAILED", "暂存文件在提交前被替换或缺失，未提交任何输出");
+      }
+    }
+    for (const s of staged) {
+      if (!s.tmpOwned || !pathMatchesIdentity(s.tmpPath, s.dev, s.ino)) {
+        throw new ComputeError("OUTPUT_WRITE_FAILED", "暂存文件在提交过程中被替换或缺失，未提交该项输出");
+      }
       if (pathExistsLstat(s.target)) {
         s.backupPath = uniqueSiblingPath(s.target, "bak");
         renameSync(s.target, s.backupPath);
         s.backedUp = true;
+        const bst = lstatIfPresent(s.backupPath);
+        if (!bst) throw new ComputeError("OUTPUT_WRITE_FAILED", "目标备份身份不可确认，未继续提交");
+        s.backupDev = bst.dev;
+        s.backupIno = bst.ino;
       }
       renameSync(s.tmpPath, s.target);
       s.installed = true;
     }
   } catch (err) {
+    const unrecovered = [];
     for (let i = staged.length - 1; i >= 0; i -= 1) {
       const s = staged[i];
-      try {
-        if (s.installed && pathExistsLstat(s.target)) rmSync(s.target, { force: true });
-      } catch {
-        // 尽力清理新文件后继续恢复原备份。
+      // 仅移除仍是本次安装 inode 的目标；被他人替换的文件保留且不用备份覆盖。
+      if (s.installed) unlinkOwnedPath(s.target, s.dev, s.ino);
+      if (s.backedUp && s.backupPath) {
+        let restored = false;
+        let reason = "RESTORE_FAILED";
+        if (!pathMatchesIdentity(s.backupPath, s.backupDev, s.backupIno)) {
+          reason = "BACKUP_IDENTITY_MISMATCH";
+        } else if (pathExistsLstat(s.target)) {
+          reason = pathMatchesIdentity(s.target, s.dev, s.ino) ? "INSTALLED_FILE_STILL_PRESENT" : "TARGET_OCCUPIED";
+        } else {
+          try {
+            renameSync(s.backupPath, s.target);
+            // 恢复结果按真实路径与 inode 核对，不仅凭未抛异常判定已恢复。
+            restored = !pathExistsLstat(s.backupPath) && pathMatchesIdentity(s.target, s.backupDev, s.backupIno);
+            if (restored) s.backedUp = false;
+          } catch {
+            restored = false;
+          }
+        }
+        if (!restored) {
+          unrecovered.push({
+            target: s.target,
+            backupPath: s.backupPath,
+            backupDev: s.backupDev,
+            backupIno: s.backupIno,
+            reason,
+            targetOccupied: pathExistsLstat(s.target),
+            backupPresent: pathMatchesIdentity(s.backupPath, s.backupDev, s.backupIno),
+          });
+        }
       }
-      try {
-        if (s.backedUp && s.backupPath && pathExistsLstat(s.backupPath)) renameSync(s.backupPath, s.target);
-      } catch {
-        // 若恢复本身异常，下方统一报受控写入失败。
-      }
-      try {
-        if (pathExistsLstat(s.tmpPath)) rmSync(s.tmpPath, { force: true });
-      } catch {
-        // 忽略临时文件清理失败。
-      }
+      if (s.tmpOwned) unlinkOwnedPath(s.tmpPath, s.dev, s.ino);
     }
     const dirs = [...new Set(createdDirs)].sort((a, b) => b.length - a.length);
     for (const d of dirs) {
@@ -288,16 +373,21 @@ function commitOutputsAtomically(items, protectedPaths, packageRootDir) {
         // 仅移除本次新建且仍为空的目录，绝不动已有文件。
       }
     }
+    if (unrecovered.length > 0) {
+      const detailText = unrecovered.map((u) => `${u.target} <= ${u.backupPath}（${u.reason}）`).join("；");
+      throw new ComputeError(
+        "OUTPUT_WRITE_FAILED",
+        `输出写入失败且有 ${unrecovered.length} 个目标未恢复（未恢复，不能声称已回滚）：旧备份已保留、占用者未改动；排除故障或占用后可在核对 backupDev/backupIno 后将 details.unrecovered 的 backupPath 归位至 target 再重试。未恢复项：${detailText}`,
+        { recovered: false, unrecovered },
+      );
+    }
     if (err instanceof ComputeError) throw err;
     throw new ComputeError("OUTPUT_WRITE_FAILED", "输出写入失败，已回滚并保持既有成果原字节");
   }
   for (const s of staged) {
     if (s.backedUp && s.backupPath) {
-      try {
-        rmSync(s.backupPath, { force: true });
-      } catch {
-        // 目标已替换成功，隐藏备份清理失败不影响交付字节。
-      }
+      // 仅清理仍属本次备份的目录项；inode 被替换则不动。
+      unlinkOwnedPath(s.backupPath, s.backupDev, s.backupIno);
     }
   }
   return staged.map((s) => s.target);

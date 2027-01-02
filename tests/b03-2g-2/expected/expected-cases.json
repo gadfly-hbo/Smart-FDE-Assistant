@@ -1,0 +1,170 @@
+{
+  "note": "B03-2G-2（09B-2）验收侧独立手算预期。金额单位为分，来自 final/04 场景 C 原表（60/60 元=6000/6000 分、-20 元=-2000 分、-10 元=-1000 分、+15 元=1500 分）。逐日逐列按 08C r1/r2 口径手算；运行实现（pipeline/cli）不得读取本文件，测试只做比对。退货展示 null=留空（无退货）或 incomplete（完整性待核）；净额 null=无已核事件（不是 0）。eventsApplied 按 09B-1 契约指请求门店/日期与许可投影后实际进入精算的事件数（窄请求下小于事实事件总数）。",
+  "request": { "scope": "C", "stores": ["甲", "乙"], "dates": ["2026-01-31", "2026-02-01"] },
+  "oldTableDoubleDeduction": {
+    "note": "旧表先按原符号求和再减退货展示，属二次扣减；正确净额不得等于这些值。",
+    "甲@2026-01-31": { "r1": 8000, "r2": 7000 },
+    "甲@2026-02-01": { "r1": -2000, "r2": -2000 }
+  },
+  "totalsOnlyTrap": {
+    "note": "r1 与 r2 的甲店两日合计相同（净额 9000、退货展示 3000），但日分布不同；只比总量会漏掉 1 月 31 日退货展示 2000→3000 的变化。",
+    "甲两日合计": { "netMinor": 9000, "returnDisplayMinor": 3000 }
+  },
+  "cases": {
+    "baseline-r1": {
+      "raw": "raw-c1", "ruleVersion": "r1", "status": "ok", "factVersion": "f1", "eventsApplied": 5, "collapsedDuplicateEvents": 0,
+      "basis": { "net": "eventDate", "returnDisplay": "eventDate" },
+      "rows": [
+        { "store": "甲", "date": "2026-01-31", "netMinor": 10000, "netState": "observed", "returnDisplayMinor": 2000, "returnDisplayState": "observed" },
+        { "store": "甲", "date": "2026-02-01", "netMinor": -1000, "netState": "observed", "returnDisplayMinor": 1000, "returnDisplayState": "observed" },
+        { "store": "乙", "date": "2026-01-31", "netMinor": null, "netState": "missing", "returnDisplayMinor": null, "returnDisplayState": "empty" },
+        { "store": "乙", "date": "2026-02-01", "netMinor": 0, "netState": "observed", "returnDisplayMinor": null, "returnDisplayState": "empty" }
+      ]
+    },
+    "baseline-r2": {
+      "raw": "raw-c1", "ruleVersion": "r2", "status": "ok", "factVersion": "f1", "eventsApplied": 5, "collapsedDuplicateEvents": 0,
+      "basis": { "net": "eventDate", "returnDisplay": "originalSaleDate" },
+      "rows": [
+        { "store": "甲", "date": "2026-01-31", "netMinor": 10000, "netState": "observed", "returnDisplayMinor": 3000, "returnDisplayState": "observed" },
+        { "store": "甲", "date": "2026-02-01", "netMinor": -1000, "netState": "observed", "returnDisplayMinor": null, "returnDisplayState": "empty" },
+        { "store": "乙", "date": "2026-01-31", "netMinor": null, "netState": "missing", "returnDisplayMinor": null, "returnDisplayState": "empty" },
+        { "store": "乙", "date": "2026-02-01", "netMinor": 0, "netState": "observed", "returnDisplayMinor": null, "returnDisplayState": "empty" }
+      ]
+    },
+    "changed-r1": {
+      "raw": "changed-c1", "ruleVersion": "r1", "status": "ok", "factVersion": "f2", "eventsApplied": 5, "collapsedDuplicateEvents": 0,
+      "basis": { "net": "eventDate", "returnDisplay": "eventDate" },
+      "rows": [
+        { "store": "甲", "date": "2026-01-31", "netMinor": 9500, "netState": "observed", "returnDisplayMinor": 2500, "returnDisplayState": "observed" },
+        { "store": "甲", "date": "2026-02-01", "netMinor": -1000, "netState": "observed", "returnDisplayMinor": 1000, "returnDisplayState": "observed" },
+        { "store": "乙", "date": "2026-01-31", "netMinor": null, "netState": "missing", "returnDisplayMinor": null, "returnDisplayState": "empty" },
+        { "store": "乙", "date": "2026-02-01", "netMinor": 0, "netState": "observed", "returnDisplayMinor": null, "returnDisplayState": "empty" }
+      ]
+    },
+    "changed-r2": {
+      "raw": "changed-c1", "ruleVersion": "r2", "status": "ok", "factVersion": "f2", "eventsApplied": 5, "collapsedDuplicateEvents": 0,
+      "basis": { "net": "eventDate", "returnDisplay": "originalSaleDate" },
+      "rows": [
+        { "store": "甲", "date": "2026-01-31", "netMinor": 9500, "netState": "observed", "returnDisplayMinor": 3500, "returnDisplayState": "observed" },
+        { "store": "甲", "date": "2026-02-01", "netMinor": -1000, "netState": "observed", "returnDisplayMinor": null, "returnDisplayState": "empty" },
+        { "store": "乙", "date": "2026-01-31", "netMinor": null, "netState": "missing", "returnDisplayMinor": null, "returnDisplayState": "empty" },
+        { "store": "乙", "date": "2026-02-01", "netMinor": 0, "netState": "observed", "returnDisplayMinor": null, "returnDisplayState": "empty" }
+      ]
+    },
+    "zero-return-r1": {
+      "raw": "zero-return-c1", "ruleVersion": "r1", "status": "ok", "factVersion": "f1", "eventsApplied": 6, "collapsedDuplicateEvents": 0,
+      "basis": { "net": "eventDate", "returnDisplay": "eventDate" },
+      "rows": [
+        { "store": "甲", "date": "2026-01-31", "netMinor": 10000, "netState": "observed", "returnDisplayMinor": 2000, "returnDisplayState": "observed" },
+        { "store": "甲", "date": "2026-02-01", "netMinor": -1000, "netState": "observed", "returnDisplayMinor": 1000, "returnDisplayState": "observed" },
+        { "store": "乙", "date": "2026-01-31", "netMinor": null, "netState": "missing", "returnDisplayMinor": null, "returnDisplayState": "empty" },
+        { "store": "乙", "date": "2026-02-01", "netMinor": 0, "netState": "observed", "returnDisplayMinor": 0, "returnDisplayState": "observed" }
+      ]
+    },
+    "zero-return-r2": {
+      "raw": "zero-return-c1", "ruleVersion": "r2", "status": "ok", "factVersion": "f1", "eventsApplied": 6, "collapsedDuplicateEvents": 0,
+      "basis": { "net": "eventDate", "returnDisplay": "originalSaleDate" },
+      "rows": [
+        { "store": "甲", "date": "2026-01-31", "netMinor": 10000, "netState": "observed", "returnDisplayMinor": 3000, "returnDisplayState": "observed" },
+        { "store": "甲", "date": "2026-02-01", "netMinor": -1000, "netState": "observed", "returnDisplayMinor": null, "returnDisplayState": "empty" },
+        { "store": "乙", "date": "2026-01-31", "netMinor": null, "netState": "missing", "returnDisplayMinor": 0, "returnDisplayState": "observed" },
+        { "store": "乙", "date": "2026-02-01", "netMinor": 0, "netState": "observed", "returnDisplayMinor": null, "returnDisplayState": "empty" }
+      ]
+    },
+    "plus15-r1": {
+      "raw": "variant:plus15", "ruleVersion": "r1", "status": "ok", "factVersion": "f3", "eventsApplied": 6, "collapsedDuplicateEvents": 0,
+      "basis": { "net": "eventDate", "returnDisplay": "eventDate" },
+      "rows": [
+        { "store": "甲", "date": "2026-01-31", "netMinor": 10000, "netState": "observed", "returnDisplayMinor": 2000, "returnDisplayState": "observed" },
+        { "store": "甲", "date": "2026-02-01", "netMinor": 500, "netState": "observed", "returnDisplayMinor": 1000, "returnDisplayState": "observed" },
+        { "store": "乙", "date": "2026-01-31", "netMinor": null, "netState": "missing", "returnDisplayMinor": null, "returnDisplayState": "empty" },
+        { "store": "乙", "date": "2026-02-01", "netMinor": 0, "netState": "observed", "returnDisplayMinor": null, "returnDisplayState": "empty" }
+      ]
+    },
+    "plus15-r2": {
+      "raw": "variant:plus15", "ruleVersion": "r2", "status": "ok", "factVersion": "f3", "eventsApplied": 6, "collapsedDuplicateEvents": 0,
+      "basis": { "net": "eventDate", "returnDisplay": "originalSaleDate" },
+      "rows": [
+        { "store": "甲", "date": "2026-01-31", "netMinor": 10000, "netState": "observed", "returnDisplayMinor": 3000, "returnDisplayState": "observed" },
+        { "store": "甲", "date": "2026-02-01", "netMinor": 500, "netState": "observed", "returnDisplayMinor": null, "returnDisplayState": "empty" },
+        { "store": "乙", "date": "2026-01-31", "netMinor": null, "netState": "missing", "returnDisplayMinor": null, "returnDisplayState": "empty" },
+        { "store": "乙", "date": "2026-02-01", "netMinor": 0, "netState": "observed", "returnDisplayMinor": null, "returnDisplayState": "empty" }
+      ]
+    },
+    "missing-link-r2": {
+      "raw": "variant:missing-link", "ruleVersion": "r2", "status": "limited", "factVersion": "f4", "eventsApplied": 5, "collapsedDuplicateEvents": 0,
+      "basis": { "net": "eventDate", "returnDisplay": "originalSaleDate" },
+      "decision": { "status": "limited", "displayComplete": false, "stoppedCodes": ["MISSING_ORIGINAL_SALE_DATE"], "computableNet": ["a", "b", "c", "d", "e"], "computableReturnDisplay": ["c"] },
+      "limitations": {
+        "FACTS_ISSUES": { "issueCount": 1 },
+        "RETURN_ORIGINAL_LINK_MISSING": { "store": "甲", "eventIds": ["d"], "pendingReturnMinor": 1000, "attributableReturnMinorByDate": { "2026-01-31": 2000 } }
+      },
+      "rows": [
+        { "store": "甲", "date": "2026-01-31", "netMinor": 10000, "netState": "observed", "returnDisplayMinor": null, "returnDisplayState": "incomplete" },
+        { "store": "甲", "date": "2026-02-01", "netMinor": -1000, "netState": "observed", "returnDisplayMinor": null, "returnDisplayState": "incomplete" },
+        { "store": "乙", "date": "2026-01-31", "netMinor": null, "netState": "missing", "returnDisplayMinor": null, "returnDisplayState": "empty" },
+        { "store": "乙", "date": "2026-02-01", "netMinor": 0, "netState": "observed", "returnDisplayMinor": null, "returnDisplayState": "empty" }
+      ]
+    },
+    "conflict-r1": {
+      "raw": "conflict-c1", "ruleVersion": "r1", "status": "limited", "factVersion": "f1", "eventsApplied": 4, "collapsedDuplicateEvents": 0,
+      "basis": { "net": "eventDate", "returnDisplay": "eventDate" },
+      "reconciliation": { "quarantinedRows": 2, "conflictEvents": 1, "validEventRows": 4, "resendDropped": 0 },
+      "limitations": { "FACTS_ISSUES": { "issueCount": 1 } },
+      "rows": [
+        { "store": "甲", "date": "2026-01-31", "netMinor": 4000, "netState": "observed", "returnDisplayMinor": 2000, "returnDisplayState": "observed" },
+        { "store": "甲", "date": "2026-02-01", "netMinor": -1000, "netState": "observed", "returnDisplayMinor": 1000, "returnDisplayState": "observed" },
+        { "store": "乙", "date": "2026-01-31", "netMinor": null, "netState": "missing", "returnDisplayMinor": null, "returnDisplayState": "empty" },
+        { "store": "乙", "date": "2026-02-01", "netMinor": 0, "netState": "observed", "returnDisplayMinor": null, "returnDisplayState": "empty" }
+      ]
+    },
+    "out-of-window-r2": {
+      "raw": "variant:out-of-window", "ruleVersion": "r2", "status": "limited", "factVersion": "f5", "eventsApplied": 5, "collapsedDuplicateEvents": 0,
+      "basis": { "net": "eventDate", "returnDisplay": "originalSaleDate" },
+      "decision": { "status": "limited", "displayComplete": true, "stoppedCodes": ["OUT_OF_WINDOW"], "excludedByDecision": ["g"] },
+      "rows": [
+        { "store": "甲", "date": "2026-01-31", "netMinor": 10000, "netState": "observed", "returnDisplayMinor": 3000, "returnDisplayState": "observed" },
+        { "store": "甲", "date": "2026-02-01", "netMinor": -1000, "netState": "observed", "returnDisplayMinor": null, "returnDisplayState": "empty" },
+        { "store": "乙", "date": "2026-01-31", "netMinor": null, "netState": "missing", "returnDisplayMinor": null, "returnDisplayState": "empty" },
+        { "store": "乙", "date": "2026-02-01", "netMinor": 0, "netState": "observed", "returnDisplayMinor": null, "returnDisplayState": "empty" }
+      ]
+    },
+    "narrow-store-r1": {
+      "request": { "scope": "C", "stores": ["甲"], "dates": ["2026-01-31", "2026-02-01"] },
+      "raw": "raw-c1", "ruleVersion": "r1", "status": "ok", "factVersion": "f1", "eventsApplied": 4, "collapsedDuplicateEvents": 0,
+      "basis": { "net": "eventDate", "returnDisplay": "eventDate" },
+      "rows": [
+        { "store": "甲", "date": "2026-01-31", "netMinor": 10000, "netState": "observed", "returnDisplayMinor": 2000, "returnDisplayState": "observed" },
+        { "store": "甲", "date": "2026-02-01", "netMinor": -1000, "netState": "observed", "returnDisplayMinor": 1000, "returnDisplayState": "observed" }
+      ]
+    },
+    "narrow-date-r1": {
+      "request": { "scope": "C", "stores": ["甲", "乙"], "dates": ["2026-01-31"] },
+      "raw": "raw-c1", "ruleVersion": "r1", "status": "ok", "factVersion": "f1", "eventsApplied": 3, "collapsedDuplicateEvents": 0,
+      "basis": { "net": "eventDate", "returnDisplay": "eventDate" },
+      "rows": [
+        { "store": "甲", "date": "2026-01-31", "netMinor": 10000, "netState": "observed", "returnDisplayMinor": 2000, "returnDisplayState": "observed" },
+        { "store": "乙", "date": "2026-01-31", "netMinor": null, "netState": "missing", "returnDisplayMinor": null, "returnDisplayState": "empty" }
+      ]
+    },
+    "auth-narrow-r2": {
+      "request": { "scope": "C", "stores": ["甲"], "dates": ["2026-01-31"] },
+      "authorization": { "status": "granted", "scope": "C", "purpose": "daily-net", "dates": ["2026-01-31"] },
+      "raw": "raw-c1", "ruleVersion": "r2", "status": "limited", "factVersion": "f1", "eventsApplied": 3, "collapsedDuplicateEvents": 0,
+      "basis": { "net": "eventDate", "returnDisplay": "originalSaleDate" },
+      "limitations": { "RETURN_ATTRIBUTION_SCOPE_LIMITED": { "store": "甲", "dates": ["2026-01-31"] } },
+      "rows": [
+        { "store": "甲", "date": "2026-01-31", "netMinor": 10000, "netState": "observed", "returnDisplayMinor": null, "returnDisplayState": "incomplete" }
+      ]
+    },
+    "auth-wide-r2": {
+      "request": { "scope": "C", "stores": ["甲"], "dates": ["2026-01-31"] },
+      "authorization": { "status": "granted", "scope": "C", "purpose": "daily-net", "dates": ["2026-01-31", "2026-02-01"] },
+      "raw": "raw-c1", "ruleVersion": "r2", "status": "ok", "factVersion": "f1", "eventsApplied": 4, "collapsedDuplicateEvents": 0,
+      "basis": { "net": "eventDate", "returnDisplay": "originalSaleDate" },
+      "rows": [
+        { "store": "甲", "date": "2026-01-31", "netMinor": 10000, "netState": "observed", "returnDisplayMinor": 3000, "returnDisplayState": "observed" }
+      ]
+    }
+  }
+}

@@ -2024,6 +2024,17 @@
         "minimal",
         "full"
       ]
+    },
+    {
+      "source": "references/fragments/r06-ontology-identity.md",
+      "target": "references/fragments/r06-ontology-identity.md",
+      "kind": "static-copy",
+      "purpose": "derived-reference-fragment",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
     }
   ],
   "generated": [
@@ -2158,6 +2169,17 @@
     {
       "target": "references/sources/sfde-b03-r05-v1.md",
       "source": "references/practice/r05-knowledge-units.md",
+      "kind": "generated-practice-source",
+      "purpose": "practice-reference",
+      "spec": "SFDE-02",
+      "profiles": [
+        "minimal",
+        "full"
+      ]
+    },
+    {
+      "target": "references/sources/sfde-b03-r06-v1.md",
+      "source": "references/practice/r06-ontology-identity.md",
       "kind": "generated-practice-source",
       "purpose": "practice-reference",
       "spec": "SFDE-02",

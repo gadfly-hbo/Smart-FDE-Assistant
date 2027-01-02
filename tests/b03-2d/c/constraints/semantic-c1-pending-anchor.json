@@ -1,0 +1,131 @@
+{
+  "constraintSetId": "c1-semantic-pending-anchor",
+  "scope": "C",
+  "batch": "C1",
+  "note": "反例：日期绑定约束的知识锚点指向未决规则 r0。即使对象按 r1 推导，该约束也不得视为已解析；缺锚不默认通过。",
+  "objectTypes": [
+    {
+      "objectType": "net",
+      "role": "net",
+      "identity": [
+        "scope",
+        "eventId",
+        "revision",
+        "role",
+        "ruleVersion"
+      ],
+      "factAnchor": {
+        "fields": [
+          "id",
+          "revision",
+          "date",
+          "type",
+          "amountMinor"
+        ]
+      },
+      "knowledgeAnchor": {
+        "aspect": "netBasis",
+        "binding": "followRule"
+      }
+    },
+    {
+      "objectType": "returnDisplay",
+      "role": "returnDisplay",
+      "identity": [
+        "scope",
+        "eventId",
+        "revision",
+        "role",
+        "ruleVersion",
+        "basis"
+      ],
+      "factAnchor": {
+        "fields": [
+          "id",
+          "revision",
+          "date",
+          "type",
+          "amountMinor",
+          "originalSaleDate"
+        ]
+      },
+      "knowledgeAnchor": {
+        "aspect": "returnBasis",
+        "binding": "followRule"
+      }
+    }
+  ],
+  "constraints": [
+    {
+      "id": "S1-unique-contribution",
+      "knowledgeAnchor": {
+        "aspect": "netBasis",
+        "ruleVersion": "followRule"
+      },
+      "factAnchor": {
+        "fields": [
+          "id",
+          "revision"
+        ]
+      },
+      "statement": "同上"
+    },
+    {
+      "id": "S2-exclusive-binding",
+      "knowledgeAnchor": {
+        "aspect": "returnBasis",
+        "ruleVersion": "followRule"
+      },
+      "factAnchor": {
+        "fields": [
+          "id",
+          "revision"
+        ]
+      },
+      "statement": "同上"
+    },
+    {
+      "id": "S3-role-distinct",
+      "knowledgeAnchor": {
+        "aspect": "netBasis",
+        "ruleVersion": "followRule"
+      },
+      "factAnchor": {
+        "fields": [
+          "id",
+          "revision"
+        ]
+      },
+      "statement": "同上"
+    },
+    {
+      "id": "S4-version-distinct",
+      "knowledgeAnchor": {
+        "aspect": "returnBasis",
+        "ruleVersion": "followRule"
+      },
+      "factAnchor": {
+        "fields": [
+          "id",
+          "revision"
+        ]
+      },
+      "statement": "同上"
+    },
+    {
+      "id": "S5-date-binding",
+      "knowledgeAnchor": {
+        "aspect": "returnBasis",
+        "ruleVersion": "r0"
+      },
+      "factAnchor": {
+        "fields": [
+          "date",
+          "originalSaleDate"
+        ]
+      },
+      "statement": "日期绑定依据指向未决规则"
+    }
+  ],
+  "claims": {}
+}

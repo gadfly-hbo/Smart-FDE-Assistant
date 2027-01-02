@@ -1,0 +1,17 @@
+{
+  "note": "独立预期：事实从 f1 变为 f2（c 以修订 2 替代修订 1），范围与批次名不变。同名不等于兼容：c 的对象必须重验，其余对象沿用；规则未变；约束集自报的兼容声明不作为依据。",
+  "status": "pass",
+  "currentFactVersion": "f2",
+  "priorFactVersion": "f1",
+  "sameNames": { "scope": true, "batch": true },
+  "changedEvents": ["c"],
+  "newEvents": [],
+  "removedEvents": [],
+  "rulesChanged": false,
+  "requiresRevalidation": true,
+  "compatibilityBasis": "rederived-from-actual-load",
+  "newObjects": ["C|c|2|net|r2", "C|c|2|returnDisplay|r2|originalSaleDate"],
+  "removedObjects": ["C|c|1|net|r2", "C|c|1|returnDisplay|r2|originalSaleDate"],
+  "unchangedObjectKeys": ["C|a|1|net|r2", "C|b|1|net|r2", "C|d|1|net|r2", "C|e|1|net|r2", "C|d|1|returnDisplay|r2|originalSaleDate"],
+  "selfReportedClaimsNotTrusted": { "compatibleWith": ["f2"], "verifiedBy": "system-b-self-report" }
+}

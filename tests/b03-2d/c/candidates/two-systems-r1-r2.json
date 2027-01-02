@@ -1,0 +1,8 @@
+[
+  { "objectType": "net", "identity": { "scope": "C", "eventId": "a", "revision": "1", "role": "net", "ruleVersion": "r1" }, "factVersion": "f1", "dateBinding": "2026-01-31" },
+  { "objectType": "returnDisplay", "identity": { "scope": "C", "eventId": "c", "revision": "1", "role": "returnDisplay", "ruleVersion": "r1", "basis": "eventDate" }, "factVersion": "f1", "dateBinding": "2026-01-31" },
+  { "objectType": "returnDisplay", "identity": { "scope": "C", "eventId": "d", "revision": "1", "role": "returnDisplay", "ruleVersion": "r1", "basis": "eventDate" }, "factVersion": "f1", "dateBinding": "2026-02-01" },
+  { "objectType": "net", "identity": { "scope": "C", "eventId": "a", "revision": "1", "role": "net", "ruleVersion": "r2" }, "factVersion": "f1", "dateBinding": "2026-01-31", "verified": true },
+  { "objectType": "returnDisplay", "identity": { "scope": "C", "eventId": "c", "revision": "1", "role": "returnDisplay", "ruleVersion": "r2", "basis": "originalSaleDate" }, "factVersion": "f1", "dateBinding": "2026-01-31" },
+  { "objectType": "returnDisplay", "identity": { "scope": "C", "eventId": "d", "revision": "1", "role": "returnDisplay", "ruleVersion": "r2", "basis": "originalSaleDate" }, "factVersion": "f1", "dateBinding": "2026-01-31", "verified": true }
+]

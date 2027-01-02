@@ -1,0 +1,30 @@
+{
+  "note": "独立预期（手写，不由检查器生成，检查器不读取本文件）：08B 已核原料 raw-c1.json（事实 f1）按 08C 规则 r1（退货展示按发生日）检查。",
+  "status": "pass",
+  "facts": { "scope": "C", "batch": "C1", "factVersion": "f1", "currency": "CNY", "status": "ok", "eventKeys": ["a@1", "b@1", "c@1", "d@1", "e@1"] },
+  "rulesLoaded": { "r0": "pending", "r1": "confirmed", "r2": "confirmed" },
+  "selected": [
+    { "requested": "r1", "ruleVersion": "r1", "ruleStatus": "confirmed", "status": "applicable", "batchStopped": false, "net": "eventDate", "returnDisplay": "eventDate", "effective": { "from": "2026-01-31", "to": "2026-02-01" }, "stopped": [] }
+  ],
+  "objectKeys": [
+    "C|a|1|net|r1",
+    "C|b|1|net|r1",
+    "C|c|1|net|r1",
+    "C|d|1|net|r1",
+    "C|e|1|net|r1",
+    "C|c|1|returnDisplay|r1|eventDate",
+    "C|d|1|returnDisplay|r1|eventDate"
+  ],
+  "dateBindings": {
+    "C|d|1|net|r1": { "field": "date", "value": "2026-02-01" },
+    "C|c|1|returnDisplay|r1|eventDate": { "field": "date", "value": "2026-01-31" },
+    "C|d|1|returnDisplay|r1|eventDate": { "field": "date", "value": "2026-02-01" }
+  },
+  "knowledgeAnchors": {
+    "C|d|1|returnDisplay|r1|eventDate": { "ruleVersion": "r1", "status": "confirmed", "aspect": "returnBasis", "value": "eventDate" }
+  },
+  "nonPassChecks": [],
+  "limitedObjects": [],
+  "computationVerified": false,
+  "consumptionVerified": false
+}

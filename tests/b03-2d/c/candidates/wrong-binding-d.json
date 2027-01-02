@@ -1,0 +1,3 @@
+[
+  { "objectType": "returnDisplay", "identity": { "scope": "C", "eventId": "d", "revision": "1", "role": "returnDisplay", "ruleVersion": "r2", "basis": "originalSaleDate" }, "factVersion": "f1", "dateBinding": "2026-02-01", "verified": true }
+]
